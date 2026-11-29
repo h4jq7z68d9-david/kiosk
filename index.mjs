@@ -2391,6 +2391,20 @@ const ETSY_TASKS = {
     });
     return { listingId, url: created.url, state: created.state, products: (inv.products || []).length };
   },
+  // Change fields on an existing listing. payload: { listingId, fields: { should_auto_renew, item_weight, ... } }
+  async update(p) {
+    const ALLOWED = ['should_auto_renew', 'item_weight', 'item_weight_unit', 'item_length', 'item_width', 'item_height',
+      'item_dimensions_unit', 'title', 'description', 'tags', 'shipping_profile_id', 'taxonomy_id', 'when_made', 'who_made'];
+    if (!p?.listingId || !p?.fields || typeof p.fields !== 'object') throw new Error('update: missing listingId or fields');
+    const fields = Object.fromEntries(Object.entries(p.fields).filter(([k]) => ALLOWED.includes(k)));
+    if (!Object.keys(fields).length) throw new Error('update: no allowed fields');
+    const shopId = await etsyShopId();
+    const r = await etsyApi(`/shops/${shopId}/listings/${p.listingId}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields),
+    });
+    return { listingId: r.listing_id, state: r.state, changed: Object.keys(fields),
+      should_auto_renew: r.should_auto_renew, item_weight: r.item_weight, item_weight_unit: r.item_weight_unit };
+  },
   // Upload one image to a listing. payload: { listingId, url, rank, alt }
   async image(p) {
     if (!p?.listingId || !p?.url) throw new Error('image: missing listingId or url');

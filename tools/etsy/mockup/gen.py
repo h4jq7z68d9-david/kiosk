@@ -16,16 +16,16 @@ NOTE = "Frame not included."
 MAX_CROP = 0.15  # fraction the mat may hide; real prints are cut the same way (David, Nov 29)
 
 # Each background: photo, mat opening (TL, TR, BR, BL), box inside the frame (for lighting),
-# and where the note's right edge and top sit on the wall.
+# the 4:3 crop that leaves out the door, and where the note sits on the full photo.
 BACKGROUNDS = {
     "vertical": dict(photo="bg-vertical.jpg", quad=[(1512, 618), (2048, 610), (2047, 1325), (1515, 1321)],
-                     matbox=(1430, 490, 2145, 1445), note=(2190, 1540)),
+                     matbox=(1430, 490, 2145, 1445), crop=(1010, 393, 2576, 1567), note=(2190, 1540)),
     "square": dict(photo="bg-square.jpg", quad=[(905, 703), (1456, 699), (1450, 1250), (907, 1250)],
-                   matbox=(875, 690, 1485, 1500), note=(1540, 1610)),
+                   matbox=(875, 690, 1485, 1500), crop=(540, 581, 1932, 1625), note=(1540, 1610)),
     "horizontal": dict(photo="bg-horizontal-level.jpg", quad=[(937, 881), (1537, 881), (1537, 1325), (937, 1325)],
-                       matbox=(840, 810, 1640, 1405), note=(1680, 1500)),
+                       matbox=(840, 810, 1640, 1405), crop=(705, 714, 1805, 1539), note=(1680, 1500)),
 }
-FONT = ImageFont.truetype(glob.glob("/usr/share/fonts/**/DejaVuSans.ttf", recursive=True)[0], 38)
+FONT_PATH = glob.glob("/usr/share/fonts/**/DejaVuSans.ttf", recursive=True)[0]
 
 
 def opening_size(quad):
@@ -102,10 +102,18 @@ def render(art, name):
     out = photo.copy()
     out.paste(warped, (0, 0), mask)
     out.paste(Image.new("RGB", photo.size, (50, 46, 42)), (0, 0), shadow)
-    d = ImageDraw.Draw(out)
+    # Full photo (door and wall), note under the frame.
+    full = out.copy()
+    d = ImageDraw.Draw(full)
     rx, ty = bg["note"]
-    d.text((rx - d.textlength(NOTE, font=FONT), ty), NOTE, font=FONT, fill=(200, 198, 193))
-    return out
+    f38 = ImageFont.truetype(FONT_PATH, 38)
+    d.text((rx - d.textlength(NOTE, font=f38), ty), NOTE, font=f38, fill=(200, 198, 193))
+    # 4:3 crop, frame centred, no door (David, Nov 29): the listing's first image.
+    crop = out.crop(bg["crop"])
+    font = ImageFont.truetype(FONT_PATH, max(24, round(crop.height * 0.03)))
+    d = ImageDraw.Draw(crop)
+    d.text((crop.width * 0.96 - d.textlength(NOTE, font=font), crop.height * 0.955 - font.size), NOTE, font=font, fill=(200, 198, 193))
+    return full, crop
 
 
 def main(cat_dir, out_dir):
@@ -118,7 +126,9 @@ def main(cat_dir, out_dir):
         if crop > MAX_CROP:
             skipped.append((title, art.width / art.height, crop))
             continue
-        render(art, name).save(os.path.join(out_dir, f"{title}.jpg"), quality=88)
+        full_img, crop_img = render(art, name)
+        full_img.save(os.path.join(out_dir, f"{title}.jpg"), quality=88)
+        crop_img.save(os.path.join(out_dir, f"{title}-crop.jpg"), quality=88)
         done.append((title, name, crop))
     for t, n, c in done:
         print(f"OK   {n:10s} crop {c:5.1%}  {t}")
