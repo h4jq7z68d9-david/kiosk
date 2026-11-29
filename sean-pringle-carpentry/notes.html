@@ -27,13 +27,13 @@ h1.page{padding:26px var(--pad) 0;font-size:34px;font-weight:500;line-height:1.2
 .about ol{margin:12px 0 0 1.2em} .about li+li{margin-top:6px}
 .workhead{display:flex;align-items:baseline;gap:28px;padding:26px var(--pad) 20px;border-top:1px solid var(--ink)}
 .workhead.top{border-top:0;padding-top:16px} .workhead h2{font-size:22px;font-weight:600}
-.kinds{display:flex;gap:22px;font-size:15px} .kinds button{font:inherit;color:inherit;background:none;border:0;border-bottom:2px solid transparent;padding:0 0 3px;cursor:pointer}
+.kinds{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:15px} .kinds button{font:inherit;color:inherit;background:none;border:0;border-bottom:2px solid transparent;padding:0 0 3px;cursor:pointer}
 .kinds button[aria-pressed=true]{font-weight:600;border-bottom-color:var(--green)}
 .wall{display:grid;grid-template-columns:repeat(12,1fr);gap:34px 16px;padding:0 var(--pad) 28px;align-items:start}
-.wall article{grid-column:span 6} .wall article.w8{grid-column:span 8} .wall article.w4{grid-column:span 4} .wall article.w5{grid-column:span 5} .wall article.w7{grid-column:span 7}
+.wall article{grid-column:span 6} .wall article.w8{grid-column:span 8} .wall article.w4{grid-column:span 4} .wall article.w5{grid-column:span 5} .wall article.w7{grid-column:span 7} .wall article.w4{grid-column:span 4}
 .wall article[hidden]{display:none}
 figcaption{font-size:15px;margin-top:7px} figcaption b{font-weight:600}
-.dets{display:grid;gap:10px;margin-top:12px} .dets.n3{grid-template-columns:repeat(3,1fr)} .dets.n2{grid-template-columns:repeat(2,1fr)} .dets figcaption{font-size:13px;margin-top:5px} .dets .ph{aspect-ratio:1/1}
+.dets{display:grid;gap:10px;margin-top:12px} .dets.n3{grid-template-columns:repeat(3,1fr)} .dets.n2{grid-template-columns:repeat(2,1fr)} .dets.n1{grid-template-columns:repeat(2,1fr)} .dets figcaption{font-size:13px;margin-top:5px} .dets .ph{aspect-ratio:1/1}
 .seeall{padding:0 var(--pad) 48px}
 .ask{display:grid;grid-template-columns:1fr 1.5fr;gap:56px;padding:40px var(--pad) 64px;border-top:1px solid var(--ink);scroll-margin-top:8px}
 .ask h2{font-size:28px;font-weight:600;letter-spacing:-.01em;line-height:1.2} .ask p{margin-top:10px;max-width:24em}
@@ -52,7 +52,7 @@ figcaption{font-size:15px;margin-top:7px} figcaption b{font-weight:600}
 .lb .x{font:inherit;font-weight:600;background:none;border:0;cursor:pointer;color:var(--ink);text-decoration:underline}
 @media(max-width:700px){:root{--pad:16px} .bar{padding-bottom:10px;gap:10px 12px} .name{font-size:17px} .bar nav{order:3;width:100%;gap:22px;font-size:15px} .bar nav .call{display:none} .bar>.call{display:inline-block;padding:8px 11px;font-size:14px}
  .hero .ph{aspect-ratio:4/3} .lead,h1.page{font-size:24px;padding-top:20px} .about{grid-template-columns:1fr;gap:22px} .about .ph{aspect-ratio:3/2}
- .workhead{flex-direction:column;gap:10px} .wall{grid-template-columns:1fr} .wall article,.wall article.w8,.wall article.w4,.wall article.w5,.wall article.w7{grid-column:1}
+ .workhead{flex-direction:column;gap:10px} .wall{grid-template-columns:1fr} .wall article,.wall article.w8,.wall article.w4,.wall article.w5,.wall article.w7{grid-column:1} .wall article.w4{grid-column:1}
  .ask{grid-template-columns:1fr;gap:22px} .r{grid-template-columns:104px 1fr} .lb{padding:10px}}
 @media(min-width:701px){.bar>.call{display:none}}
 </style></head><body><main class="notes">
@@ -60,17 +60,17 @@ figcaption{font-size:15px;margin-top:7px} figcaption b{font-weight:600}
 <h1>How this mockup works</h1>
 <p>This is a draft of your website for you to react to. It isn’t live, and customers can’t find it.</p>
 <h2>What’s real and what isn’t</h2>
-<ul><li>The layout, the pages, and the way it works are the proposal.</li><li>The photos are stock pictures, not your work. Yours will replace them.</li><li>The wording, the jobs, the sizes, and the phone number are examples.</li></ul>
+<ul><li>The layout, the pages, and the way it works are the proposal.</li><li>The photos are yours. Tell David if any should come out or be swapped.</li><li>The wording, the captions, and the phone number are examples. The captions only say what the photos show.</li></ul>
 <h2>How a customer would use it</h2>
 <ul><li><a href="/sean-pringle-carpentry.html"><u>Home</u></a> shows a banner photo, a short introduction, and your recent jobs.</li>
-<li><a href="/sean-pringle-carpentry/work.html"><u>Work</u></a> shows every job. Customers can switch between Indoor and Outdoor, and tap any photo to see it larger.</li>
+<li><a href="/sean-pringle-carpentry/work.html"><u>Work</u></a> shows every job. Customers can pick a type of work, and tap any photo to see it larger.</li>
 <li>Each job has one main photo and a few close-ups that show the detail.</li>
 <li><a href="/sean-pringle-carpentry/about.html"><u>About</u></a> is where your own words go, with how a job runs and where you work.</li>
 <li>Request an estimate takes them to a short form at the bottom of any page. In this mockup the form doesn’t send anything. On the real site, what they fill in reaches you by email.</li>
 <li>The plan is for each request to show up in your expenses page too, where you can turn it into a job.</li>
 <li>Your phone number is on every page, and it dials when tapped on a phone.</li></ul>
 <h2>What we need from you</h2>
-<ul><li>Photos of finished jobs. For each job: one wide shot and two or three close-ups of the detail.</li><li>A line or two per job: what it was, the wood, the rough size, and how long it took.</li><li>A few sentences about yourself, in your own words.</li><li>Your phone number and the towns you work in.</li><li>One wide photo for the top of the home page.</li></ul>
+<ul><li>More close-ups of the detail: miters, copes, scribes, and stair joints. They show the craft better than room shots.</li><li>A line or two per job: what it was, the wood, the rough size, and how long it took.</li><li>A few sentences about yourself, in your own words.</li><li>Your phone number and the towns you work in.</li><li>One wide photo for the top of the home page.</li></ul>
 <h2>Tell David</h2>
 <ul><li>What you like and don’t like.</li><li>Anything missing that customers ask you about.</li></ul>
 </main></body></html>
