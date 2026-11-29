@@ -689,7 +689,9 @@ All tables: PAY_PER_REQUEST, us-east-1.
 
 - [x] **Etsy Seller App connected** (Nov 29 2026). Plan and order of work: the Claude Doc "Handover - Etsy and Instagram Automation (Nov 25 2026)".
 - [x] **Square feed check, Etsy AI-photo rules, Kansas tax** (Nov 29): Merchant Center and Pinterest read the Lambda `feed.xml` (built live from Square); Facebook/Instagram use Square's own Meta link; Etsy collects Kansas tax as marketplace facilitator.
-- [ ] **David: review the *On Main* draft** (listing 4628486069) in Etsy, then Claude drafts the other 50 the same way.
+- [x] **All 51 Etsy drafts created** (Nov 29 2026): mockup crop, door mockup, scan; auto-renew; 20 oz.
+- [ ] **David: publish the drafts** in Etsy when ready (each needs his real print photo before Etsy's early-2027 enforcement; Claude attaches photos with the `image` task).
+- [ ] **Square text to check (David):** *Apparition*'s SEO text calls it "Dirt Road"; several descriptions say prints are "signed and dated" (*Outside of Town*, *Off Maple Street*, *Errands*, *Apparition*), which now also appears on Etsy.
 - [ ] **David: photograph each print** (one plain, unedited photo per painting, named for the painting). Etsy requires one per listing; drafts can wait for them. Claude attaches them with the `image` task.
 - [ ] **David: weigh one packed 12x16** to replace the 1 lb 4 oz / 18x14x2 estimate on listings (calculated shipping).
 - [ ] **Later (Claude):** scheduled Square-to-Etsy job for new items, Etsy orders into the admin sales log, mockups for new items (needs a runner: Lambda cannot run the Python generator).
