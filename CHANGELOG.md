@@ -124,6 +124,10 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Completed This Session (November 29 2026) — Sean Pringle Carpentry mockup photos
+
+- Sean's own photos (27 of 33) replace the stock photos in the mockup; trim-focused wording; Work filter by type of work; two outdoor jobs in the normal categories. Photos re-encoded with no metadata.
+
 ## Completed This Session (November 24 2026) — Sean Pringle expenses page
 
 - Third push: `sean-pringle-carpentry.html`, an unlisted `noindex` design mockup of a customer site for Sean (stock placeholder photos, static form), hosted so David can send him a link.
