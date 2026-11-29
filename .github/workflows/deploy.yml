@@ -68,6 +68,7 @@ jobs:
             --exclude "tools/study/edit-server.js" \
             --exclude "tools/study/editor/*" \
             --exclude "tools/study/fixtures/*" \
+            --exclude "tools/etsy/*" \
             --delete
       - name: No-cache headers for Jill's and Sean's pages
         # Browsers otherwise keep a stale copy for hours after a deploy (S3 sends no Cache-Control).
