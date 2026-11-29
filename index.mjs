@@ -2405,6 +2405,21 @@ const ETSY_TASKS = {
     return { listingId: r.listing_id, state: r.state, changed: Object.keys(fields),
       should_auto_renew: r.should_auto_renew, item_weight: r.item_weight, item_weight_unit: r.item_weight_unit };
   },
+  // Upload one video to a listing (Etsy allows one per listing). payload: { listingId, url, name }
+  async video(p) {
+    if (!p?.listingId || !p?.url) throw new Error('video: missing listingId or url');
+    const u = new URL(p.url);
+    if (u.hostname !== 'davidnicholsonart.com' || !u.pathname.startsWith('/etsy-videos/')) throw new Error('video: host or path not allowed');
+    const v = await fetch(p.url);
+    if (!v.ok) throw new Error(`video: fetch failed (${v.status})`);
+    const blob = await v.blob();
+    const form = new FormData();
+    form.append('video', blob, u.pathname.split('/').pop());
+    form.append('name', String(p.name || u.pathname.split('/').pop()).slice(0, 100));
+    const shopId = await etsyShopId();
+    const r = await etsyApi(`/shops/${shopId}/listings/${p.listingId}/videos`, { method: 'POST', body: form });
+    return { videoId: r.video_id, state: r.video_state };
+  },
   // Upload one image to a listing. payload: { listingId, url, rank, alt }
   async image(p) {
     if (!p?.listingId || !p?.url) throw new Error('image: missing listingId or url');

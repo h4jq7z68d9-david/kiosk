@@ -58,6 +58,7 @@ jobs:
             --include "prints/*.html" \
             --include "*.png" \
             --include "*.jpg" \
+            --include "etsy-videos/*.mp4" \
             --include "*.xml" \
             --include "*.txt" \
             --include "*.js" \
