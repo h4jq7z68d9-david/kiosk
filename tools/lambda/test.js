@@ -315,6 +315,20 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(!r.headers.Location.includes('etsy-secret-test') && !r.headers.Location.includes('v'.repeat(64)), 'etsy start: the shared secret or the PKCE verifier leaked into the redirect');
     const e = await get('/admin/etsy/callback', { error: 'access_denied', state: st });
     check(e.statusCode === 400 && stubs.table('dna-etsy').has(`pending_${st}`), 'etsy callback: an Etsy error must be shown and leave the pending row');
+    // Task route: refuses missing, malformed, unknown, expired and unlisted actions, and is single use.
+    for (const q of [{}, { state: 'bad' }, { state: 'T'.repeat(40) }]) {
+      const r = await get('/admin/etsy/task', q);
+      check(r.statusCode === 400, `etsy task with ${JSON.stringify(q)} → ${r.statusCode}, expected 400`);
+    }
+    const ts = 'T'.repeat(40);
+    stubs.table('dna-etsy').set(`task_${ts}`, { id: `task_${ts}`, action: 'info', createdAt: Date.now() - 31 * 60 * 1000 });
+    check((await get('/admin/etsy/task', { state: ts })).statusCode === 400, 'etsy task: a row older than 30 minutes must be refused');
+    stubs.table('dna-etsy').set(`task_${ts}`, { id: `task_${ts}`, action: 'constructor', createdAt: Date.now() });
+    check((await get('/admin/etsy/task', { state: ts })).statusCode === 400, 'etsy task: an action outside the fixed list must be refused');
+    stubs.table('dna-etsy').set(`task_${ts}`, { id: `task_${ts}`, action: 'info', createdAt: Date.now() });
+    const t1 = await get('/admin/etsy/task', { state: ts });
+    check(t1.statusCode === 502 && !stubs.table('dna-etsy').has(`task_${ts}`), `etsy task: a valid row must be consumed (got ${t1.statusCode})`);
+    check((await get('/admin/etsy/task', { state: ts })).statusCode === 400, 'etsy task: a used row must not run again');
     check(fetched === 0, 'etsy: refused requests must not call Etsy');
     const tablesHit = new Set(sends((s) => s.input?.TableName).map((s) => s.input.TableName));
     check([...tablesHit].every((t) => t === 'dna-etsy'), `etsy routes touched other tables: ${[...tablesHit].join(',')}`);

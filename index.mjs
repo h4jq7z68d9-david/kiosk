@@ -2337,6 +2337,99 @@ async function etsyApi(path, { method = 'GET', body, headers = {} } = {}) {
   return j;
 }
 
+// ── Etsy tasks (one at a time, single use) ──
+// A `task_<state>` row in dna-etsy ({ action, payload, createdAt }) is written ahead of time by someone with
+// DynamoDB access (David, or Claude through the AWS connector), then GET /admin/etsy/task?state=… runs it once.
+// Public like the connect routes, and inert without a fresh row. Actions are a fixed list; each calls only
+// the connected shop's own endpoints. Results come back as JSON (never tokens or keys).
+const ETSY_TASKS = {
+  // Read-only lookups needed to build listings.
+  async info() {
+    const shopId = await etsyShopId();
+    const [ship, ready] = await Promise.all([
+      etsyApi(`/shops/${shopId}/shipping-profiles`),
+      etsyApi(`/shops/${shopId}/readiness-state-definitions`).catch((e) => ({ error: e.message })),
+    ]);
+    const tax = await etsyApi('/seller-taxonomy/nodes');
+    const prints = [];
+    const walk = (nodes, trail) => (nodes || []).forEach((n) => {
+      const t = [...trail, n.name];
+      if (/print/i.test(n.name)) prints.push({ id: n.id, path: t.join(' > ') });
+      walk(n.children, t);
+    });
+    walk(tax.results, []);
+    return {
+      shopId,
+      shippingProfiles: (ship.results || []).map((p) => ({ id: p.shipping_profile_id, title: p.title, type: p.profile_type })),
+      readiness: ready.results ? ready.results.map((r) => ({ id: r.readiness_state_id, state: r.readiness_state, min: r.min_processing_days ?? r.min_processing_time, max: r.max_processing_days ?? r.max_processing_time })) : ready,
+      printTaxonomy: prints.slice(0, 40),
+    };
+  },
+  // Create one draft listing with size variations. payload: { squareItemId, listing: {...createDraftListing fields}, variations: [{ name, price, sku }], readinessStateId }
+  async draft(p) {
+    if (!p?.squareItemId || !p?.listing || !Array.isArray(p.variations) || !p.variations.length) throw new Error('draft: missing squareItemId, listing or variations');
+    const shopId = await etsyShopId();
+    const prior = (await dynamo.send(new GetCommand({ TableName: ETSY_TABLE, Key: { id: `listing_${p.squareItemId}` } }))).Item;
+    if (prior?.listingId) return { skipped: true, reason: 'already listed', listingId: prior.listingId };
+    const created = await etsyApi(`/shops/${shopId}/listings`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...p.listing, type: 'physical', quantity: 1 }),
+    });
+    const listingId = created.listing_id;
+    await dynamo.send(new PutCommand({ TableName: ETSY_TABLE, Item: { id: `listing_${p.squareItemId}`, listingId, createdAt: new Date().toISOString(), state: 'draft' } }));
+    const SIZE = 513; // custom property slot for "Size"
+    const inv = await etsyApi(`/listings/${listingId}/inventory`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        products: p.variations.map((v) => ({
+          sku: v.sku || '',
+          property_values: [{ property_id: SIZE, property_name: 'Size', value_ids: [], values: [v.name] }],
+          offerings: [{ price: Number(v.price), quantity: 999, is_enabled: true, readiness_state_id: p.readinessStateId }],
+        })),
+        price_on_property: [SIZE], quantity_on_property: [], sku_on_property: [SIZE], readiness_state_on_property: [],
+      }),
+    });
+    return { listingId, url: created.url, state: created.state, products: (inv.products || []).length };
+  },
+  // Upload one image to a listing. payload: { listingId, url, rank, alt }
+  async image(p) {
+    if (!p?.listingId || !p?.url) throw new Error('image: missing listingId or url');
+    const u = new URL(p.url);
+    if (!['davidnicholsonart.com', 'items-images-production.s3.us-west-2.amazonaws.com'].includes(u.hostname)) throw new Error('image: host not allowed');
+    const img = await fetch(p.url);
+    if (!img.ok) throw new Error(`image: fetch failed (${img.status})`);
+    const blob = await img.blob();
+    const form = new FormData();
+    form.append('image', blob, (u.pathname.split('/').pop() || 'image.jpg'));
+    if (p.rank) form.append('rank', String(p.rank));
+    if (p.alt) form.append('alt_text', String(p.alt).slice(0, 250));
+    const shopId = await etsyShopId();
+    const r = await etsyApi(`/shops/${shopId}/listings/${p.listingId}/images`, { method: 'POST', body: form });
+    return { listingImageId: r.listing_image_id, rank: r.rank };
+  },
+};
+
+async function etsyShopId() {
+  const t = (await dynamo.send(new GetCommand({ TableName: ETSY_TABLE, Key: { id: 'tokens' } }))).Item;
+  if (!t?.shopId) throw new Error('Etsy is not connected');
+  return t.shopId;
+}
+
+async function etsyTask(q) {
+  const state = q?.state;
+  if (!state || !ETSY_STATE_RE.test(state)) return err('Invalid or expired task', 400);
+  const row = (await dynamo.send(new GetCommand({ TableName: ETSY_TABLE, Key: { id: `task_${state}` } }))).Item;
+  if (!row || !(Date.now() - Number(row.createdAt || 0) < ETSY_PENDING_MS) || !Object.hasOwn(ETSY_TASKS, row.action)) return err('Invalid or expired task', 400);
+  await dynamo.send(new DeleteCommand({ TableName: ETSY_TABLE, Key: { id: row.id } })); // single use
+  try {
+    const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+    return ok({ action: row.action, result: await ETSY_TASKS[row.action](payload) });
+  } catch (e) {
+    console.error('Etsy task', row.action, e);
+    return err(e.message || 'Etsy task failed', 502);
+  }
+}
+
 async function etsyCallback(q) {
   if (q?.error) return etsyPage(400, 'Etsy did not connect', [`Etsy returned: ${q.error_description || q.error}`]);
   const p = await etsyPending(q?.state);
@@ -2408,6 +2501,7 @@ export const handler = async (event) => {
     // Etsy connect (one time) — public, but inert without an unexpired pending row in dna-etsy; see etsyStart.
     // Lives under /admin/ so it rides the existing CloudFront /admin/* behavior.
     if (method === 'GET'  && path === '/admin/etsy/start')    return await etsyStart(event.queryStringParameters || {});
+    if (method === 'GET'  && path === '/admin/etsy/task')     return await etsyTask(event.queryStringParameters || {});
     if (method === 'GET'  && path === '/admin/etsy/callback') return await etsyCallback(event.queryStringParameters || {}).catch((e) => { console.error('Etsy callback:', e); return etsyPage(502, 'Etsy did not connect', [e.message || 'Unknown error']); });
 
     // Jill Nicholson expenses (expenses-jill-nicholson.html) — own password/token/table; must come before
