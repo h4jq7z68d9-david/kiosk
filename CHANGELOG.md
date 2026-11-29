@@ -5,6 +5,15 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 -----
 
 
+## Completed This Session (Nov 29 2026, Etsy mockups, Square fixes, first draft listing)
+
+- **Square catalog fixes (David approved each):** SEO text on 27 acrylic paintings changed from "original oil painting" to "original acrylic painting"; *Commuter* Medium set to Oil on Canvas; *Fast Eddy* SEO text rewritten (it described another painting) and its description reworded. Read back after each write; only those fields changed.
+- **Mockup generator** `tools/etsy/mockup/gen.py` with David's three real 12x16 mat photos (vertical 9x12, square 10x10 bottom-weighted, horizontal 12x9 straightened). Picks the mat by painting shape; the mat hides up to 15% as on the real prints; note "Frame not included." `tools/etsy/*` is excluded from the S3 sync (photos stay private). All 51 mockups in `etsy-mockups/` (public, for Etsy to fetch).
+- **Lambda:** `GET /admin/etsy/task?state=` runs one single-use task row `task_<state>` from `dna-etsy` (30-minute limit). Actions: `info` (shipping and processing profiles, print taxonomy), `draft` (createDraftListing plus Size variations, records `listing_<squareItemId>`), `image` (upload from davidnicholsonart.com or Square's image host). Route tests 545 pass.
+- **Etsy settings found:** shipping profile "Calculated Shipping" 118161763517 (David's existing, calculated, worldwide); processing profile ready_to_ship 1–3 days 1406482144457; taxonomy 119 Art & Collectibles > Prints. Listing package: 1 lb 4 oz, 18 x 14 x 2 in (estimate, not weighed). Etsy prices $45 (large) / $30 (small); who_made i_did, when_made made_to_order.
+- **First draft:** *On Main*, listing 4628486069, mockup rank 1, scan rank 2. Waiting on David's review before the other 50.
+- Etsy rules noted: one real unedited photo of the actual print per listing (David to photograph each print); no fully bot-made listings (drafts, David publishes).
+
 ## Completed This Session (Nov 29 2026, Etsy connect)
 
 - **Etsy Seller App** registered by David (approved automatically); keys in Secrets Manager `dna/etsy` (us-east-1, keys `keystring` and `shared_secret`), entered by David. Callback URL `https://davidnicholsonart.com/admin/etsy/callback`.
