@@ -5,6 +5,14 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 -----
 
 
+## Completed This Session (Nov 29 2026, Etsy connect)
+
+- **Etsy Seller App** registered by David (approved automatically); keys in Secrets Manager `dna/etsy` (us-east-1, keys `keystring` and `shared_secret`), entered by David. Callback URL `https://davidnicholsonart.com/admin/etsy/callback`.
+- `index.mjs`: public one-time routes `GET /admin/etsy/start?state=` and `GET /admin/etsy/callback` (ride the CloudFront `/admin/*` behavior; inert without an unexpired, unused `pending_<state>` row in `dna-etsy`, 30-minute limit, PKCE S256). Helpers `etsyKeys`, `etsyAccessToken` (refreshes under two minutes left and stores the new refresh token), `etsyApi(path, opts)` (sends `x-api-key: keystring:shared_secret`). Scopes: listings_r listings_w shops_r shops_w transactions_r.
+- Route tests: Etsy routes refuse missing, malformed, unknown and expired states, never call Etsy when refusing, never leak the secret or verifier in the redirect, and touch only `dna-etsy`. 538 pass; check.js PASS. smoke.js not run (no page changed).
+- David, AWS console: table `dna-etsy` (key `id`, String); inline policy `etsy-secret-read` on `dna-kiosk-role` (GetSecretValue on `dna/etsy` only); `dna-etsy` added to the `DynamoRead` and `DynamoItemWrite` blocks of the `dna-claude` policy.
+- **Connected Nov 29 2026:** shop `davidnicholsonart` (shop id 25300520, user 67354263), 0 listings. Tokens in `dna-etsy` row `tokens`. To reconnect: write a fresh `pending_<state>` row (`verifier` 43–128 chars, `createdAt` ms) and open `/admin/etsy/start?state=<state>` within 30 minutes.
+
 ## Completed This Session (Nov 27 2026, American Scene, 1930s)
 
 - New public course **American Scene, 1930s** (`/study/art-history/american-scene.html`), plate viewer, intro (Wood, American Gothic) + 7 Public Works of Art Project paintings released CC0 by the Smithsonian American Art Museum: Myers Italians in Jefferson Park, Chichester Mid-Hudson Bridge--Winter, Whiting Decoration, Richardson Employment of Negroes in Agriculture, Redin At Madrid Coal Mine, Comfort Gold Is Where You Find It, Durston Industry. Section "The United States, 1930–1934"; after The Birth of Abstraction. Fact review rounds 1 and 2 logged in iCloud; check.js and smoke.js PASS. This completes the planned course list.
