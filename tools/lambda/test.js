@@ -290,6 +290,37 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(sched.seanGenerated === 1 && [...stubs.table('sean-expenses').values()].some((x) => x.type === 'expense' && x.recurringId === 'r1'), `scheduled recurring for Sean: ${JSON.stringify(sched)}`);
   }
 
+  // ── 5. Etsy connect: public routes are inert without a fresh pending row; start never leaks the shared secret ──
+  {
+    const realFetch = global.fetch;
+    let fetched = 0;
+    global.fetch = async () => { fetched++; throw new Error('no network in tests'); };
+    const get = (p, q) => handler({ ...event('GET', p, {}), queryStringParameters: q });
+    stubs.reset();
+    for (const q of [{}, { state: 'short' }, { state: 'x'.repeat(32) }]) {
+      const r = await get('/admin/etsy/start', q);
+      check(r.statusCode === 400 && !r.headers.Location, `etsy start with ${JSON.stringify(q)} → ${r.statusCode}, expected 400 and no redirect`);
+      const c = await get('/admin/etsy/callback', { ...q, code: 'abc' });
+      check(c.statusCode === 400, `etsy callback with ${JSON.stringify(q)} → ${c.statusCode}, expected 400`);
+    }
+    const st = 'S'.repeat(40);
+    stubs.table('dna-etsy').set(`pending_${st}`, { id: `pending_${st}`, verifier: 'v'.repeat(64), createdAt: Date.now() - 31 * 60 * 1000 });
+    check((await get('/admin/etsy/start', { state: st })).statusCode === 400, 'etsy start: a pending row older than 30 minutes must be refused');
+    stubs.table('dna-etsy').set(`pending_${st}`, { id: `pending_${st}`, verifier: 'v'.repeat(64), createdAt: Date.now() });
+    const r = await get('/admin/etsy/start', { state: st });
+    const loc = new URL(r.headers?.Location || 'https://invalid/');
+    check(r.statusCode === 302 && loc.origin === 'https://www.etsy.com' && loc.pathname === '/oauth/connect', `etsy start: expected 302 to Etsy, got ${r.statusCode} ${loc}`);
+    check(loc.searchParams.get('client_id') === 'etsy-key-test' && loc.searchParams.get('code_challenge_method') === 'S256' && loc.searchParams.get('state') === st, 'etsy start: wrong client_id, state or challenge method');
+    check(loc.searchParams.get('redirect_uri') === 'https://davidnicholsonart.com/admin/etsy/callback', 'etsy start: redirect_uri changed');
+    check(!r.headers.Location.includes('etsy-secret-test') && !r.headers.Location.includes('v'.repeat(64)), 'etsy start: the shared secret or the PKCE verifier leaked into the redirect');
+    const e = await get('/admin/etsy/callback', { error: 'access_denied', state: st });
+    check(e.statusCode === 400 && stubs.table('dna-etsy').has(`pending_${st}`), 'etsy callback: an Etsy error must be shown and leave the pending row');
+    check(fetched === 0, 'etsy: refused requests must not call Etsy');
+    const tablesHit = new Set(sends((s) => s.input?.TableName).map((s) => s.input.TableName));
+    check([...tablesHit].every((t) => t === 'dna-etsy'), `etsy routes touched other tables: ${[...tablesHit].join(',')}`);
+    global.fetch = realFetch;
+  }
+
   // ── report ──
   out(`lambda tests: ${passes} passed, ${failures.length} failed`);
   for (const f of failures) out('  FAIL ' + f);

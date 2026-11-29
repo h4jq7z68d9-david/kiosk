@@ -1,10 +1,11 @@
 import https from 'https';
-import { timingSafeEqual, scryptSync, randomBytes } from 'crypto';
+import { timingSafeEqual, scryptSync, randomBytes, createHash } from 'crypto';
 import { SESClient, SendEmailCommand } from '@aws-sdk/client-ses';
 import { DynamoDBClient, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand, ScanCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { SecretsManagerClient, GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
 
 const SQUARE_TOKEN  = process.env.SQUARE_TOKEN;
 const SQUARE_LOC    = process.env.SQUARE_LOC;
@@ -2237,6 +2238,129 @@ async function seanRoute(method, path, event, cors) {
   return err('Not found', 404, cors);
 }
 
+// ── Etsy (Seller App, own shop only) ──
+// Keys: Secrets Manager `dna/etsy` (us-east-1) = { keystring, shared_secret }, entered by David in the console;
+// this code only reads it. Tokens and one-time connect states: table `dna-etsy` (key `id`).
+// Connect flow: a `pending_<state>` row (with a PKCE verifier) is written ahead of time, then David opens
+// /admin/etsy/start?state=… once, approves on Etsy, and Etsy returns to /admin/etsy/callback. Both routes are
+// public (a browser navigation carries no admin token) but do nothing without an unexpired, unused pending row.
+const ETSY_TABLE    = 'dna-etsy';
+const ETSY_SECRET   = 'dna/etsy';
+const ETSY_REDIRECT = 'https://davidnicholsonart.com/admin/etsy/callback';
+const ETSY_SCOPES   = 'listings_r listings_w shops_r shops_w transactions_r';
+const ETSY_API      = 'https://api.etsy.com/v3/application';
+const ETSY_TOKEN_URL = 'https://api.etsy.com/v3/public/oauth/token';
+const ETSY_PENDING_MS = 30 * 60 * 1000;
+const secrets = new SecretsManagerClient({ region: 'us-east-1' });
+let etsyKeysCache = null;
+
+async function etsyKeys() {
+  if (etsyKeysCache) return etsyKeysCache;
+  const r = await secrets.send(new GetSecretValueCommand({ SecretId: ETSY_SECRET }));
+  const j = JSON.parse(r.SecretString || '{}');
+  if (!j.keystring || !j.shared_secret) throw new Error('dna/etsy secret is missing keystring or shared_secret');
+  etsyKeysCache = { keystring: String(j.keystring).trim(), shared_secret: String(j.shared_secret).trim() };
+  return etsyKeysCache;
+}
+const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const etsyChallenge = (verifier) => b64url(createHash('sha256').update(verifier).digest());
+const ETSY_STATE_RE = /^[A-Za-z0-9_-]{20,100}$/;
+
+function etsyPage(status, title, lines) {
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title></head>` +
+    `<body style="font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:2rem;color:#222"><h1 style="font-size:1.3rem">${esc(title)}</h1>` +
+    lines.map((l) => `<p>${esc(l)}</p>`).join('') + `</body></html>`;
+  return { statusCode: status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, body };
+}
+
+async function etsyPending(state) {
+  if (!state || !ETSY_STATE_RE.test(state)) return null;
+  const r = await dynamo.send(new GetCommand({ TableName: ETSY_TABLE, Key: { id: `pending_${state}` } }));
+  const p = r.Item;
+  if (!p || !p.verifier || !(Date.now() - Number(p.createdAt || 0) < ETSY_PENDING_MS)) return null;
+  return p;
+}
+
+async function etsyStart(q) {
+  const p = await etsyPending(q?.state);
+  if (!p) return etsyPage(400, 'Link expired', ['This Etsy connect link is invalid or has expired. Ask for a new one.']);
+  const { keystring } = await etsyKeys();
+  const qs = new URLSearchParams({
+    response_type: 'code', client_id: keystring, redirect_uri: ETSY_REDIRECT, scope: ETSY_SCOPES,
+    state: q.state, code_challenge: etsyChallenge(p.verifier), code_challenge_method: 'S256',
+  });
+  return { statusCode: 302, headers: { Location: `https://www.etsy.com/oauth/connect?${qs}`, 'Cache-Control': 'no-store' }, body: '' };
+}
+
+async function etsyTokenRequest(params) {
+  const res = await fetch(ETSY_TOKEN_URL, {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString(),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.access_token) throw new Error(`Etsy token request failed (${res.status}): ${j.error_description || j.error || 'no token'}`);
+  return j;
+}
+
+async function etsySaveTokens(j, extra = {}) {
+  const prev = (await dynamo.send(new GetCommand({ TableName: ETSY_TABLE, Key: { id: 'tokens' } }))).Item || {};
+  const item = {
+    ...prev, ...extra, id: 'tokens',
+    accessToken: j.access_token, refreshToken: j.refresh_token || prev.refreshToken,
+    expiresAt: Date.now() + (Number(j.expires_in) || 3600) * 1000, scope: j.scope || prev.scope, updatedAt: new Date().toISOString(),
+  };
+  await dynamo.send(new PutCommand({ TableName: ETSY_TABLE, Item: item }));
+  return item;
+}
+
+// Current access token; refreshes (and stores the new refresh token) when under two minutes remain.
+async function etsyAccessToken() {
+  const t = (await dynamo.send(new GetCommand({ TableName: ETSY_TABLE, Key: { id: 'tokens' } }))).Item;
+  if (!t?.refreshToken) throw new Error('Etsy is not connected');
+  if (Number(t.expiresAt) - Date.now() > 120000) return t.accessToken;
+  const { keystring } = await etsyKeys();
+  const j = await etsyTokenRequest({ grant_type: 'refresh_token', client_id: keystring, refresh_token: t.refreshToken });
+  return (await etsySaveTokens(j)).accessToken;
+}
+
+// Calls the Etsy Open API v3 for the connected shop. `path` starts with '/', e.g. `/shops/123/listings/active`.
+async function etsyApi(path, { method = 'GET', body, headers = {} } = {}) {
+  const { keystring, shared_secret } = await etsyKeys();
+  const token = await etsyAccessToken();
+  const res = await fetch(ETSY_API + path, {
+    method, body,
+    headers: { 'x-api-key': `${keystring}:${shared_secret}`, Authorization: `Bearer ${token}`, Accept: 'application/json', ...headers },
+  });
+  const text = await res.text();
+  let j; try { j = text ? JSON.parse(text) : {}; } catch { j = { raw: text }; }
+  if (!res.ok) throw new Error(`Etsy ${method} ${path} failed (${res.status}): ${j.error || text.slice(0, 200)}`);
+  return j;
+}
+
+async function etsyCallback(q) {
+  if (q?.error) return etsyPage(400, 'Etsy did not connect', [`Etsy returned: ${q.error_description || q.error}`]);
+  const p = await etsyPending(q?.state);
+  if (!p || !q?.code) return etsyPage(400, 'Link expired', ['This Etsy connect attempt is invalid or has expired. Ask for a new link.']);
+  await dynamo.send(new DeleteCommand({ TableName: ETSY_TABLE, Key: { id: p.id } })); // single use
+  const { keystring } = await etsyKeys();
+  const j = await etsyTokenRequest({ grant_type: 'authorization_code', client_id: keystring, redirect_uri: ETSY_REDIRECT, code: q.code, code_verifier: p.verifier });
+  const userId = String(j.access_token).split('.')[0];
+  await etsySaveTokens(j, { userId, connectedAt: new Date().toISOString() });
+  // Read-only check: find the shop this login owns and record it.
+  const shop = await etsyApi(`/users/${encodeURIComponent(userId)}/shops`);
+  const s = shop?.shop_id ? shop : (shop?.results?.[0] || {});
+  if (!s.shop_id) return etsyPage(200, 'Etsy connected, but no shop found', ['The tokens were saved, but Etsy returned no shop for this login.']);
+  await dynamo.send(new UpdateCommand({
+    TableName: ETSY_TABLE, Key: { id: 'tokens' },
+    UpdateExpression: 'SET shopId = :i, shopName = :n', ExpressionAttributeValues: { ':i': s.shop_id, ':n': s.shop_name || '' },
+  }));
+  return etsyPage(200, 'Etsy connected', [
+    `Shop: ${s.shop_name || '(no name)'} (id ${s.shop_id})`,
+    `Active listings: ${s.listing_active_count ?? 'unknown'}`,
+    'You can close this page.',
+  ]);
+}
+
 // ── Router ──
 export const handler = async (event) => {
   // EventBridge scheduled trigger → generate this month's recurring expenses
@@ -2280,6 +2404,11 @@ export const handler = async (event) => {
     if (method === 'GET'  && path === '/admin/register/catalog')  return await registerCatalog(cors);
     if (method === 'POST' && path === '/admin/register/complete') return await registerComplete(JSON.parse(event.body || '{}'), cors);
     if (method === 'GET'  && path === '/admin/register/status')   return await registerStatus(event.queryStringParameters?.cart, cors);
+
+    // Etsy connect (one time) — public, but inert without an unexpired pending row in dna-etsy; see etsyStart.
+    // Lives under /admin/ so it rides the existing CloudFront /admin/* behavior.
+    if (method === 'GET'  && path === '/admin/etsy/start')    return await etsyStart(event.queryStringParameters || {});
+    if (method === 'GET'  && path === '/admin/etsy/callback') return await etsyCallback(event.queryStringParameters || {}).catch((e) => { console.error('Etsy callback:', e); return etsyPage(502, 'Etsy did not connect', [e.message || 'Unknown error']); });
 
     // Jill Nicholson expenses (expenses-jill-nicholson.html) — own password/token/table; must come before
     // the /admin gate. Lives under /admin/ so it rides the existing CloudFront /admin/* behavior.
