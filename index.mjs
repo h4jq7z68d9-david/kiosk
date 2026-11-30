@@ -1244,6 +1244,8 @@ async function adminUpdateSale(paintingId, saleId, body, cors) {
   if (prev?.squareTxn) item.squareTxn = prev.squareTxn;
   if (prev?.shipState) item.shipState = prev.shipState;   // online sync fields
   if (prev?.syncedAt)  item.syncedAt  = prev.syncedAt;
+  if (prev?.etsyReceipt) item.etsyReceipt = prev.etsyReceipt;   // Etsy sync fields
+  if (prev?.etsyFees != null) item.etsyFees = prev.etsyFees;
   if (state) item.state = state;
   if (channel === 'gallery') {
     item.pct = Number(pct);
@@ -2489,9 +2491,9 @@ async function etsyCallback(q) {
 // Each paid receipt becomes one sale row per unit (id etsy_{receiptId}_{n}, conditional put), decrements the
 // painting's print stock, and gets a marker row sync_etsy_{receiptId} so it is handled once — editing or deleting
 // a synced sale in admin (e.g. after a refund) never re-logs it.
-// channel 'online' + source 'etsy'. No `tax` field: Etsy collects and remits sales tax as marketplace
+// channel 'etsy'. No `tax` field: Etsy collects and remits sales tax as marketplace
 // facilitator, so these rows stay out of the Kansas tax-collected figures. `price` is the item price the buyer
-// paid (shipping and Etsy's fees are not in it, same as Square online rows).
+// paid (shipping is not in it, same as Square online rows). Etsy's fees go on each row as `etsyFees` (see etsyFillFees).
 // Paintings are matched by the listing_<squareItemId> rows the draft task wrote, then by the title before " | ".
 const ETSY_LOG_SINCE = Date.parse('2026-11-29T00:00:00Z') / 1000;   // shop opened with no sales; don't move earlier
 
@@ -2522,7 +2524,7 @@ async function logEtsyReceipt(receipt, idx, listingMap) {
   const shipState = String(receipt.country_iso || 'US').toUpperCase() === 'US'
     ? String(receipt.state || '').toUpperCase().slice(0, 3) : '';
   let logged = 0, already = 0, n = 0;
-  const unmatched = [];
+  const unmatched = [], saleIds = [];
   for (const t of (receipt.transactions || [])) {
     const qty = Math.max(1, parseInt(t.quantity, 10) || 1);
     const div = Number(t.price?.divisor) || 100;
@@ -2540,8 +2542,7 @@ async function logEtsyReceipt(receipt, idx, listingMap) {
         paintingId: painting.id,
         date,
         type: size,
-        channel: 'online',
-        source: 'etsy',
+        channel: 'etsy',
         price: unitCents / 100,
         etsyReceipt: receiptId,
         ...(shipState ? { shipState } : {}),
@@ -2564,11 +2565,101 @@ async function logEtsyReceipt(receipt, idx, listingMap) {
         }));
       } catch (e) { console.error('Etsy stock decrement failed', painting.id, e.name); }
       logged++;
+      saleIds.push({ id: sale.id, cents: unitCents });
     }
   }
   if (unmatched.length) console.warn('Etsy receipt lines not matched to a painting', receiptId, unmatched);
-  await dynamo.send(new PutCommand({ TableName: SALES_TABLE, Item: { id: `sync_etsy_${receiptId}`, paintingId: '__sync__', source: 'etsy', etsyReceipt: receiptId, syncedAt, logged, unmatched } }));
+  const marker = {
+    id: `sync_etsy_${receiptId}`, paintingId: '__sync__', source: 'etsy', etsyReceipt: receiptId, syncedAt, logged, unmatched,
+    receiptTs: Number(receipt.create_timestamp || receipt.created_timestamp) || Math.floor(Date.now() / 1000),
+    txnIds: (receipt.transactions || []).map(t => String(t.transaction_id)).filter(x => x && x !== 'undefined'),
+    listingIds: [...new Set((receipt.transactions || []).map(t => String(t.listing_id)))],
+    saleIds, feesDone: saleIds.length === 0,
+  };
+  await dynamo.send(new PutCommand({ TableName: SALES_TABLE, Item: marker }));
   return { logged, already, unmatched };
+}
+
+// ── Etsy fees on synced sales ──
+// Etsy posts its fees to the shop's payment ledger: the transaction fee per order line, the listing renewal
+// when a listing sells, and the card processing fee (also on the receipt's Payment as amount_fees). For each
+// receipt not yet finished, this sums the fee debits that point at its order lines, its receipt, or (for
+// renewals) its listings, and spreads the total over its sale rows by price as `etsyFees` (dollars).
+// The processing fee is taken from the Payment only when the ledger has no processing line, so it is never
+// counted twice. A receipt is finished once every order line has a fee and the processing fee is in; until then
+// it is retried on each sync for 14 days, then kept with whatever was found (feesPartial). Each line found is
+// kept on the marker (feeLines) so the figures can be checked against Etsy's order page.
+const ETSY_FEE_RETRY_S = 14 * 24 * 3600;
+const etsyMoneyCents = (m) => (m && m.amount != null) ? Math.round(Number(m.amount) * 100 / (Number(m.divisor) || 100)) : null;
+
+async function etsyFillFees(shopId, marker) {
+  const now = Math.floor(Date.now() / 1000);
+  const from = Number(marker.receiptTs) - 3600;
+  const to = Math.min(now, Number(marker.receiptTs) + ETSY_FEE_RETRY_S);
+  const entries = [];
+  for (let page = 0; page < 10; page++) {
+    const res = await etsyApi(`/shops/${shopId}/payment-account/ledger-entries?min_created=${from}&max_created=${to}&limit=100&offset=${page * 100}`);
+    entries.push(...(res.results || []));
+    if ((res.results || []).length < 100) break;
+  }
+  const txn = new Set((marker.txnIds || []).map(String));
+  const listings = new Set((marker.listingIds || []).map(String));
+  const rid = String(marker.etsyReceipt);
+  const lines = [];
+  const feeTxns = new Set();
+  for (const e of entries) {
+    const amt = Number(e.amount);
+    if (!(amt < 0)) continue;                                   // fees are debits
+    const ref = String(e.reference_id ?? '');
+    const type = String(e.ledger_type || '');
+    const renew = /^renew_sold/i.test(type) && listings.has(ref);
+    if (!(txn.has(ref) || ref === rid || renew)) continue;
+    if (/tax/i.test(type)) continue;                            // Etsy-remitted sales tax is not a fee
+    lines.push({ type, ref, cents: -amt });
+    if (txn.has(ref)) feeTxns.add(ref);
+  }
+  let processing = lines.some(l => /process/i.test(l.type));
+  if (!processing) {
+    const pay = await etsyApi(`/shops/${shopId}/payment-account/receipts/${rid}/payments`).catch(() => null);
+    const p0 = pay?.results?.[0];
+    const c = etsyMoneyCents(p0?.adjusted_fees) ?? etsyMoneyCents(p0?.amount_fees);
+    if (c != null) { lines.push({ type: 'payment_processing_fee', ref: rid, cents: c }); processing = true; }
+  }
+  const complete = processing && [...txn].every(t => feeTxns.has(t));
+  const expired = now > Number(marker.receiptTs) + ETSY_FEE_RETRY_S;
+  const totalCents = lines.reduce((a, l) => a + l.cents, 0);
+  // Spread over the sale rows by price; the last row takes the rounding remainder.
+  const rows = marker.saleIds || [];
+  const base = rows.reduce((a, r) => a + (r.cents || 0), 0) || rows.length || 1;
+  let left = totalCents;
+  for (let i = 0; i < rows.length; i++) {
+    const share = i === rows.length - 1 ? left : Math.round(totalCents * ((rows[i].cents || 0) || 1) / base);
+    left -= share;
+    try {
+      await dynamo.send(new UpdateCommand({
+        TableName: SALES_TABLE, Key: { id: rows[i].id },
+        UpdateExpression: 'SET etsyFees = :f', ConditionExpression: 'attribute_exists(id)',   // never recreate a deleted sale
+        ExpressionAttributeValues: { ':f': share / 100 },
+      }));
+    } catch (e) { if (e.name !== 'ConditionalCheckFailedException') throw e; }
+  }
+  const done = complete || expired;
+  await dynamo.send(new PutCommand({ TableName: SALES_TABLE, Item: {
+    ...marker, feeLines: lines, feesCents: totalCents, feesDone: done, ...(done && !complete ? { feesPartial: true } : {}), feesCheckedAt: new Date().toISOString(),
+  } }));
+  return { totalCents, complete, done };
+}
+
+async function etsyFillPendingFees(shopId) {
+  const res = await dynamo.send(new ScanCommand({
+    TableName: SALES_TABLE, FilterExpression: 'begins_with(id, :p) AND feesDone = :f',
+    ExpressionAttributeValues: { ':p': 'sync_etsy_', ':f': false },
+  }));
+  const pending = (res.Items || []).filter(m => m.id?.startsWith('sync_etsy_') && m.feesDone === false);
+  for (const m of pending) {
+    try { await etsyFillFees(shopId, m); } catch (e) { console.error('Etsy fees not read for', m.etsyReceipt, e.message); }
+  }
+  return pending.length;
 }
 
 async function syncEtsyOrders() {
@@ -2585,11 +2676,13 @@ async function syncEtsyOrders() {
     const done = await dynamo.send(new GetCommand({ TableName: SALES_TABLE, Key: { id: `sync_etsy_${r.receipt_id}` } }));
     if (!done.Item) todo.push(r);
   }
-  if (!todo.length) return 0;
-  const [idx, listingMap] = await Promise.all([regPaintingIndex(), etsyListingMap()]);
   let logged = 0;
-  for (const r of todo) logged += (await logEtsyReceipt(r, idx, listingMap)).logged;
-  if (logged) console.log('Etsy order sync: logged', logged, 'sale(s)');
+  if (todo.length) {
+    const [idx, listingMap] = await Promise.all([regPaintingIndex(), etsyListingMap()]);
+    for (const r of todo) logged += (await logEtsyReceipt(r, idx, listingMap)).logged;
+    if (logged) console.log('Etsy order sync: logged', logged, 'sale(s)');
+  }
+  await etsyFillPendingFees(tok.shopId);
   return logged;
 }
 

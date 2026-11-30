@@ -339,11 +339,15 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
   {
     const realFetch = global.fetch;
     const calls = [];
-    let receipts = [];
+    let receipts = [], ledger = [], payments = {};
     global.fetch = async (url, opts) => {
       calls.push({ url: String(url), auth: opts?.headers?.Authorization });
-      if (!String(url).startsWith('https://api.etsy.com/v3/application/shops/777/receipts?')) throw new Error('unexpected Etsy call ' + url);
-      return { ok: true, status: 200, text: async () => JSON.stringify({ count: receipts.length, results: receipts }) };
+      const u = String(url), reply = (j) => ({ ok: true, status: 200, text: async () => JSON.stringify(j) });
+      if (u.startsWith('https://api.etsy.com/v3/application/shops/777/receipts?')) return reply({ count: receipts.length, results: receipts });
+      if (u.startsWith('https://api.etsy.com/v3/application/shops/777/payment-account/ledger-entries?')) return reply({ results: ledger });
+      const pm = u.match(/^https:\/\/api\.etsy\.com\/v3\/application\/shops\/777\/payment-account\/receipts\/(\d+)\/payments$/);
+      if (pm) return reply({ results: payments[pm[1]] ? [payments[pm[1]]] : [] });
+      throw new Error('unexpected Etsy call ' + u);
     };
     // Not connected: no Etsy calls, nothing logged.
     stubs.reset();
@@ -358,9 +362,9 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const ts = Date.parse('2026-12-02T03:00:00Z') / 1000;   // Dec 1 evening in Kansas
     receipts = [
       { receipt_id: 9001, status: 'Paid', is_paid: true, create_timestamp: ts, country_iso: 'US', state: 'co', transactions: [
-        { listing_id: 5001, title: 'On Main | Kansas Art Print, Matted 12 x 16 or 8 x 10 | Original Acrylic Painting by David Nicholson', quantity: 2,
+        { transaction_id: 71, listing_id: 5001, title: 'On Main | Kansas Art Print, Matted 12 x 16 or 8 x 10 | Original Acrylic Painting by David Nicholson', quantity: 2,
           price: { amount: 4500, divisor: 100 }, variations: [{ formatted_name: 'Size', formatted_value: '9 x 12 Matted to 12 x 16' }], paid_timestamp: ts },
-        { listing_id: 5999, title: 'Shade Tree | Art Print, Matted 12 x 16 or 8 x 10 | Original Oil Painting by David Nicholson', quantity: 1,
+        { transaction_id: 72, listing_id: 5999, title: 'Shade Tree | Art Print, Matted 12 x 16 or 8 x 10 | Original Oil Painting by David Nicholson', quantity: 1,
           price: { amount: 3000, divisor: 100 }, variations: [{ formatted_name: 'Size', formatted_value: '5 x 7 Matted to 8 x 10' }], paid_timestamp: ts },
       ] },
       { receipt_id: 9002, status: 'Canceled', is_paid: true, create_timestamp: ts, transactions: [{ listing_id: 5001, quantity: 1, price: { amount: 4500, divisor: 100 } }] },
@@ -368,10 +372,10 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     ];
     const s1 = await handler({ task: 'recurring' });
     const sales = stubs.table('dna-sales');
-    const rows = [...sales.values()].filter((x) => x.source === 'etsy' && x.paintingId !== '__sync__');
+    const rows = [...sales.values()].filter((x) => x.channel === 'etsy');
     check(s1.etsyLogged === 3 && rows.length === 3, `etsy sync: expected 3 sale rows, got ${s1.etsyLogged} / ${rows.length}`);
     const a = sales.get('etsy_9001_0'), b = sales.get('etsy_9001_1'), c = sales.get('etsy_9001_2');
-    check(a && a.paintingId === 'p1' && a.type === 'large' && a.price === 45 && a.channel === 'online' && a.shipState === 'CO' && a.date === '2026-12-01' && b?.paintingId === 'p1',
+    check(a && a.paintingId === 'p1' && a.type === 'large' && a.price === 45 && a.channel === 'etsy' && a.shipState === 'CO' && a.date === '2026-12-01' && b?.paintingId === 'p1',
       `etsy sync: On Main rows wrong: ${JSON.stringify(a)}`);
     check(c && c.paintingId === 'p2' && c.type === 'small' && c.price === 30, `etsy sync: title fallback / small size wrong: ${JSON.stringify(c)}`);
     check(rows.every((x) => !('tax' in x)), 'etsy sync: Etsy rows must have no tax field (Etsy remits the tax)');
@@ -380,7 +384,33 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(sales.get('sync_etsy_9001')?.paintingId === '__sync__', 'etsy sync: marker row missing');
     const decs = sends((x) => x.name === 'UpdateCommand' && x.input.TableName === 'dna-paintings');
     check(decs.length === 3 && decs.filter((x) => x.input.Key.id === 'p1' && x.input.ExpressionAttributeNames['#sz'] === 'large').length === 2, `etsy sync: expected 3 stock decrements (2 large On Main), got ${decs.length}`);
-    check(calls.every((x) => x.auth === 'Bearer at-test') && calls.every((x) => x.url.includes('was_paid=true')), 'etsy sync: wrong auth or missing was_paid filter');
+    check(calls.every((x) => x.auth === 'Bearer at-test') && calls.filter((x) => x.url.includes('/receipts?')).every((x) => x.url.includes('was_paid=true')), 'etsy sync: wrong auth or missing was_paid filter');
+    check(sales.get('sync_etsy_9001')?.feesDone === false && a.etsyFees === undefined, 'etsy fees: with nothing in the ledger yet, fees must stay pending and unset');
+    // Fees arrive: transaction fees per line, a renewal, Etsy-remitted tax (ignored), an unrelated fee (ignored);
+    // no processing line in the ledger, so the Payment's processing fee is used.
+    ledger = [
+      { ledger_type: 'transaction', reference_id: '71', amount: -585 },        // 6.5% of $90
+      { ledger_type: 'transaction', reference_id: '72', amount: -195 },
+      { ledger_type: 'renew_sold_auto', reference_id: '5001', amount: -40 },
+      { ledger_type: 'renew_sold_auto', reference_id: '5999', amount: -20 },
+      { ledger_type: 'sales_tax', reference_id: '9001', amount: -900 },
+      { ledger_type: 'listing', reference_id: '5555', amount: -20 },
+      { ledger_type: 'sale', reference_id: '9001', amount: 12000 },
+    ];
+    payments = { 9001: { amount_fees: { amount: 385, divisor: 100 } } };
+    await handler({ task: 'recurring' });
+    const m = sales.get('sync_etsy_9001');
+    check(m?.feesDone === true && m.feesCents === 1225 && !m.feesPartial, `etsy fees: expected 1225 cents, done (got ${m?.feesCents}, done ${m?.feesDone})`);
+    const feeSets = sends((x) => x.name === 'UpdateCommand' && x.input.TableName === 'dna-sales' && x.input.UpdateExpression === 'SET etsyFees = :f');
+    const share = Object.fromEntries(feeSets.map((x) => [x.input.Key.id, x.input.ExpressionAttributeValues[':f']]));
+    check(Math.abs((share.etsy_9001_0 + share.etsy_9001_1 + share.etsy_9001_2) - 12.25) < 1e-9 && share.etsy_9001_0 > share.etsy_9001_2,
+      `etsy fees: shares must add to $12.25 and follow price: ${JSON.stringify(share)}`);
+    check(feeSets.every((x) => x.input.ConditionExpression === 'attribute_exists(id)'), 'etsy fees: a fee write must never recreate a deleted sale');
+    // Editing an Etsy sale in admin keeps its Etsy fields.
+    sales.set('etsy_9001_0', { ...sales.get('etsy_9001_0'), etsyFees: 4.9 });
+    await handler(event('PUT', '/admin/paintings/p1/sales/etsy_9001_0', { token: ENV.ADMIN_TOKEN, body: { date: '2026-12-01', type: 'large', channel: 'etsy', price: 46 } }));
+    const ed = sales.get('etsy_9001_0');
+    check(ed?.price === 46 && ed.etsyFees === 4.9 && ed.etsyReceipt === '9001' && ed.shipState === 'CO', `etsy: editing a sale must keep its Etsy fields: ${JSON.stringify(ed)}`);
     // Second run: markers stop re-logging, even after a synced sale is deleted in admin.
     sales.delete('etsy_9001_0');
     const before = sends((x) => x.name === 'UpdateCommand').length;

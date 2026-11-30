@@ -826,6 +826,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
                 <option value="">All channels</option>
                 <option value="fair">Art fair</option>
                 <option value="online">Online</option>
+                <option value="etsy">Etsy</option>
                 <option value="gallery">Gallery</option>
               </select>
             </div>
@@ -1175,6 +1176,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
         <select id="sale-channel" onchange="onSaleChannelChange()">
           <option value="fair">Art fair</option>
           <option value="online">Online</option>
+          <option value="etsy">Etsy</option>
           <option value="gallery">Gallery</option>
         </select>
       </div>
@@ -1838,7 +1840,7 @@ function retail(p, rate) {
 }
 function originalSold(p) { return p.sales.some(s => s.type === 'original'); }
 function originalAvailInSquare(p) { return p.originalAvail === true; }
-function saleNet(s) { if (s.channel === 'gallery' && s.net != null) return Number(s.net); return Number(s.price); }
+function saleNet(s) { if (s.channel === 'gallery' && s.net != null) return Number(s.net); if (s.channel === 'etsy' && s.etsyFees != null) return Number(s.price) - Number(s.etsyFees); return Number(s.price); }
 // Print production cost (paper + ink + mat/backing/bag show kit) — originals have no print cost.
 function printCostFor(s) {
   if (s.type === 'large') return db.printCostLarge ?? 12;
@@ -2395,7 +2397,7 @@ function renderOnlineAlert() {
   try { seen = localStorage.getItem(ONLINE_SEEN_KEY) || ''; } catch {}
   const fresh = [];
   for (const p of (db.paintings || [])) for (const s of (p.sales || [])) {
-    if (s.channel === 'online' && s.syncedAt && s.syncedAt > seen) fresh.push({ s, title: p.title });
+    if ((s.channel === 'online' || s.channel === 'etsy') && s.syncedAt && s.syncedAt > seen) fresh.push({ s, title: p.title });
   }
   if (!fresh.length) { el.style.display = 'none'; onlineAlertKey = ''; return; }
   fresh.sort((a, b) => (a.s.syncedAt < b.s.syncedAt ? 1 : -1) || (a.s.id < b.s.id ? -1 : 1));
@@ -2404,7 +2406,7 @@ function renderOnlineAlert() {
   onlineAlertKey = key;
   const fmtDate = d => { const [y, m, dd] = (d || '').split('-').map(Number); return y ? new Date(y, m - 1, dd).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; };
   const rows = fresh.map(({ s, title }) =>
-    `<li>${esc(fmtDate(s.date))} · ${esc(title)} · ${esc(s.type)} · $${Number(s.price).toFixed(0)}${s.shipState ? ' · ships to ' + esc(s.shipState) : ''}</li>`).join('');
+    `<li>${esc(fmtDate(s.date))} · ${esc(title)} · ${esc(s.type)} · $${Number(s.price).toFixed(0)}${s.channel === 'etsy' ? ' · Etsy' : ''}${s.shipState ? ' · ships to ' + esc(s.shipState) : ''}</li>`).join('');
   const total = fresh.reduce((a, f) => a + Number(f.s.price || 0), 0);
   el.innerHTML = `<b>${fresh.length === 1 ? 'New online sale logged' : fresh.length + ' new online sales logged'}</b>` +
     `<div style="font-size:13px;color:var(--ink2)">Recorded in the Sales Log and taken out of stock · $${total.toFixed(0)} before shipping</div>` +
@@ -2414,7 +2416,7 @@ function renderOnlineAlert() {
 function dismissOnlineAlert() {
   let newest = '';
   for (const p of (db.paintings || [])) for (const s of (p.sales || [])) {
-    if (s.channel === 'online' && s.syncedAt && s.syncedAt > newest) newest = s.syncedAt;
+    if ((s.channel === 'online' || s.channel === 'etsy') && s.syncedAt && s.syncedAt > newest) newest = s.syncedAt;
   }
   try { if (newest) localStorage.setItem(ONLINE_SEEN_KEY, newest); } catch {}
   document.getElementById('online-alert').style.display = 'none';
@@ -2549,7 +2551,7 @@ function renderChart() {
   const toVal   = dv('chart-to');
   const buckets = {};
   let filteredRev = 0, filteredCount = 0, allRev = 0, allCount = 0;
-  let revFair = 0, revOnline = 0, revGallery = 0;
+  let revFair = 0, revOnline = 0, revEtsy = 0, revGallery = 0;
   db.paintings.forEach(p => {
     p.sales.forEach(s => {
       const net = saleNet(s);
@@ -2562,6 +2564,7 @@ function renderChart() {
       filteredRev += net; filteredCount++;
       if (s.channel === 'fair')    revFair    += net;
       if (s.channel === 'online')  revOnline  += net;
+      if (s.channel === 'etsy')    revEtsy    += net;
       if (s.channel === 'gallery') revGallery += net;
     });
   });
@@ -2588,6 +2591,7 @@ function renderChart() {
     brEl.innerHTML = `
       <div class="card"><div class="card-label">Art Fair</div><div class="card-value" style="font-size:19px">${fmt(revFair)}</div><div class="card-sub">channel${isFiltered ? ' · in range' : ''}</div></div>
       <div class="card"><div class="card-label">Online</div><div class="card-value" style="font-size:19px">${fmt(revOnline)}</div><div class="card-sub">channel${isFiltered ? ' · in range' : ''}</div></div>
+      <div class="card"><div class="card-label">Etsy</div><div class="card-value" style="font-size:19px">${fmt(revEtsy)}</div><div class="card-sub">after Etsy fees${isFiltered ? ' · in range' : ''}</div></div>
       <div class="card"><div class="card-label">Gallery</div><div class="card-value" style="font-size:19px">${fmt(revGallery)}</div><div class="card-sub">net to you${isFiltered ? ' · in range' : ''}</div></div>
     `;
   }
@@ -2730,7 +2734,7 @@ function renderTable() {
             ${scopedSales.length === 0 ? `<div class="no-sales">${saleFilterActive ? 'No sales match the current filters.' : 'No sales logged.'}</div>` : ''}
             ${scopedSales.map(s => {
               const typeLabel = s.type === 'original' ? 'Original' : s.type === 'large' ? 'Large print' : 'Small print';
-              const chanLabel = s.channel === 'fair' ? ('Art fair' + (s.state ? ' · ' + s.state : '')) : s.channel === 'online' ? 'Online' : 'Gallery';
+              const chanLabel = s.channel === 'fair' ? ('Art fair' + (s.state ? ' · ' + s.state : '')) : s.channel === 'online' ? 'Online' : s.channel === 'etsy' ? 'Etsy' : 'Gallery';
               const net = saleNet(s);
               const isGallery = s.channel === 'gallery';
               const priceHtml = isGallery
