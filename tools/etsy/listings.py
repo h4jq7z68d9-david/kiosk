@@ -85,7 +85,7 @@ for o in objs:
     big, small = vnames
     word = medium.split(' on ')[0].split()[0].capitalize()  # Oil / Acrylic
     place, subj = META[name]
-    title = f"{name} | {place + ' ' if place else ''}Art Print, Matted {mat(big)} or {mat(small)} | Original {word} Painting by David Nicholson"
+    title = f"{name}, Fine Art Print"   # David, Nov 29 2026: the painting's title only; sizes, mat and medium live in tags/description
     desc_main = (it.get('description_plaintext') or '').strip()
     bullets = [f"• Archival art print of an original {medium.lower()} painting" + (f" ({year})" if year else ''),
                f"• {size_phrase(big)}, or {size_phrase(small)}",

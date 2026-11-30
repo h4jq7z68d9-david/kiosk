@@ -329,6 +329,11 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const t1 = await get('/admin/etsy/task', { state: ts });
     check(t1.statusCode === 502 && !stubs.table('dna-etsy').has(`task_${ts}`), `etsy task: a valid row must be consumed (got ${t1.statusCode})`);
     check((await get('/admin/etsy/task', { state: ts })).statusCode === 400, 'etsy task: a used row must not run again');
+    stubs.table('dna-etsy').set('tokens', { id: 'tokens', shopId: 777, accessToken: 'at', refreshToken: 'rt', expiresAt: Date.now() + 3600e3 });
+    stubs.table('dna-etsy').set(`task_${ts}`, { id: `task_${ts}`, action: 'property', payload: JSON.stringify({ listingId: 123, propertyId: 200, values: ['Blue'] }), createdAt: Date.now() });
+    const pr = await get('/admin/etsy/task', { state: ts });
+    check(pr.statusCode === 502 && /not one of our listings/.test(pr.body), `etsy property: a listing we did not create must be refused (got ${pr.statusCode})`);
+    stubs.table('dna-etsy').delete('tokens');
     check(fetched === 0, 'etsy: refused requests must not call Etsy');
     const tablesHit = new Set(sends((s) => s.input?.TableName).map((s) => s.input.TableName));
     check([...tablesHit].every((t) => t === 'dna-etsy'), `etsy routes touched other tables: ${[...tablesHit].join(',')}`);

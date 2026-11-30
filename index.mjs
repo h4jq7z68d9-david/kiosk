@@ -2408,6 +2408,46 @@ const ETSY_TASKS = {
     return { listingId: r.listing_id, state: r.state, changed: Object.keys(fields),
       should_auto_renew: r.should_auto_renew, item_weight: r.item_weight, item_weight_unit: r.item_weight_unit };
   },
+  // Read-only: a category's full subtree and its attributes (properties). payload: { nodeId }
+  async taxonomy(p) {
+    const nodeId = Number(p?.nodeId);
+    if (!Number.isInteger(nodeId) || nodeId <= 0) throw new Error('taxonomy: missing nodeId');
+    const tax = await etsyApi('/seller-taxonomy/nodes');
+    let node = null;
+    const find = (nodes, trail) => (nodes || []).forEach((n) => { const t = [...trail, n.name]; if (n.id === nodeId) node = { n, path: t.join(' > ') }; else find(n.children, t); });
+    find(tax.results, []);
+    if (!node) throw new Error('taxonomy: no such category');
+    const sub = [];
+    const walk = (nodes, trail) => (nodes || []).forEach((n) => { const t = [...trail, n.name]; sub.push({ id: n.id, path: t.join(' > ') }); walk(n.children, t); });
+    walk(node.n.children, [node.path]);
+    const props = await etsyApi(`/seller-taxonomy/nodes/${nodeId}/properties`);
+    return {
+      path: node.path, children: sub,
+      properties: (props.results || []).map((q) => ({
+        id: q.property_id, name: q.display_name || q.name, required: !!q.is_required, multi: !!q.is_multivalued,
+        scales: (q.scales || []).map((x) => ({ id: x.scale_id, name: x.display_name })),
+        values: (q.possible_values || []).map((v) => ({ id: v.value_id, name: v.name })),
+        selected: (q.selected_values || []).map((v) => ({ id: v.value_id, name: v.name })),
+      })),
+    };
+  },
+  // Set one attribute on one of our listings. payload: { listingId, propertyId, valueIds: [..], values: [..], scaleId? }
+  // Only listings this shop's draft task created (a listing_<squareItemId> row points at them).
+  async property(p) {
+    const listingId = Number(p?.listingId), propertyId = Number(p?.propertyId);
+    if (!Number.isInteger(listingId) || !Number.isInteger(propertyId)) throw new Error('property: missing listingId or propertyId');
+    const ours = await etsyListingMap();
+    if (!ours[String(listingId)]) throw new Error('property: not one of our listings');
+    const valueIds = (p.valueIds || []).map(Number).filter(Number.isInteger);
+    const values = (p.values || []).map(String);
+    if (!valueIds.length && !values.length) throw new Error('property: no values');
+    const shopId = await etsyShopId();
+    const body = { value_ids: valueIds, values, ...(p.scaleId != null ? { scale_id: Number(p.scaleId) } : {}) };
+    const r = await etsyApi(`/shops/${shopId}/listings/${listingId}/properties/${propertyId}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    return { listingId, propertyId: r.property_id, values: r.values, valueIds: r.value_ids };
+  },
   // Upload one video to a listing (Etsy allows one per listing). payload: { listingId, url, name }
   async video(p) {
     if (!p?.listingId || !p?.url) throw new Error('video: missing listingId or url');
