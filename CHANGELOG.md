@@ -13,6 +13,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 - **New Etsy task actions:** `taxonomy` (read-only: a category's subtree and attribute options) and `property` (set one attribute on a listing; refuses listings the draft task did not create). Test stub `PutCommand` now honours `attribute_not_exists(id)`. Route tests 563 pass; check.js PASS.
 - **Listings (David approved):** all 51 titles now "{Title}, Fine Art Print"; all 51 moved to Art & Collectibles > Prints > Giclée (121); attributes on all 51 (509 writes, none rejected): primary and secondary color, orientation, subject (general; never Religious; *Birdhouse, X-Mas 24* none and no holiday; *Two Dogs* Abstract only), Unframed, Mat included, 1 piece, Archival paper, Living room / Bedroom / Office, Contemporary. `tools/etsy/listings.py` drafts now use the short title and Giclée.
 - David raised `dna-kiosk` to 512 MB / 30 s. All 51 listings are published (active).
+- **Duplicate videos:** new task action `videodedupe` (reports by default; with `dryRun:false` keeps the lowest `video_id`, never deletes a listing's only video, our listings only). Found and removed second copies on 7 listings (Suburbs, Resurrection Lilies, Johnson Drive 6 am, Terminal, Old Mission United, The Tuntre, Outside of Town). Etsy rate-limits per second: run it a few listings at a time.
 
 ## Completed This Session (Nov 29 2026, Etsy mockups, Square fixes, first draft listing)
 

@@ -693,7 +693,7 @@ All tables: PAY_PER_REQUEST, us-east-1.
 - [x] **Drafts published** by David (Nov 29 2026). Each still needs his real print photo before Etsy's early-2027 enforcement; Claude attaches photos with the `image` task.
 - [x] **Etsy videos on all 51 drafts** (Nov 29 2026).
 - [x] **`dna-kiosk` Lambda raised to 512 MB / 30 s** by David (Nov 29 2026).
-- [ ] **David: check one of the 8 retried video uploads** for a duplicate video.
+- [x] **Duplicate videos removed** (Nov 29 2026): 7 listings had two copies from the retried uploads; `videodedupe` task kept the first on each; all 51 now have one video.
 - [ ] **David: delete `For Printing/_to_delete/`** in iCloud (temporary 4000 px JPEGs used for the videos).
 - [ ] **Square text to check (David):** *Apparition*'s SEO text calls it "Dirt Road"; (prints are signed and dated, confirmed by David Nov 29).
 - [ ] **David: photograph each print** (one plain, unedited photo per painting, named for the painting). Etsy requires one per listing; drafts can wait for them. Claude attaches them with the `image` task.
