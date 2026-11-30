@@ -5,6 +5,15 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 -----
 
 
+## Completed This Session (Nov 29 2026, Etsy orders, titles, category, attributes)
+
+- **Etsy order sync** (`index.mjs`): `syncEtsyOrders()` runs on every admin load (side by side with the Square online sweep, both under the 8 s cap) and on the scheduled `{task:'recurring'}` run (`etsyLogged` in its result). Paid Etsy receipts since Nov 29 2026 (canceled and fully refunded skipped) become sale rows `etsy_<receiptId>_<n>` in `dna-sales`, channel `etsy`, no `tax` field (Etsy remits sales tax, so these stay out of the tax-collected figures), price = item price, `shipState` for US orders; print stock decremented; marker `sync_etsy_<receiptId>` so a receipt is handled once. Paintings matched by the `listing_<squareItemId>` rows, then by the title before " | " or ", Fine Art Print". Does nothing (no Etsy calls) when Etsy is not connected.
+- **Etsy fees** (`etsyFillFees`): fee debits from the shop payment ledger that point at the receipt's order lines, the receipt, or (renewals) its listings, plus the Payment's processing fee when the ledger has none; spread over the sale rows by price as `etsyFees`. Retried each sync for 14 days, then kept as found (`feesPartial`). Lines kept on the marker (`feeLines`) for checking against Etsy's order page after the first real sale; ledger field matching not yet seen on a real order.
+- **Admin** (`admin.html`): Etsy is its own channel — "Etsy" label in the sales list, channel filter and edit-sale menu, new-sale alert, sales export; Etsy revenue card (after fees); `saleNet` = price minus `etsyFees`. `adminUpdateSale` keeps `etsyReceipt` and `etsyFees` on edit.
+- **New Etsy task actions:** `taxonomy` (read-only: a category's subtree and attribute options) and `property` (set one attribute on a listing; refuses listings the draft task did not create). Test stub `PutCommand` now honours `attribute_not_exists(id)`. Route tests 563 pass; check.js PASS.
+- **Listings (David approved):** all 51 titles now "{Title}, Fine Art Print"; all 51 moved to Art & Collectibles > Prints > Giclée (121); attributes on all 51 (509 writes, none rejected): primary and secondary color, orientation, subject (general; never Religious; *Birdhouse, X-Mas 24* none and no holiday; *Two Dogs* Abstract only), Unframed, Mat included, 1 piece, Archival paper, Living room / Bedroom / Office, Contemporary. `tools/etsy/listings.py` drafts now use the short title and Giclée.
+- David raised `dna-kiosk` to 512 MB / 30 s. All 51 listings are published (active).
+
 ## Completed This Session (Nov 29 2026, Etsy mockups, Square fixes, first draft listing)
 
 - **Square catalog fixes (David approved each):** SEO text on 27 acrylic paintings changed from "original oil painting" to "original acrylic painting"; *Commuter* Medium set to Oil on Canvas; *Fast Eddy* SEO text rewritten (it described another painting) and its description reworded. Read back after each write; only those fields changed.
