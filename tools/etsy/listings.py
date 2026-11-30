@@ -99,7 +99,7 @@ for o in objs:
     out.append({'name': name, 'imageId': it['image_ids'][0], 'payload': {
         'squareItemId': o['id'], 'readinessStateId': 1406482144457,
         'listing': {'title': title, 'description': desc, 'price': 45.0, 'who_made': 'i_did', 'when_made': 'made_to_order',
-                    'taxonomy_id': 119, 'shipping_profile_id': 118161763517, 'readiness_state_id': 1406482144457,
+                    'taxonomy_id': 121, 'shipping_profile_id': 118161763517, 'readiness_state_id': 1406482144457,
                     'tags': tags, 'is_supply': False, 'should_auto_renew': True,
                     'item_weight': 20, 'item_weight_unit': 'oz', 'item_length': 18, 'item_width': 14, 'item_height': 2, 'item_dimensions_unit': 'in'},
         'variations': [{'name': big, 'price': 45, 'sku': vars_[0]['item_variation_data'].get('sku', '')},
