@@ -2,7 +2,8 @@
 // '@aws-sdk/*' specifiers here, so the Lambda loads without the SDK installed and without
 // credentials. Every send() is appended to `log` so a test can assert what was touched.
 //
-// DynamoDB: tables are Maps keyed by `id`. Get/Put/Delete/Scan work on the store; Scan honours
+// DynamoDB: tables are Maps keyed by `id`. Get/Put/Delete/Scan work on the store; Put honours
+// ConditionExpression 'attribute_not_exists(id)'; Scan honours
 // the one FilterExpression the Lambda uses ('id = :id'); Query returns nothing; Update is
 // recorded but not applied (tests assert on the recorded command, not on state).
 
@@ -35,7 +36,11 @@ class FakeClient {
     const t = table(TableName);
     switch (cmd.name) {
       case 'GetCommand':    return { Item: t.get(Key?.id) };
-      case 'PutCommand':    t.set(Item.id, Item); return {};
+      case 'PutCommand':
+        if (cmd.input.ConditionExpression === 'attribute_not_exists(id)' && t.has(Item.id)) {
+          const e = new Error('conditional check failed'); e.name = 'ConditionalCheckFailedException'; throw e;
+        }
+        t.set(Item.id, Item); return {};
       case 'DeleteCommand': t.delete(Key?.id); return {};
       case 'ScanCommand': {
         let items = [...t.values()];

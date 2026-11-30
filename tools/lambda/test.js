@@ -45,7 +45,7 @@ https.request = (opts, cb) => {
 
 // ── silence the handler's logging unless asked ──
 const VERBOSE = process.argv.includes('-v');
-if (!VERBOSE) { console.log = () => {}; console.error = () => {}; }
+if (!VERBOSE) { console.log = () => {}; console.error = () => {}; console.warn = () => {}; }
 const out = (s) => process.stdout.write(s + '\n');
 
 const failures = [];
@@ -332,6 +332,64 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(fetched === 0, 'etsy: refused requests must not call Etsy');
     const tablesHit = new Set(sends((s) => s.input?.TableName).map((s) => s.input.TableName));
     check([...tablesHit].every((t) => t === 'dna-etsy'), `etsy routes touched other tables: ${[...tablesHit].join(',')}`);
+    global.fetch = realFetch;
+  }
+
+  // ── 6. Etsy order sync: paid receipts → sale rows once, no tax field, canceled skipped, nothing when not connected ──
+  {
+    const realFetch = global.fetch;
+    const calls = [];
+    let receipts = [];
+    global.fetch = async (url, opts) => {
+      calls.push({ url: String(url), auth: opts?.headers?.Authorization });
+      if (!String(url).startsWith('https://api.etsy.com/v3/application/shops/777/receipts?')) throw new Error('unexpected Etsy call ' + url);
+      return { ok: true, status: 200, text: async () => JSON.stringify({ count: receipts.length, results: receipts }) };
+    };
+    // Not connected: no Etsy calls, nothing logged.
+    stubs.reset();
+    const s0 = await handler({ task: 'recurring' });
+    check(s0.etsyLogged === 0 && calls.length === 0, `etsy sync without tokens must not call Etsy (logged ${s0.etsyLogged}, calls ${calls.length})`);
+    // Connected, fresh token.
+    stubs.reset();
+    stubs.table('dna-etsy').set('tokens', { id: 'tokens', shopId: 777, accessToken: 'at-test', refreshToken: 'rt-test', expiresAt: Date.now() + 3600e3 });
+    stubs.table('dna-etsy').set('listing_SQITEM1', { id: 'listing_SQITEM1', listingId: 5001 });
+    stubs.table('dna-paintings').set('p1', { id: 'p1', title: 'On Main', squareId: 'SQITEM1', stock: { large: 3, small: 2 } });
+    stubs.table('dna-paintings').set('p2', { id: 'p2', title: 'Shade Tree', stock: { large: 1, small: 1 } });
+    const ts = Date.parse('2026-12-02T03:00:00Z') / 1000;   // Dec 1 evening in Kansas
+    receipts = [
+      { receipt_id: 9001, status: 'Paid', is_paid: true, create_timestamp: ts, country_iso: 'US', state: 'co', transactions: [
+        { listing_id: 5001, title: 'On Main | Kansas Art Print, Matted 12 x 16 or 8 x 10 | Original Acrylic Painting by David Nicholson', quantity: 2,
+          price: { amount: 4500, divisor: 100 }, variations: [{ formatted_name: 'Size', formatted_value: '9 x 12 Matted to 12 x 16' }], paid_timestamp: ts },
+        { listing_id: 5999, title: 'Shade Tree | Art Print, Matted 12 x 16 or 8 x 10 | Original Oil Painting by David Nicholson', quantity: 1,
+          price: { amount: 3000, divisor: 100 }, variations: [{ formatted_name: 'Size', formatted_value: '5 x 7 Matted to 8 x 10' }], paid_timestamp: ts },
+      ] },
+      { receipt_id: 9002, status: 'Canceled', is_paid: true, create_timestamp: ts, transactions: [{ listing_id: 5001, quantity: 1, price: { amount: 4500, divisor: 100 } }] },
+      { receipt_id: 9003, status: 'Paid', is_paid: true, create_timestamp: ts, country_iso: 'CA', state: 'ON', transactions: [{ listing_id: 4242, title: 'Not A Painting | x', quantity: 1, price: { amount: 4500, divisor: 100 } }] },
+    ];
+    const s1 = await handler({ task: 'recurring' });
+    const sales = stubs.table('dna-sales');
+    const rows = [...sales.values()].filter((x) => x.source === 'etsy' && x.paintingId !== '__sync__');
+    check(s1.etsyLogged === 3 && rows.length === 3, `etsy sync: expected 3 sale rows, got ${s1.etsyLogged} / ${rows.length}`);
+    const a = sales.get('etsy_9001_0'), b = sales.get('etsy_9001_1'), c = sales.get('etsy_9001_2');
+    check(a && a.paintingId === 'p1' && a.type === 'large' && a.price === 45 && a.channel === 'online' && a.shipState === 'CO' && a.date === '2026-12-01' && b?.paintingId === 'p1',
+      `etsy sync: On Main rows wrong: ${JSON.stringify(a)}`);
+    check(c && c.paintingId === 'p2' && c.type === 'small' && c.price === 30, `etsy sync: title fallback / small size wrong: ${JSON.stringify(c)}`);
+    check(rows.every((x) => !('tax' in x)), 'etsy sync: Etsy rows must have no tax field (Etsy remits the tax)');
+    check(!sales.has('sync_etsy_9002') && ![...sales.keys()].some((k) => k.startsWith('etsy_9002')), 'etsy sync: a canceled receipt must not be logged');
+    check(sales.get('sync_etsy_9003')?.unmatched?.length === 1 && !sales.has('etsy_9003_0'), 'etsy sync: an unmatched line must be noted on the marker, not logged');
+    check(sales.get('sync_etsy_9001')?.paintingId === '__sync__', 'etsy sync: marker row missing');
+    const decs = sends((x) => x.name === 'UpdateCommand' && x.input.TableName === 'dna-paintings');
+    check(decs.length === 3 && decs.filter((x) => x.input.Key.id === 'p1' && x.input.ExpressionAttributeNames['#sz'] === 'large').length === 2, `etsy sync: expected 3 stock decrements (2 large On Main), got ${decs.length}`);
+    check(calls.every((x) => x.auth === 'Bearer at-test') && calls.every((x) => x.url.includes('was_paid=true')), 'etsy sync: wrong auth or missing was_paid filter');
+    // Second run: markers stop re-logging, even after a synced sale is deleted in admin.
+    sales.delete('etsy_9001_0');
+    const before = sends((x) => x.name === 'UpdateCommand').length;
+    const s2 = await handler({ task: 'recurring' });
+    check(s2.etsyLogged === 0 && !sales.has('etsy_9001_0') && sends((x) => x.name === 'UpdateCommand').length === before, 'etsy sync: a handled receipt must never be logged again');
+    // Etsy down: the scheduled run still finishes.
+    global.fetch = async () => { throw new Error('etsy down'); };
+    const s3 = await handler({ task: 'recurring' });
+    check(s3.etsyLogged === 0 && typeof s3.generated === 'number', 'etsy sync: an Etsy failure must not break the scheduled run');
     global.fetch = realFetch;
   }
 

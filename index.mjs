@@ -980,9 +980,10 @@ async function cartRedirect(queryParams) {
 async function adminGetPaintings(cors) {
   // Log any paid online (gallery) orders first so they show in this load's sales + stock.
   // Never let a Square hiccup block admin: failures are logged and the load continues; capped at 8s.
-  try {
-    await Promise.race([syncOnlineOrders(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]);
-  } catch (e) { console.error('Online order sync skipped:', e.message); }
+  // Etsy orders the same way, side by side with Square under the same 8s cap; either failing never blocks the other.
+  const capped = (p, label) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))])
+    .catch(e => console.error(label + ' sync skipped:', e.message));
+  await Promise.all([capped(syncOnlineOrders(), 'Online order'), capped(syncEtsyOrders(), 'Etsy order')]);
 
   const [paintingsRes, salesRes, squareRes, configRes] = await Promise.all([
     dynamo.send(new ScanCommand({ TableName: PAINTINGS_TABLE })),
@@ -2483,6 +2484,115 @@ async function etsyCallback(q) {
   ]);
 }
 
+// ── Etsy order sync (Etsy receipts → dna-sales) ──
+// Same shape as the Square online sweep: runs on every admin load (capped with it) and on the scheduled task.
+// Each paid receipt becomes one sale row per unit (id etsy_{receiptId}_{n}, conditional put), decrements the
+// painting's print stock, and gets a marker row sync_etsy_{receiptId} so it is handled once — editing or deleting
+// a synced sale in admin (e.g. after a refund) never re-logs it.
+// channel 'online' + source 'etsy'. No `tax` field: Etsy collects and remits sales tax as marketplace
+// facilitator, so these rows stay out of the Kansas tax-collected figures. `price` is the item price the buyer
+// paid (shipping and Etsy's fees are not in it, same as Square online rows).
+// Paintings are matched by the listing_<squareItemId> rows the draft task wrote, then by the title before " | ".
+const ETSY_LOG_SINCE = Date.parse('2026-11-29T00:00:00Z') / 1000;   // shop opened with no sales; don't move earlier
+
+async function etsyListingMap() {
+  const map = {};
+  let ExclusiveStartKey;
+  do {
+    const res = await dynamo.send(new ScanCommand({
+      TableName: ETSY_TABLE, ProjectionExpression: 'id, listingId',
+      FilterExpression: 'begins_with(id, :p)', ExpressionAttributeValues: { ':p': 'listing_' },
+      ...(ExclusiveStartKey ? { ExclusiveStartKey } : {}),
+    }));
+    for (const r of (res.Items || [])) if (r.id?.startsWith('listing_') && r.listingId) map[String(r.listingId)] = r.id.slice(8);
+    ExclusiveStartKey = res.LastEvaluatedKey;
+  } while (ExclusiveStartKey);
+  return map;
+}
+
+function isLoggableEtsyReceipt(r) {
+  if (!r || !r.is_paid) return false;
+  const st = String(r.status || '').toLowerCase();
+  return st !== 'canceled' && st !== 'fully refunded';
+}
+
+async function logEtsyReceipt(receipt, idx, listingMap) {
+  const receiptId = String(receipt.receipt_id);
+  const syncedAt = new Date().toISOString();
+  const shipState = String(receipt.country_iso || 'US').toUpperCase() === 'US'
+    ? String(receipt.state || '').toUpperCase().slice(0, 3) : '';
+  let logged = 0, already = 0, n = 0;
+  const unmatched = [];
+  for (const t of (receipt.transactions || [])) {
+    const qty = Math.max(1, parseInt(t.quantity, 10) || 1);
+    const div = Number(t.price?.divisor) || 100;
+    const unitCents = Math.round((Number(t.price?.amount) || 0) * 100 / div);
+    const sizeText = (t.variations || []).map(v => v.formatted_value).join(' ');
+    const size = regSizeOf(sizeText, unitCents);
+    const squareId = listingMap[String(t.listing_id)];
+    const painting = (squareId && idx.bySquare[squareId]) || idx.byTitle[regNormTitle(String(t.title || '').split(' | ')[0])];
+    const ts = (t.paid_timestamp || receipt.create_timestamp || receipt.created_timestamp) * 1000;
+    const date = new Date(ts || Date.now()).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+    for (let u = 0; u < qty; u++, n++) {
+      if (!painting) { unmatched.push(t.title || String(t.listing_id)); continue; }
+      const sale = {
+        id: `etsy_${receiptId}_${n}`,
+        paintingId: painting.id,
+        date,
+        type: size,
+        channel: 'online',
+        source: 'etsy',
+        price: unitCents / 100,
+        etsyReceipt: receiptId,
+        ...(shipState ? { shipState } : {}),
+        syncedAt,
+      };
+      try {
+        await dynamo.send(new PutCommand({ TableName: SALES_TABLE, Item: sale, ConditionExpression: 'attribute_not_exists(id)' }));
+      } catch (e) {
+        if (e.name === 'ConditionalCheckFailedException') { already++; continue; }
+        throw e;
+      }
+      try {
+        await dynamo.send(new UpdateCommand({
+          TableName: PAINTINGS_TABLE,
+          Key: { id: painting.id },
+          UpdateExpression: 'SET #stock.#sz = if_not_exists(#stock.#sz, :z) - :one',
+          ConditionExpression: 'attribute_exists(#stock)',
+          ExpressionAttributeNames: { '#stock': 'stock', '#sz': size },
+          ExpressionAttributeValues: { ':z': 0, ':one': 1 },
+        }));
+      } catch (e) { console.error('Etsy stock decrement failed', painting.id, e.name); }
+      logged++;
+    }
+  }
+  if (unmatched.length) console.warn('Etsy receipt lines not matched to a painting', receiptId, unmatched);
+  await dynamo.send(new PutCommand({ TableName: SALES_TABLE, Item: { id: `sync_etsy_${receiptId}`, paintingId: '__sync__', source: 'etsy', etsyReceipt: receiptId, syncedAt, logged, unmatched } }));
+  return { logged, already, unmatched };
+}
+
+async function syncEtsyOrders() {
+  const tok = (await dynamo.send(new GetCommand({ TableName: ETSY_TABLE, Key: { id: 'tokens' } }))).Item;
+  if (!tok?.shopId) return 0;   // Etsy not connected: nothing to do, no Etsy calls
+  const receipts = [];
+  for (let page = 0; page < 5; page++) {
+    const res = await etsyApi(`/shops/${tok.shopId}/receipts?was_paid=true&min_created=${ETSY_LOG_SINCE}&sort_on=created&sort_order=asc&limit=100&offset=${page * 100}`);
+    receipts.push(...(res.results || []));
+    if ((res.results || []).length < 100) break;
+  }
+  const todo = [];
+  for (const r of receipts.filter(isLoggableEtsyReceipt)) {
+    const done = await dynamo.send(new GetCommand({ TableName: SALES_TABLE, Key: { id: `sync_etsy_${r.receipt_id}` } }));
+    if (!done.Item) todo.push(r);
+  }
+  if (!todo.length) return 0;
+  const [idx, listingMap] = await Promise.all([regPaintingIndex(), etsyListingMap()]);
+  let logged = 0;
+  for (const r of todo) logged += (await logEtsyReceipt(r, idx, listingMap)).logged;
+  if (logged) console.log('Etsy order sync: logged', logged, 'sale(s)');
+  return logged;
+}
+
 // ── Router ──
 export const handler = async (event) => {
   // EventBridge scheduled trigger → generate this month's recurring expenses
@@ -2497,7 +2607,9 @@ export const handler = async (event) => {
     console.log('Sean recurring generated:', seanCreated);
     let online = 0;
     try { online = await syncOnlineOrders(); } catch (e) { console.error('Online order sync failed:', e.message); }
-    return { generated: created.length, jillGenerated: jillCreated, seanGenerated: seanCreated, onlineLogged: online };
+    let etsy = 0;
+    try { etsy = await syncEtsyOrders(); } catch (e) { console.error('Etsy order sync failed:', e.message); }
+    return { generated: created.length, jillGenerated: jillCreated, seanGenerated: seanCreated, onlineLogged: online, etsyLogged: etsy };
   }
   const method = event.requestContext?.http?.method || event.httpMethod || 'GET';
   const path   = event.requestContext?.http?.path   || event.path       || '/';
