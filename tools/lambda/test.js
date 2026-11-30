@@ -369,7 +369,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
       { receipt_id: 9001, status: 'Paid', is_paid: true, create_timestamp: ts, country_iso: 'US', state: 'co', transactions: [
         { transaction_id: 71, listing_id: 5001, title: 'On Main | Kansas Art Print, Matted 12 x 16 or 8 x 10 | Original Acrylic Painting by David Nicholson', quantity: 2,
           price: { amount: 4500, divisor: 100 }, variations: [{ formatted_name: 'Size', formatted_value: '9 x 12 Matted to 12 x 16' }], paid_timestamp: ts },
-        { transaction_id: 72, listing_id: 5999, title: 'Shade Tree | Art Print, Matted 12 x 16 or 8 x 10 | Original Oil Painting by David Nicholson', quantity: 1,
+        { transaction_id: 72, listing_id: 5999, title: 'Shade Tree, Fine Art Print', quantity: 1,
           price: { amount: 3000, divisor: 100 }, variations: [{ formatted_name: 'Size', formatted_value: '5 x 7 Matted to 8 x 10' }], paid_timestamp: ts },
       ] },
       { receipt_id: 9002, status: 'Canceled', is_paid: true, create_timestamp: ts, transactions: [{ listing_id: 5001, quantity: 1, price: { amount: 4500, divisor: 100 } }] },

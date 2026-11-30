@@ -2572,7 +2572,7 @@ async function logEtsyReceipt(receipt, idx, listingMap) {
     const sizeText = (t.variations || []).map(v => v.formatted_value).join(' ');
     const size = regSizeOf(sizeText, unitCents);
     const squareId = listingMap[String(t.listing_id)];
-    const painting = (squareId && idx.bySquare[squareId]) || idx.byTitle[regNormTitle(String(t.title || '').split(' | ')[0])];
+    const painting = (squareId && idx.bySquare[squareId]) || idx.byTitle[regNormTitle(String(t.title || '').split(' | ')[0].replace(/,\s*Fine Art Print\s*$/i, ''))];
     const ts = (t.paid_timestamp || receipt.create_timestamp || receipt.created_timestamp) * 1000;
     const date = new Date(ts || Date.now()).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
     for (let u = 0; u < qty; u++, n++) {
