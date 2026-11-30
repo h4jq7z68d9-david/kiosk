@@ -2463,6 +2463,33 @@ const ETSY_TASKS = {
     const r = await etsyApi(`/shops/${shopId}/listings/${p.listingId}/videos`, { method: 'POST', body: form });
     return { videoId: r.video_id, state: r.video_state };
   },
+  // Find, and optionally remove, duplicate videos on our listings. payload: { listingIds?: [..], dryRun = true }
+  // Keeps the first-uploaded video (lowest video_id) on each listing and never deletes a listing's only video.
+  // Only listings the draft task created (listing_<squareItemId> rows); default is all of them.
+  async videodedupe(p) {
+    const ours = await etsyListingMap();
+    const ids = (Array.isArray(p?.listingIds) && p.listingIds.length ? p.listingIds.map(String) : Object.keys(ours));
+    const foreign = ids.filter((id) => !ours[id]);
+    if (foreign.length) throw new Error('videodedupe: not one of our listings: ' + foreign.join(', '));
+    const dryRun = p?.dryRun !== false;
+    const shopId = dryRun ? null : await etsyShopId();
+    const report = [];
+    for (const id of ids) {
+      const res = await etsyApi(`/listings/${id}/videos`);
+      const vids = (res.results || []).map((v) => Number(v.video_id)).filter(Boolean).sort((a, b) => a - b);
+      if (vids.length < 2) { report.push({ listingId: Number(id), videos: vids.length }); continue; }
+      const [keep, ...extra] = vids;
+      const deleted = [];
+      if (!dryRun) {
+        for (const vid of extra) {
+          await etsyApi(`/shops/${shopId}/listings/${id}/videos/${vid}`, { method: 'DELETE' });
+          deleted.push(vid);
+        }
+      }
+      report.push({ listingId: Number(id), videos: vids.length, keep, extra, deleted });
+    }
+    return { dryRun, checked: ids.length, withDuplicates: report.filter((r) => r.videos > 1).length, report: report.filter((r) => r.videos !== 1) };
+  },
   // Upload one image to a listing. payload: { listingId, url, rank, alt }
   async image(p) {
     if (!p?.listingId || !p?.url) throw new Error('image: missing listingId or url');

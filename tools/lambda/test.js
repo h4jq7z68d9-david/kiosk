@@ -428,6 +428,45 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     global.fetch = realFetch;
   }
 
+  // ── 7. Etsy duplicate videos: report by default, delete keeps the first, never touches other listings ──
+  {
+    const realFetch = global.fetch;
+    const calls = [];
+    const videos = { 5001: [{ video_id: 30 }, { video_id: 10 }, { video_id: 20 }], 5002: [{ video_id: 40 }] };
+    global.fetch = async (url, opts) => {
+      const u = String(url), m = (opts?.method || 'GET');
+      calls.push(m + ' ' + u);
+      const reply = (j, status = 200) => ({ ok: true, status, text: async () => (j == null ? '' : JSON.stringify(j)) });
+      const g = u.match(/\/v3\/application\/listings\/(\d+)\/videos$/);
+      if (g && m === 'GET') return reply({ results: videos[g[1]] || [] });
+      const d = u.match(/\/shops\/777\/listings\/(\d+)\/videos\/(\d+)$/);
+      if (d && m === 'DELETE') { videos[d[1]] = videos[d[1]].filter((v) => String(v.video_id) !== d[2]); return reply(null, 204); }
+      throw new Error('unexpected Etsy call ' + m + ' ' + u);
+    };
+    stubs.reset();
+    const et = stubs.table('dna-etsy');
+    et.set('tokens', { id: 'tokens', shopId: 777, accessToken: 'at', refreshToken: 'rt', expiresAt: Date.now() + 3600e3 });
+    et.set('listing_SQ1', { id: 'listing_SQ1', listingId: 5001 });
+    et.set('listing_SQ2', { id: 'listing_SQ2', listingId: 5002 });
+    const run = async (payload) => {
+      const st = 'vd' + Math.random().toString(36).slice(2) + 'xxxxxxxxxxxxxxxxxxxx';
+      et.set(`task_${st}`, { id: `task_${st}`, action: 'videodedupe', payload: JSON.stringify(payload), createdAt: Date.now() });
+      return handler(event('GET', '/admin/etsy/task', { query: { state: st } }));
+    };
+    const r1 = await run({});
+    const j1 = JSON.parse(r1.body).result;
+    check(r1.statusCode === 200 && j1.dryRun === true && j1.withDuplicates === 1 && !calls.some((c) => c.startsWith('DELETE')),
+      `videodedupe: default must only report (got ${r1.statusCode} ${r1.body.slice(0, 160)})`);
+    const r2 = await run({ dryRun: false });
+    const j2 = JSON.parse(r2.body).result;
+    check(r2.statusCode === 200 && videos[5001].length === 1 && videos[5001][0].video_id === 10 && videos[5002].length === 1,
+      `videodedupe: must keep the first video and leave single-video listings alone: ${JSON.stringify(videos)} ${r2.body.slice(0, 160)}`);
+    check(JSON.stringify(j2.report[0].deleted) === '[20,30]', 'videodedupe: deleted list wrong');
+    const r3 = await run({ listingIds: [9999], dryRun: false });
+    check(r3.statusCode === 502 && /not one of our listings/.test(r3.body), `videodedupe: foreign listing must be refused (got ${r3.statusCode})`);
+    global.fetch = realFetch;
+  }
+
   // ── report ──
   out(`lambda tests: ${passes} passed, ${failures.length} failed`);
   for (const f of failures) out('  FAIL ' + f);
