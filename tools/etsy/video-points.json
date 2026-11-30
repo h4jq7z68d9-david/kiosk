@@ -1,0 +1,615 @@
+{
+ "Alley, Western Auto": {
+  "file": "Alley, Western Auto.jpg",
+  "a": [
+   0.67,
+   0.45
+  ],
+  "b": [
+   0.88,
+   0.25
+  ],
+  "slug": "alley-western-auto"
+ },
+ "Beer Drinker": {
+  "file": "Beer Drinker.jpg",
+  "a": [
+   0.82,
+   0.55
+  ],
+  "b": [
+   0.85,
+   0.75
+  ],
+  "slug": "beer-drinker",
+  "z": 1.5
+ },
+ "Coming Home": {
+  "file": "Coming Home.jpg",
+  "a": [
+   0.45,
+   0.25
+  ],
+  "b": [
+   0.75,
+   0.6
+  ],
+  "slug": "coming-home"
+ },
+ "Apparition": {
+  "file": "Dirt Road.jpg",
+  "a": [
+   0.6,
+   0.65
+  ],
+  "b": [
+   0.65,
+   0.3
+  ],
+  "slug": "apparition"
+ },
+ "Early, Still": {
+  "file": "Early, Still.jpg",
+  "a": [
+   0.25,
+   0.35
+  ],
+  "b": [
+   0.65,
+   0.55
+  ],
+  "slug": "early-still"
+ },
+ "Errands": {
+  "file": "Errands.jpg",
+  "a": [
+   0.75,
+   0.5
+  ],
+  "b": [
+   0.3,
+   0.25
+  ],
+  "slug": "errands"
+ },
+ "Evening Walkers": {
+  "file": "Evening Walkers.jpg",
+  "a": [
+   0.85,
+   0.88
+  ],
+  "b": [
+   0.65,
+   0.45
+  ],
+  "slug": "evening-walkers"
+ },
+ "Fast Eddy": {
+  "file": "Fast Eddy.jpg",
+  "a": [
+   0.7,
+   0.2
+  ],
+  "b": [
+   0.7,
+   0.53
+  ],
+  "slug": "fast-eddy"
+ },
+ "Fluffy": {
+  "file": "Fluffy.jpg",
+  "a": [
+   0.64,
+   0.29
+  ],
+  "b": [
+   0.48,
+   0.48
+  ],
+  "slug": "fluffy"
+ },
+ "For the Next Hour": {
+  "file": "For the Next Hour.jpg",
+  "a": [
+   0.45,
+   0.3
+  ],
+  "b": [
+   0.5,
+   0.75
+  ],
+  "slug": "for-the-next-hour"
+ },
+ "Historic Marker, Eve Ball": {
+  "file": "Historic Marker Eve Ball 1890-1984.jpg",
+  "a": [
+   0.45,
+   0.45
+  ],
+  "b": [
+   0.5,
+   0.85
+  ],
+  "slug": "historic-marker-eve-ball"
+ },
+ "I-35 No. 1": {
+  "file": "I-35 No. 1.jpg",
+  "a": [
+   0.25,
+   0.68
+  ],
+  "b": [
+   0.3,
+   0.25
+  ],
+  "slug": "i-35-no-1"
+ },
+ "I-35 No. 2": {
+  "file": "I-35 No. 2.jpg",
+  "a": [
+   0.55,
+   0.68
+  ],
+  "b": [
+   0.12,
+   0.73
+  ],
+  "slug": "i-35-no-2"
+ },
+ "I-435 Exit 81": {
+  "file": "I-435 Exit 81.jpg",
+  "a": [
+   0.4,
+   0.75
+  ],
+  "b": [
+   0.8,
+   0.73
+  ],
+  "slug": "i-435-exit-81"
+ },
+ "Johnson Drive, 6:01 am": {
+  "file": "Johnson Drive, 601 am.jpg",
+  "a": [
+   0.35,
+   0.5
+  ],
+  "b": [
+   0.6,
+   0.25
+  ],
+  "slug": "johnson-drive-601-am"
+ },
+ "Johnson Drive, 6 am": {
+  "file": "Johnson Drive, 6am.jpg",
+  "a": [
+   0.5,
+   0.65
+  ],
+  "b": [
+   0.4,
+   0.25
+  ],
+  "slug": "johnson-drive-6-am"
+ },
+ "Junction": {
+  "file": "Junction.jpg",
+  "a": [
+   0.6,
+   0.25
+  ],
+  "b": [
+   0.75,
+   0.7
+  ],
+  "slug": "junction"
+ },
+ "KS Wind Farm No. 2": {
+  "file": "KS WInd Farm No. 2.jpg",
+  "a": [
+   0.73,
+   0.4
+  ],
+  "b": [
+   0.38,
+   0.55
+  ],
+  "slug": "ks-wind-farm-no-2"
+ },
+ "KS Wind Farm No. 1": {
+  "file": "KS Wind Farm No. 1.jpg",
+  "a": [
+   0.7,
+   0.45
+  ],
+  "b": [
+   0.35,
+   0.85
+  ],
+  "slug": "ks-wind-farm-no-1"
+ },
+ "Off Maple Street": {
+  "file": "Off Maple Street.jpg",
+  "a": [
+   0.65,
+   0.5
+  ],
+  "b": [
+   0.7,
+   0.3
+  ],
+  "slug": "off-maple-street"
+ },
+ "Old Mission United": {
+  "file": "Old Mission United Methodist.jpg",
+  "a": [
+   0.65,
+   0.35
+  ],
+  "b": [
+   0.25,
+   0.6
+  ],
+  "slug": "old-mission-united"
+ },
+ "Outside of Town": {
+  "file": "Outside of Town.jpg",
+  "a": [
+   0.5,
+   0.75
+  ],
+  "b": [
+   0.13,
+   0.4
+  ],
+  "slug": "outside-of-town"
+ },
+ "Santa Fe Trail, Burlington KS": {
+  "file": "Santa Fe Trail, Burlington KS.jpg",
+  "a": [
+   0.2,
+   0.68
+  ],
+  "b": [
+   0.45,
+   0.3
+  ],
+  "slug": "santa-fe-trail-burlington-ks"
+ },
+ "Shuttlecock No. 4": {
+  "file": "Shuttle Cock No. 4.jpg",
+  "a": [
+   0.5,
+   0.7
+  ],
+  "b": [
+   0.5,
+   0.25
+  ],
+  "slug": "shuttlecock-no-4"
+ },
+ "Shuttlecock No. 2": {
+  "file": "Shuttlecock No. 2.jpg",
+  "a": [
+   0.75,
+   0.75
+  ],
+  "b": [
+   0.3,
+   0.35
+  ],
+  "slug": "shuttlecock-no-2"
+ },
+ "Sunflower No. 1": {
+  "file": "Sunflower No. 1.jpg",
+  "a": [
+   0.4,
+   0.33
+  ],
+  "b": [
+   0.62,
+   0.36
+  ],
+  "slug": "sunflower-no-1"
+ },
+ "Sunflower No. 2": {
+  "file": "Sunflower No. 2.jpg",
+  "a": [
+   0.5,
+   0.45
+  ],
+  "b": [
+   0.3,
+   0.6
+  ],
+  "slug": "sunflower-no-2"
+ },
+ "Terminal": {
+  "file": "Terminal.jpg",
+  "a": [
+   0.45,
+   0.25
+  ],
+  "b": [
+   0.4,
+   0.75
+  ],
+  "slug": "terminal"
+ },
+ "The Tuntre": {
+  "file": "The Tuntre.jpg",
+  "a": [
+   0.5,
+   0.45
+  ],
+  "b": [
+   0.15,
+   0.65
+  ],
+  "slug": "the-tuntre"
+ },
+ "Two Dogs": {
+  "file": "Two Dogs.jpg",
+  "a": [
+   0.6,
+   0.45
+  ],
+  "b": [
+   0.5,
+   0.9
+  ],
+  "slug": "two-dogs"
+ },
+ "U.S. 50 East": {
+  "file": "U.S. 50 East.jpg",
+  "a": [
+   0.83,
+   0.85
+  ],
+  "b": [
+   0.3,
+   0.7
+  ],
+  "slug": "u-s-50-east"
+ },
+ "Waverly Church": {
+  "file": "Waverly Church of Christ.jpg",
+  "a": [
+   0.55,
+   0.72
+  ],
+  "b": [
+   0.06,
+   0.55
+  ],
+  "slug": "waverly-church"
+ },
+ "Wayside": {
+  "file": "Wayside.jpg",
+  "a": [
+   0.32,
+   0.72
+  ],
+  "b": [
+   0.7,
+   0.85
+  ],
+  "slug": "wayside"
+ },
+ "Yellow Umbrella": {
+  "file": "Yellow Umbrella.jpg",
+  "a": [
+   0.6,
+   0.6
+  ],
+  "b": [
+   0.3,
+   0.5
+  ],
+  "slug": "yellow-umbrella"
+ },
+ "Suburbs": {
+  "file": "Suburbs.jpg",
+  "a": [
+   0.3,
+   0.78
+  ],
+  "b": [
+   0.6,
+   0.25
+  ],
+  "slug": "suburbs"
+ },
+ "Side Street, Suburbs": {
+  "file": "Side Street, Suburbs.jpg",
+  "a": [
+   0.65,
+   0.5
+  ],
+  "b": [
+   0.2,
+   0.4
+  ],
+  "slug": "side-street-suburbs"
+ },
+ "A Walk in Blue and Green": {
+  "file": "A Walk in Blue and Green.jpg",
+  "a": [
+   0.55,
+   0.55
+  ],
+  "b": [
+   0.18,
+   0.25
+  ],
+  "slug": "a-walk-in-blue-and-green"
+ },
+ "Umbrella, Lime": {
+  "file": "umbrella, lime.jpg",
+  "a": [
+   0.6,
+   0.7
+  ],
+  "b": [
+   0.35,
+   0.3
+  ],
+  "slug": "umbrella-lime"
+ },
+ "Blue Goose": {
+  "file": "blue goose.jpg",
+  "a": [
+   0.75,
+   0.65
+  ],
+  "b": [
+   0.5,
+   0.92
+  ],
+  "slug": "blue-goose"
+ },
+ "Untitled Turbine": {
+  "file": "Untitled Turbine.jpg",
+  "a": [
+   0.25,
+   0.35
+  ],
+  "b": [
+   0.6,
+   0.92
+  ],
+  "slug": "untitled-turbine"
+ },
+ "Umbrella, Reverie": {
+  "file": "Umbrella, Reverie.jpg",
+  "a": [
+   0.4,
+   0.75
+  ],
+  "b": [
+   0.6,
+   0.25
+  ],
+  "slug": "umbrella-reverie"
+ },
+ "Umbrella Blue": {
+  "file": "Umbrella, Blue.jpg",
+  "a": [
+   0.35,
+   0.6
+  ],
+  "b": [
+   0.75,
+   0.35
+  ],
+  "slug": "umbrella-blue"
+ },
+ "U.S. 380": {
+  "file": "U.S. 380.jpg",
+  "a": [
+   0.55,
+   0.5
+  ],
+  "b": [
+   0.7,
+   0.35
+  ],
+  "slug": "u-s-380"
+ },
+ "Shuttlecock No. 3": {
+  "file": "Shuttlecock No. 3.jpg",
+  "a": [
+   0.8,
+   0.35
+  ],
+  "b": [
+   0.43,
+   0.6
+  ],
+  "slug": "shuttlecock-no-3"
+ },
+ "Birdhouse, X-Mas 24": {
+  "file": "Birdhouse, X-Mas 24.jpg",
+  "a": [
+   0.27,
+   0.68
+  ],
+  "b": [
+   0.27,
+   0.45
+  ],
+  "slug": "birdhouse-x-mas-24"
+ },
+ "Utility, Pastel": {
+  "file": "Utility, Pastel.jpg",
+  "a": [
+   0.6,
+   0.25
+  ],
+  "b": [
+   0.6,
+   0.6
+  ],
+  "slug": "utility-pastel"
+ },
+ "Strasser Hardware": {
+  "file": "Strasser_Hardware.jpg",
+  "a": [
+   0.5,
+   0.45
+  ],
+  "b": [
+   0.4,
+   0.85
+  ],
+  "slug": "strasser-hardware"
+ },
+ "Resurrection Lilies": {
+  "file": "Resurrection Lilies.jpg",
+  "a": [
+   0.45,
+   0.4
+  ],
+  "b": [
+   0.5,
+   0.75
+  ],
+  "slug": "resurrection-lilies"
+ },
+ "On Main": {
+  "file": "On Main.jpg",
+  "a": [
+   0.75,
+   0.8
+  ],
+  "b": [
+   0.38,
+   0.6
+  ],
+  "slug": "on-main"
+ },
+ "Commuter": {
+  "file": "Commuter.jpg",
+  "a": [
+   0.55,
+   0.6
+  ],
+  "b": [
+   0.4,
+   0.3
+  ],
+  "slug": "commuter"
+ },
+ "U.S. 380, TX": {
+  "file": "U.S. 380, Texas.jpg",
+  "a": [
+   0.77,
+   0.45
+  ],
+  "b": [
+   0.15,
+   0.3
+  ],
+  "slug": "u-s-380-tx"
+ }
+}
