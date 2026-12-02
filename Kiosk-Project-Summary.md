@@ -703,7 +703,7 @@ All tables: PAY_PER_REQUEST, us-east-1.
 - [x] **Titles, Giclée category, attributes on all 51 listings** (Nov 29 2026).
 - [ ] **Claude: after the first Etsy sale**, compare the recorded fees (`feeLines` on the `sync_etsy_<receiptId>` marker) with Etsy's order page.
 - [x] **Square-to-Etsy for new items (Dec 1 2026, David):** no runner; Claude does the Etsy steps in the same session whenever a print is added to Square with Claude.
-- [ ] **Instagram (Dec 1 2026):** David connects from the admin tab; first test post; Recheck `#originalart`, `#contemporaryart`, `#modernart` on Instagram (throttled during the Dec 1 check).
+- [ ] **Instagram (Dec 1 2026):** David connects from the admin tab; first test post;
 - [ ] **Instagram product tags — tabled, keep an eye on it (David, Dec 1 2026):** `{task:'instagram-check'}` returned "(#10) Application does not have permission" for `shopping_product_tag_eligibility` and `available_catalogs`: Unified Login configurations cannot request the shopping/catalog permissions. One app cannot hold both Unified and Facebook Login setups. Route if revisited: a throwaway Meta app on the Facebook Login setup to run the eligibility check first (the shop checks out on davidnicholsonart.com, which Meta's Aug 2023 change may block); only if eligible, move DNA Posting to Facebook Login and rebuild the connect step. Watch Meta's Unified Login changelog for shopping permissions.
 - [ ] **Later (Claude), in David's order:** (1) Pinterest pins; (2) originals on Etsy, Saatchi details, sold-original alert.
 - [ ] **Refresh token lasts 90 days without use.** The future Etsy jobs keep it alive; if nothing calls Etsy for 90 days, reconnect (steps in CHANGELOG, Nov 29).
