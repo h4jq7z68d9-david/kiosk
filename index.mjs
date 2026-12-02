@@ -2884,9 +2884,65 @@ async function igQueueDelete(id, cors) {
   return ok({ deleted: id }, cors);
 }
 
-// Hashtags: Instagram allows five per post. One fixed tag, plus up to three per painting from `tags_<squareId>`
-// rows ({ tags: ['#oilpainting', …] }, approved by David). Uploads get the fixed tag unless the caption has its own.
-const IG_FIXED_TAGS = ['#kansascityartist'];
+// Hashtags: Instagram allows five per post. Two fixed tags, plus three per painting (IG_TAGS below).
+// Uploads get the fixed tags unless the caption has its own.
+const IG_FIXED_TAGS = ['#kcart', '#midwestart'];
+// Per-painting hashtags by Square item id (David, Dec 1 2026): medium, subject, and one broad tag (#popart on the
+// most colorful). A `tags_<squareId>` row in dna-instagram ({ tags: [...] }) overrides an entry.
+const IG_TAGS = {
+  'IIPGX4EVLBQRYJ2NQIQ2ME4X': ["#oilpainting", "#cityscapepainting", "#originalart"], // On Main
+  'GBTIFUZOHG5YHML5ITZPX7YM': ["#acrylicpainting", "#suburbanlandscape", "#contemporaryart"], // Early, Still
+  '3DHRYDZWNWT5KDW4VWCH6UG3': ["#oilpainting", "#streetscene", "#popart"], // Johnson Drive, 6:01 am
+  'BXI4PU35FAPKP7L6EIZRBBJJ': ["#oilpainting", "#umbrellaart", "#modernart"], // For the Next Hour
+  '5QYZXRAF5RBO5MCX3LIABXX6': ["#acrylicpainting", "#nelsonatkinsmuseum", "#popart"], // Shuttlecock No. 3
+  'FPHP5UUIALIMB2ETOJF6RPOF': ["#oilpainting", "#figurativeart", "#popart"], // A Walk in Blue and Green
+  'DLWFBTVULOA6XLM7XRBMA6XE': ["#acrylicpainting", "#nelsonatkinsmuseum", "#popart"], // Shuttlecock No. 2
+  '2IMUNXLEHS7QCZEXOD3DWJCN': ["#oilpainting", "#windfarm", "#artcollector"], // Untitled Turbine
+  'K64CKTHCTPIX37G4MC7VMTCT': ["#acrylicpainting", "#landscapepainting", "#originalart"], // Wayside
+  'TRFSKLYECDWHFRHYOJTJAHJN': ["#acrylicpainting", "#flowerpainting", "#popart"], // Sunflower No. 2
+  'HBZM26Q7DHEEKE3B4MSGRKOV': ["#acrylicpainting", "#figurativeart", "#popart"], // Evening Walkers
+  'EQA3QLTBYHQ4XRWFIIGNNLMJ': ["#oilpainting", "#suburbanlandscape", "#contemporaryart"], // Suburbs
+  'QJPJSLFLBALOFDAID54NLZHZ': ["#acrylicpainting", "#umbrellaart", "#modernart"], // Umbrella, Lime
+  'DHMVTGRVDCMQI2Y5IRHATSM5': ["#acrylicpainting", "#umbrellaart", "#popart"], // Umbrella, Reverie
+  '5REES3M35262HA3VFW2427QP': ["#acrylicpainting", "#umbrellaart", "#popart"], // Umbrella Blue
+  '7SIFRB7MMEQBX7TLXLR5UFSD': ["#acrylicpainting", "#roadpainting", "#artcollector"], // I-35 No. 1
+  '2U22FJTQO4LUVLQRGXILLFOY': ["#oilpainting", "#flowerpainting", "#popart"], // Resurrection Lilies
+  'F7YZ6PGPY7RNE3ZD5URLD5GV': ["#acrylicpainting", "#windfarm", "#originalart"], // KS Wind Farm No. 2
+  'RCMLG6PWTWZ6YYJI2ILFWIWV': ["#acrylicpainting", "#landscapepainting", "#contemporaryart"], // Waverly Church
+  'WEGR5FAFLVUIUXVJAVK7ODL3': ["#acrylicpainting", "#cityscapepainting", "#popart"], // Two Dogs
+  '35WNYMDTBW4BCVAR5SQ4WDFA': ["#acrylicpainting", "#landscapepainting", "#modernart"], // Historic Marker, Eve Ball
+  'LWVQ4OUTFHSTVPFYOPYVK75T': ["#oilpainting", "#americana", "#artcollector"], // Alley, Western Auto
+  '4OBPZF2K77W6DL5GUFYFFU3R': ["#oilpainting", "#telephonepoles", "#originalart"], // Utility, Pastel
+  'O7DQPG23N2BS22UKCVKYXJPA': ["#acrylicpainting", "#roadpainting", "#contemporaryart"], // U.S. 50 East
+  'DJ3PE5ICH4V3EZFAWECV7TIL': ["#acrylicpainting", "#roadpainting", "#modernart"], // I-435 Exit 81
+  'H64CJIGPQIBKEKPLWX4UPJOL': ["#oilpainting", "#suburbanlandscape", "#artcollector"], // Side Street, Suburbs
+  'XJJP633PBWCKCFIVD76PVFFH': ["#acrylicpainting", "#figurativeart", "#originalart"], // Beer Drinker
+  'SDBXZJXVMLYYWGDVPFCTLCED': ["#oilpainting", "#stilllife", "#contemporaryart"], // Birdhouse, X-Mas 24
+  'GJRTHN25LDIA2FAYV7DT6DS2': ["#acrylicpainting", "#flowerpainting", "#modernart"], // Sunflower No. 1
+  'X2D4ERRIHAZEJE4YOXKRVNBI': ["#acrylicpainting", "#landscapepainting", "#artcollector"], // U.S. 380
+  'MMQKXU7WW5QLKY2XOPEX67WQ': ["#acrylicpainting", "#umbrellaart", "#originalart"], // Yellow Umbrella
+  'IKLD2RFYHT7WJRB5BT3LK7HZ': ["#acrylicpainting", "#streetscene", "#contemporaryart"], // Johnson Drive, 6 am
+  'G5FR6MSPUQ5QMRDZ7E63ZO3S': ["#oilpainting", "#americana", "#modernart"], // Strasser Hardware
+  'QSTD7GD3DI4ATSS2F46OCM3T': ["#acrylicpainting", "#streetscene", "#artcollector"], // Blue Goose
+  '46SOXT66ZPZOLTKQDJBSRDV6': ["#acrylicpainting", "#telephonepoles", "#originalart"], // Santa Fe Trail, Burlington KS
+  'GD5NOBXKP5KQS72J5H4EKHVP': ["#acrylicpainting", "#treepainting", "#contemporaryart"], // The Tuntre
+  '5HL5VQGFE7LNUWGH62YVUTG2': ["#acrylicpainting", "#landscapepainting", "#modernart"], // U.S. 380, TX
+  'O6T2SZCDPI7FBYI5RQQQFV5V': ["#oilpainting", "#streetscene", "#artcollector"], // Commuter
+  'V4CJUWJUXZCILZRPTSYABLXV': ["#acrylicpainting", "#roadpainting", "#originalart"], // I-35 No. 2
+  'L23UL6JSADADRNJFSTRSK7YJ': ["#acrylicpainting", "#windfarm", "#popart"], // KS Wind Farm No. 1
+  'G5LBDMYS46M4A4IUZMU2NJNG': ["#oilpainting", "#telephonepoles", "#contemporaryart"], // Junction
+  'C4DSVHDY5DDHDU6RZRRI47WJ': ["#oilpainting", "#telephonepoles", "#modernart"], // Terminal
+  '6LJAOTR5WKW5T5HUOAWK6ZQG': ["#acrylicpainting", "#telephonepoles", "#artcollector"], // Outside of Town
+  'PCHIKIO4FKBOZNFVPLOKWFJI': ["#oilpainting", "#streetscene", "#originalart"], // Off Maple Street
+  'IAW6GCNC3K6TBGIZ26QILQLU': ["#oilpainting", "#telephonepoles", "#contemporaryart"], // Errands
+  'QSWYPZE3M66GAAI36HKK6NAL': ["#oilpainting", "#telephonepoles", "#modernart"], // Apparition
+  'Q47TYQCQSJPHUT47ZY4O3TD3': ["#oilpainting", "#figurativeart", "#artcollector"], // Coming Home
+  'U4TVP6RTWUEZEENGENYHOCFR': ["#oilpainting", "#streetscene", "#originalart"], // Fluffy
+  'BOEVYH46ZVOJNUOUAVAPPRU2': ["#oilpainting", "#nelsonatkinsmuseum", "#contemporaryart"], // Shuttlecock No. 4
+  'FQ35VT3WQQC2CEOAHBCHII4B': ["#acrylicpainting", "#americana", "#modernart"], // Old Mission United
+  'A32XTL26RP3JAN36RVESUGYI': ["#acrylicpainting", "#americana", "#popart"], // Fast Eddy
+};
+
 const igTagLine = (tags) => [...new Set([...IG_FIXED_TAGS, ...(tags || [])])].slice(0, 5).join(' ');
 function igCatalogCaption(p, tags) {
   const size = p.width && p.height ? `${p.width}×${p.height} in.` : '';
@@ -2958,7 +3014,7 @@ async function igPostNext() {
     .map(p => ({ p, rank: lastBy[p.id] || 0, r: Math.random() }))
     .sort((a, b) => a.rank - b.rank || a.r - b.r).map(x => x.p);
   for (const p of pool.slice(0, IG_MAX_ATTEMPTS)) {
-    const caption = igCatalogCaption(p, items.find(i => i.id === `tags_${p.id}`)?.tags);
+    const caption = igCatalogCaption(p, items.find(i => i.id === `tags_${p.id}`)?.tags || IG_TAGS[p.id]);
     try {
       const r = await igPublish(tok.accessToken, tok.igUserId, p.rawImg, caption);
       await log({ source: 'catalog', squareId: p.id, title: p.title, imgUrl: p.img || p.rawImg, caption, ...r });
