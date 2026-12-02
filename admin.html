@@ -206,7 +206,9 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   .ig-pick:hover { border-color: var(--accent); }
   #ig-add-btn:disabled { opacity: 0.45; cursor: default; }
   .ig-pick input { display: none; }
-  .ig-pick img { width: 100%; height: 100%; object-fit: contain; background: white; }
+  .ig-previews { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+  .ig-previews img { height: 140px; width: auto; border-radius: 4px; border: 1px solid var(--border); background: white; }
+  .ig-previews .ig-more { align-self: center; font-size: 12px; color: var(--ink3); }
   .ig-add-fields { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 10px; }
   .ig-add-fields textarea { font-family: var(--font); font-size: 14px; line-height: 1.45; border: 1.5px solid var(--border-mid); border-radius: 6px; padding: 8px 10px; background: var(--bg); color: var(--ink); outline: none; resize: vertical; width: 100%; box-sizing: border-box; }
   .ig-add-fields textarea:focus { border-color: var(--accent); background: white; }
@@ -214,6 +216,8 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   .ig-row { display: flex; gap: 14px; align-items: flex-start; padding: 12px 24px; border-bottom: 1px solid var(--border); }
   .ig-row:last-child { border-bottom: none; }
   .ig-row img { width: 64px; height: 64px; object-fit: cover; border-radius: 4px; flex-shrink: 0; background: var(--bg2); }
+  .ig-thumb { position: relative; flex-shrink: 0; }
+  .ig-count { position: absolute; right: 4px; bottom: 4px; font-size: 11px; font-weight: 600; color: white; background: rgba(0,0,0,0.6); border-radius: 4px; padding: 1px 5px; }
   .ig-row-main { flex: 1; min-width: 0; font-size: 13px; color: var(--ink); }
   .ig-row-cap { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 4.4em; overflow: hidden; }
   .ig-row-meta { font-size: 12px; color: var(--ink3); margin-top: 4px; }
@@ -223,7 +227,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   .ig-empty { padding: 16px 24px; font-size: 13px; color: var(--ink3); }
   @media (max-width: 600px) {
     .ig-add-body, .ig-row { padding-left: 14px; padding-right: 14px; }
-    .ig-pick { width: 100%; height: 220px; }
+    .ig-pick { width: 100%; height: 120px; }
   }
   /* ── TABLE SECTION ── */
   .table-section { background: white; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
@@ -1097,13 +1101,13 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
           <div class="table-header"><div class="section-title" style="margin:0">Add a post</div></div>
           <div class="ig-add-body">
             <label class="ig-pick" id="ig-pick">
-              <input type="file" id="ig-file" accept="image/*" onchange="igPick(this.files[0])">
-              <img id="ig-preview" alt="" hidden>
-              <span id="ig-pick-text">Choose a photo</span>
+              <input type="file" id="ig-file" accept="image/*" multiple onchange="igPick(this.files)">
+              <span id="ig-pick-text">Choose photos</span>
             </label>
+            <div class="ig-previews" id="ig-previews" hidden></div>
             <div class="ig-add-fields">
               <textarea id="ig-caption" rows="5" maxlength="2200" placeholder="Caption (optional)"></textarea>
-              <div class="ig-note" id="ig-pad-note" hidden>Padded with white to fit Instagram's shape limits.</div>
+              <div class="ig-note" id="ig-crop-note" hidden></div>
               <div><button class="btn-primary" id="ig-add-btn" onclick="igAdd()" disabled>Add to queue</button></div>
             </div>
           </div>
@@ -1803,7 +1807,7 @@ function logout() {
 // ═══════════════════════════════════════════
 //  INSTAGRAM
 // ═══════════════════════════════════════════
-let igState = null, igFileBlob = null, igEditing = null;
+let igState = null, igBlobs = [], igEditing = null;
 const igEsc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const igDate = iso => iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 
@@ -1820,7 +1824,7 @@ function igRender() {
   const q = igState.queue;
   document.getElementById('ig-queue').innerHTML = q.length ? q.map(it => `
     <div class="ig-row">
-      <img src="${igEsc(it.url)}" alt="">
+      <div class="ig-thumb"><img src="${igEsc(it.url)}" alt="">${it.count > 1 ? `<span class="ig-count">+${it.count - 1}</span>` : ''}</div>
       <div class="ig-row-main">${igEditing === it.id
         ? `<textarea id="ig-edit-${igEsc(it.id)}" rows="4" maxlength="2200">${igEsc(it.caption)}</textarea>`
         : `<div class="ig-row-cap">${it.caption ? igEsc(it.caption) : '<span class="ig-note">No caption</span>'}</div>`}
@@ -1848,55 +1852,77 @@ async function igConnect() {
   catch (e) { alert('Could not start connect: ' + e.message); }
 }
 
-// Re-encode to JPEG (handles HEIC labeled as JPEG), cap the long edge at 1440 px, and pad with white
-// when the shape is outside Instagram's 4:5 to 1.91:1 range, which it otherwise refuses.
-async function igPrepare(file) {
+// Re-encode to JPEG (handles HEIC labeled as JPEG), crop from the center to the target shape, and cap the long
+// edge at 1440 px. The target is the first photo's shape held to Instagram's 4:5 to 1.91:1 range; a carousel's
+// photos all take the first one's shape, since Instagram crops them to it anyway. The preview shows the result.
+const IG_MIN_R = 0.8, IG_MAX_R = 1.91;
+async function igPrepare(file, target) {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const scale = Math.min(1, 1440 / Math.max(bmp.width, bmp.height));
-  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
-  const r = w / h;
-  let cw = w, ch = h;
-  if (r < 0.8) cw = Math.round(h * 0.8);
-  else if (r > 1.91) ch = Math.round(w / 1.91);
-  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
-  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch);
-  g.drawImage(bmp, Math.round((cw - w) / 2), Math.round((ch - h) / 2), w, h);
+  const r0 = bmp.width / bmp.height;
+  const r = target || Math.min(IG_MAX_R, Math.max(IG_MIN_R, r0));
+  let sw = bmp.width, sh = bmp.height;
+  if (r0 > r) sw = Math.round(bmp.height * r); else if (r0 < r) sh = Math.round(bmp.width / r);
+  const sx = Math.round((bmp.width - sw) / 2), sy = Math.round((bmp.height - sh) / 2);
+  const scale = Math.min(1, 1440 / Math.max(sw, sh));
+  const c = document.createElement('canvas'); c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+  c.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
   bmp.close && bmp.close();
   const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9));
   if (!blob) throw new Error('Could not process image');
-  return { blob, padded: cw !== w || ch !== h };
+  return { blob, ratio: r, cropped: Math.abs(r0 - r) > 0.01 };
 }
 
-async function igPick(file) {
-  if (!file) return;
+function igClearPick() {
+  igBlobs = [];
+  document.getElementById('ig-file').value = '';
+  const pv = document.getElementById('ig-previews'); pv.innerHTML = ''; pv.hidden = true;
+  document.getElementById('ig-pick-text').textContent = 'Choose photos';
+  document.getElementById('ig-crop-note').hidden = true;
+  document.getElementById('ig-add-btn').disabled = true;
+}
+
+async function igPick(fileList) {
+  const files = [...(fileList || [])];
+  if (!files.length) return;
+  if (files.length > 10) { alert('Instagram allows up to 10 photos in one post.'); return; }
   const btn = document.getElementById('ig-add-btn');
   btn.disabled = true;
   try {
-    const { blob, padded } = await igPrepare(file);
-    igFileBlob = blob;
-    const img = document.getElementById('ig-preview');
-    img.src = URL.createObjectURL(blob); img.hidden = false;
-    document.getElementById('ig-pick-text').hidden = true;
-    document.getElementById('ig-pad-note').hidden = !padded;
+    const out = [];
+    let target = null, cropped = 0;
+    for (const f of files) {
+      const p = await igPrepare(f, target);
+      target = target || p.ratio;
+      if (p.cropped) cropped++;
+      out.push(p.blob);
+    }
+    igBlobs = out;
+    const pv = document.getElementById('ig-previews');
+    pv.innerHTML = out.map(b => `<img src="${URL.createObjectURL(b)}" alt="">`).join('');
+    pv.hidden = false;
+    document.getElementById('ig-pick-text').textContent = out.length > 1 ? `${out.length} photos · change` : 'Change photo';
+    const note = document.getElementById('ig-crop-note');
+    note.textContent = (out.length > 1 ? 'Posts as one carousel, in this order. ' : '') + (cropped ? 'Trimmed to fit Instagram; preview shows what posts.' : '');
+    note.hidden = !note.textContent;
     btn.disabled = false;
-  } catch (e) { igFileBlob = null; alert('Could not read that photo: ' + e.message); }
+  } catch (e) { igBlobs = []; alert('Could not read a photo: ' + e.message); }
 }
 
 async function igAdd() {
-  if (!igFileBlob) return;
+  if (!igBlobs.length) return;
   const btn = document.getElementById('ig-add-btn');
   btn.disabled = true; btn.textContent = 'Adding…';
   try {
-    const { uploadUrl, key } = await api('POST', '/instagram/upload-url');
-    const put = await fetch(uploadUrl, { method: 'PUT', body: igFileBlob, headers: { 'Content-Type': 'image/jpeg' } });
-    if (!put.ok) throw new Error('Upload failed (' + put.status + ')');
-    await api('POST', '/instagram/queue', { key, caption: document.getElementById('ig-caption').value });
-    igFileBlob = null;
-    document.getElementById('ig-file').value = '';
+    const keys = [];
+    for (const blob of igBlobs) {
+      const { uploadUrl, key } = await api('POST', '/instagram/upload-url');
+      const put = await fetch(uploadUrl, { method: 'PUT', body: blob, headers: { 'Content-Type': 'image/jpeg' } });
+      if (!put.ok) throw new Error('Upload failed (' + put.status + ')');
+      keys.push(key);
+    }
+    await api('POST', '/instagram/queue', { keys, caption: document.getElementById('ig-caption').value });
     document.getElementById('ig-caption').value = '';
-    const img = document.getElementById('ig-preview'); img.hidden = true; img.removeAttribute('src');
-    document.getElementById('ig-pick-text').hidden = false;
-    document.getElementById('ig-pad-note').hidden = true;
+    igClearPick();
     await igLoad();
   } catch (e) { alert('Could not add: ' + e.message); btn.disabled = false; }
   finally { btn.textContent = 'Add to queue'; }

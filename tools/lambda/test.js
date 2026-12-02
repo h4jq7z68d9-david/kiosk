@@ -502,8 +502,10 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const realFetch = global.fetch;
     const calls = [];
     let mediaN = 0;
+    const carouselBodies = [];
     global.fetch = async (url, opts) => {
       const u = String(url); calls.push((opts?.method || 'GET') + ' ' + u);
+      if (opts?.body) carouselBodies.push(new URLSearchParams(opts.body));
       const reply = (j) => ({ ok: true, status: 200, text: async () => JSON.stringify(j) });
       if (u.includes('/oauth/access_token')) return reply({ access_token: 'sys-token', token_type: 'bearer' });
       if (u.includes('/me/assigned_instagram_accounts')) return reply({ data: [{ id: '1784', username: 'davidnicholsonart' }] });
@@ -513,6 +515,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
       if (/\/m\d+\?/.test(u)) return reply({ permalink: 'https://www.instagram.com/p/test/' });
       throw new Error('unexpected fetch ' + u);
     };
+    const realFetch2 = global.fetch;
     const st = [...ig.keys()].find(k => k.startsWith('pending_')).slice(8);
     const cb2 = await handler(event('GET', '/admin/instagram/callback', { query: { state: st, code: 'c' } }));
     const tok = ig.get('tokens');
@@ -521,7 +524,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
 
     // scheduled run: oldest queued photo goes first, queue row removed, post logged; a second run is held off
     const r1 = await handler({ task: 'instagram' });
-    check(r1.posted === 'upload' && !ig.has(add.item.id) && [...ig.values()].some(i => i.id.startsWith('post_') && i.permalink && i.caption === 'New piece, in progress\n\n#kcart #kansascityartist'), `instagram: post from queue ${JSON.stringify(r1)}`);
+    check(r1.posted === 'upload' && !ig.has(add.item.id) && [...ig.values()].some(i => i.id.startsWith('post_') && i.permalink && i.caption === 'New piece, in progress\n\n#kcart #kansascityartist #originalart #painting'), `instagram: post from queue ${JSON.stringify(r1)}`);
     const r2 = await handler({ task: 'instagram' });
     check(r2.skipped === 'posted recently', 'instagram: no second post inside 12 hours');
     const rf = await handler({ task: 'instagram', force: true });
@@ -552,6 +555,19 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(r3.posted === 'catalog' && r3.squareId === 'SQ2' && logs.some(l => l.squareId === 'SQ1' && l.skip) &&
       logs.some(l => l.squareId === 'SQ2' && l.caption === 'Off Maple Street\nOil on canvas, 18×24 in.\n\n#kcart #kansascityartist #oilpainting #cityscape'),
       `instagram: catalog fallback ${JSON.stringify(r3)} ${JSON.stringify(logs.map(l => [l.squareId, l.caption, l.error]))}`);
+
+    // carousel: three photos post as one carousel (children, then CAROUSEL container), caption only on the parent
+    calls.length = 0; global.fetch = realFetch2;
+    const keys = ['instagram/1_aaa.jpg', 'instagram/2_bbb.jpg', 'instagram/3_ccc.jpg'];
+    const tooMany = await handler(event('POST', '/admin/instagram/queue', { ...A, body: { keys: Array(11).fill(keys[0]) } }));
+    check(tooMany.statusCode === 400, 'instagram: more than 10 photos must be refused');
+    const car = JSON.parse((await handler(event('POST', '/admin/instagram/queue', { ...A, body: { keys, caption: 'Studio, three views #studio' } }))).body);
+    check(car.item?.urls?.length === 3, 'instagram: carousel queue item keeps 3 urls');
+    for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
+    const rc = await handler({ task: 'instagram' });
+    const kidCalls = calls.filter(c => c.startsWith('POST') && /\/1784\/media$/.test(c));
+    check(rc.posted === 'upload' && kidCalls.length === 4 && carouselBodies.some(b => b.get('media_type') === 'CAROUSEL' && b.get('children').split(',').length === 3 && b.get('caption') === 'Studio, three views #studio') &&
+      carouselBodies.filter(b => b.get('is_carousel_item') === 'true').every(b => !b.get('caption')), `instagram: carousel publish ${JSON.stringify(rc)} ${kidCalls.length}`);
     global.fetch = realFetch;
 
     // not connected → nothing happens

@@ -2848,7 +2848,7 @@ async function igAdminGet(cors) {
   const items = await igScan();
   const tok = items.find(i => i.id === 'tokens');
   const queue = items.filter(i => i.id.startsWith('q_')).sort((a, b) => a.id.localeCompare(b.id))
-    .map(({ id, url, caption, createdAt, attempts, lastError }) => ({ id, url, caption: caption || '', createdAt, attempts: attempts || 0, lastError: lastError || null }));
+    .map(({ id, url, urls, caption, createdAt, attempts, lastError }) => ({ id, url, count: (urls || [url]).length, caption: caption || '', createdAt, attempts: attempts || 0, lastError: lastError || null }));
   const posts = items.filter(i => i.id.startsWith('post_')).sort((a, b) => b.id.localeCompare(a.id)).slice(0, 10)
     .map(({ id, source, title, imgUrl, permalink, postedAt, caption, error }) => ({ id, source, title: title || '', imgUrl, permalink: permalink || null, postedAt, caption: caption || '', error: error || null }));
   return ok({ connected: !!tok?.accessToken, username: tok?.username || '', queue, posts }, cors);
@@ -2861,11 +2861,13 @@ async function igUploadUrl(cors) {
   return ok({ uploadUrl, key }, cors);
 }
 
+// One photo, or up to 10 as a carousel (Instagram's limit), in the order given.
 async function igQueueAdd(body, cors) {
-  const key = String(body?.key || '');
-  if (!/^instagram\/\d+_[A-Za-z0-9_-]+\.jpg$/.test(key)) return err('Bad upload key', 400, cors);
+  const keys = (Array.isArray(body?.keys) ? body.keys : [body?.key]).map(k => String(k || ''));
+  if (!keys.length || keys.length > 10 || !keys.every(k => /^instagram\/\d+_[A-Za-z0-9_-]+\.jpg$/.test(k))) return err('Bad upload key', 400, cors);
   const caption = String(body?.caption || '').slice(0, 2200);
-  const item = { id: `q_${key.slice(IG_PREFIX.length, -4)}`, key, url: `https://davidnicholsonart.com/${key}`, caption, createdAt: new Date().toISOString(), attempts: 0 };
+  const urls = keys.map(k => `https://davidnicholsonart.com/${k}`);
+  const item = { id: `q_${keys[0].slice(IG_PREFIX.length, -4)}`, keys, url: urls[0], urls, caption, createdAt: new Date().toISOString(), attempts: 0 };
   await igPut(item);
   return ok({ item }, cors);
 }
@@ -2950,21 +2952,40 @@ function igCatalogCaption(p, tags) {
   const detail = [p.medium, size].filter(Boolean).join(', ');
   return [p.title, detail].filter(Boolean).concat('', igTagLine(tags)).join('\n');
 }
-const igUploadCaption = (c) => {
+// Uploads with no hashtags of their own: fixed tags, a broad tag in rotation (n = uploads posted so far), #painting.
+const IG_UPLOAD_BROAD = ['#originalart', '#contemporaryart', '#modernart', '#midwestart'];
+const igUploadCaption = (c, n = 0) => {
   const t = String(c || '').trim();
   if (/(^|\s)#\w/.test(t)) return t;
-  return t ? `${t}\n\n${igTagLine()}` : igTagLine();
+  const line = igTagLine([IG_UPLOAD_BROAD[n % IG_UPLOAD_BROAD.length], '#painting']);
+  return t ? `${t}\n\n${line}` : line;
 };
 
 // Create a container, wait until Meta has fetched the image, publish, read the permalink.
-async function igPublish(token, igUserId, imageUrl, caption) {
-  const c = await igGraph(`/${igUserId}/media`, { method: 'POST', params: { image_url: imageUrl, caption }, token });
+async function igWaitReady(token, id) {
   for (let i = 0; i < 8; i++) {
-    const s = await igGraph(`/${c.id}`, { params: { fields: 'status_code' }, token });
-    if (s.status_code === 'FINISHED') break;
+    const s = await igGraph(`/${id}`, { params: { fields: 'status_code' }, token });
+    if (s.status_code === 'FINISHED') return;
     if (s.status_code === 'ERROR' || s.status_code === 'EXPIRED') throw new Error(`Instagram could not process the image (${s.status_code})`);
     await new Promise(r => setTimeout(r, igPublish.waitMs ?? 2000));
   }
+}
+// imageUrls: one URL, or 2–10 for a carousel (children first, caption only on the carousel container).
+async function igPublish(token, igUserId, imageUrls, caption) {
+  const urls = [].concat(imageUrls);
+  let c;
+  if (urls.length === 1) {
+    c = await igGraph(`/${igUserId}/media`, { method: 'POST', params: { image_url: urls[0], caption }, token });
+  } else {
+    const kids = [];
+    for (const u of urls) {
+      const k = await igGraph(`/${igUserId}/media`, { method: 'POST', params: { image_url: u, is_carousel_item: 'true' }, token });
+      await igWaitReady(token, k.id);
+      kids.push(k.id);
+    }
+    c = await igGraph(`/${igUserId}/media`, { method: 'POST', params: { media_type: 'CAROUSEL', children: kids.join(','), caption }, token });
+  }
+  await igWaitReady(token, c.id);
   const m = await igGraph(`/${igUserId}/media_publish`, { method: 'POST', params: { creation_id: c.id }, token });
   let permalink = null;
   try { permalink = (await igGraph(`/${m.id}`, { params: { fields: 'permalink' }, token })).permalink || null; } catch { /* the post is up either way */ }
@@ -2985,10 +3006,10 @@ async function igPostNext({ force = false } = {}) {
   const queue = items.filter(i => i.id.startsWith('q_')).sort((a, b) => a.id.localeCompare(b.id));
   if (queue.length) {
     const q = queue[0];
-    const caption = igUploadCaption(q.caption);
+    const caption = igUploadCaption(q.caption, items.filter(i => i.id.startsWith('post_') && i.source === 'upload' && !i.error).length);
     try {
-      const r = await igPublish(tok.accessToken, tok.igUserId, q.url, caption);
-      await log({ source: 'upload', imgUrl: q.url, caption, ...r });
+      const r = await igPublish(tok.accessToken, tok.igUserId, q.urls || [q.url], caption);
+      await log({ source: 'upload', imgUrl: q.url, count: (q.urls || [q.url]).length, caption, ...r });
       await igDel(q.id);
       return { posted: 'upload', id: q.id, ...r };
     } catch (e) {
