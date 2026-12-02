@@ -14,6 +14,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 - **Admin (`admin.html`):** Instagram tab: connect/reconnect, add a photo with optional caption (re-encoded to JPEG, long edge 1440 px, white padding when outside 4:5 to 1.91:1), queue with edit/delete and last error, last 10 posts with View links. `#instagram` opens the tab after sign-in.
 - **Deploy:** `--exclude "instagram/*"` on the S3 sync so `--delete` keeps uploaded photos.
 - Lambda tests 592 pass (Instagram routes admin-only, queue, connect/callback, queue post, 12 h guard, catalog fallback with a refused painting).
+- **Later the same evening:** connected as @dave_nichol_son (ad permissions removed from the configuration first); test upload and catalog posts published. Added: `force:true` on manual runs skips the 12 h guard; center crop to 4:5–1.91:1 with the admin preview showing the result (replaces white padding); carousels of up to 10 photos (all take the first photo's shape); one MP4/MOV upload posts as a Reel; catalog fallback alternates image and the painting's `etsy-videos/<slug>.mp4` Reel (image if the video fails); uploads without hashtags get the fixed tags + a rotating broad tag + `#painting`. David raised the Lambda timeout to 2 min and created schedule `instagram_post` (cron `0 11 ? * TUE,FRI *`, America/Chicago). `{task:'instagram-check'}`: product-tag eligibility not readable under Unified Login (tabled; see Pending). Lambda tests 602 pass.
 
 
 ## Completed This Session (Nov 29 2026, Etsy orders, titles, category, attributes)
