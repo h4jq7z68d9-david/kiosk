@@ -521,7 +521,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
 
     // scheduled run: oldest queued photo goes first, queue row removed, post logged; a second run is held off
     const r1 = await handler({ task: 'instagram' });
-    check(r1.posted === 'upload' && !ig.has(add.item.id) && [...ig.values()].some(i => i.id.startsWith('post_') && i.permalink && i.caption === 'New piece, in progress'), `instagram: post from queue ${JSON.stringify(r1)}`);
+    check(r1.posted === 'upload' && !ig.has(add.item.id) && [...ig.values()].some(i => i.id.startsWith('post_') && i.permalink && i.caption === 'New piece, in progress\n\n#kansascityartist'), `instagram: post from queue ${JSON.stringify(r1)}`);
     const r2 = await handler({ task: 'instagram' });
     check(r2.skipped === 'posted recently', 'instagram: no second post inside 12 hours');
 
@@ -540,13 +540,14 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
         { id: 'I1', image_data: { url: 'https://img.example/bad.jpg' } }, { id: 'I2', image_data: { url: 'https://img.example/good.jpg' } }] });
       return { on() {}, write() {}, end() { cbk(res); setImmediate(() => { res._h.data?.(reply); res._h.end?.(); }); } };
     };
+    ig.set('tags_SQ2', { id: 'tags_SQ2', tags: ['#oilpainting', '#cityscape'] });
     // make the refused painting come first
     const realRandom = Math.random; let n = 0; Math.random = () => [0.9, 0.1][n++ % 2]; // product list is newest first, so SQ2 draws first
     const r3 = await handler({ task: 'instagram' });
     Math.random = realRandom; https.request = realReq;
     const logs = [...ig.values()].filter(i => i.id.startsWith('post_') && i.source === 'catalog');
     check(r3.posted === 'catalog' && r3.squareId === 'SQ2' && logs.some(l => l.squareId === 'SQ1' && l.skip) &&
-      logs.some(l => l.squareId === 'SQ2' && l.caption === 'Off Maple Street\nOil on canvas, 18×24 in.\n\nPrints at davidnicholsonart.com'),
+      logs.some(l => l.squareId === 'SQ2' && l.caption === 'Off Maple Street\nOil on canvas, 18×24 in.\n\n#kansascityartist #oilpainting #cityscape'),
       `instagram: catalog fallback ${JSON.stringify(r3)} ${JSON.stringify(logs.map(l => [l.squareId, l.caption, l.error]))}`);
     global.fetch = realFetch;
 

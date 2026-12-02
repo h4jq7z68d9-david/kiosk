@@ -2767,7 +2767,7 @@ const IG_TABLE    = 'dna-instagram';
 const IG_SECRET   = 'dna/meta';
 const IG_GRAPH    = 'https://graph.facebook.com/v27.0';
 const IG_REDIRECT = 'https://davidnicholsonart.com/admin/instagram/callback';
-const IG_CONFIG_ID = '';               // filled from the app's Login URL (config_id); the secret's configId wins if set
+const IG_CONFIG_ID = '1164631086325875'; // from the app's Login URL (config_id); the secret's configId wins if set
 const IG_PREFIX   = 'instagram/';
 const IG_PENDING_MS = 30 * 60 * 1000;
 const IG_MIN_GAP_MS = 12 * 3600 * 1000; // a scheduler retry never posts twice
@@ -2884,14 +2884,20 @@ async function igQueueDelete(id, cors) {
   return ok({ deleted: id }, cors);
 }
 
-const IG_SITE_LINE = 'Prints at davidnicholsonart.com';
-function igCatalogCaption(p) {
-  const head = [p.title, p.year].filter(Boolean).join(', ');
+// Hashtags: Instagram allows five per post. One fixed tag, plus up to three per painting from `tags_<squareId>`
+// rows ({ tags: ['#oilpainting', …] }, approved by David). Uploads get the fixed tag unless the caption has its own.
+const IG_FIXED_TAGS = ['#kansascityartist'];
+const igTagLine = (tags) => [...new Set([...IG_FIXED_TAGS, ...(tags || [])])].slice(0, 5).join(' ');
+function igCatalogCaption(p, tags) {
   const size = p.width && p.height ? `${p.width}×${p.height} in.` : '';
   const detail = [p.medium, size].filter(Boolean).join(', ');
-  return [head, detail].filter(Boolean).concat('', IG_SITE_LINE).join('\n');
+  return [p.title, detail].filter(Boolean).concat('', igTagLine(tags)).join('\n');
 }
-const igUploadCaption = (c) => (String(c || '').trim() || IG_SITE_LINE);
+const igUploadCaption = (c) => {
+  const t = String(c || '').trim();
+  if (/(^|\s)#\w/.test(t)) return t;
+  return t ? `${t}\n\n${igTagLine()}` : igTagLine();
+};
 
 // Create a container, wait until Meta has fetched the image, publish, read the permalink.
 async function igPublish(token, igUserId, imageUrl, caption) {
@@ -2952,7 +2958,7 @@ async function igPostNext() {
     .map(p => ({ p, rank: lastBy[p.id] || 0, r: Math.random() }))
     .sort((a, b) => a.rank - b.rank || a.r - b.r).map(x => x.p);
   for (const p of pool.slice(0, IG_MAX_ATTEMPTS)) {
-    const caption = igCatalogCaption(p);
+    const caption = igCatalogCaption(p, items.find(i => i.id === `tags_${p.id}`)?.tags);
     try {
       const r = await igPublish(tok.accessToken, tok.igUserId, p.rawImg, caption);
       await log({ source: 'catalog', squareId: p.id, title: p.title, imgUrl: p.img || p.rawImg, caption, ...r });
