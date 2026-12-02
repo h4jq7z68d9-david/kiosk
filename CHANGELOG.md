@@ -4,6 +4,17 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Completed This Session (Dec 1 2026, Instagram pipeline)
+
+- **Decision (David):** no GitHub Actions runner or Square webhook for Square-to-Etsy. New prints are added in a session with Claude, and Claude does the Etsy steps (4,000 px JPEG from the For Printing TIFF, mockups, video, draft via `/admin/etsy/task`) in the same session.
+- **Meta app "DNA Posting"** (David): Instagram API with Unified Login, business portfolio David Nicholson LLC, configuration `1164631086325875` with `instagram_content_publish`, redirect `https://davidnicholsonart.com/admin/instagram/callback`, @ account added as Instagram Tester (development mode; no App Review needed for own account). Keys in Secrets Manager `dna/meta` (`appId`, `appSecret`); role policies `meta-secret-read` and `instagram-upload` (s3:PutObject `instagram/*`); table `dna-instagram` (key `id`).
+- **Lambda (`index.mjs`):** `POST /admin/instagram/connect` (Meta dialog with `config_id`, 30-min `pending_<state>` row), public `GET /admin/instagram/callback` (code exchange on graph.facebook.com v27.0, account from `/me/assigned_instagram_accounts`, `tokens` row; Business Integration System User token, no expiry by default), `GET /admin/instagram`, `POST /admin/instagram/upload-url` (presigned PUT to `instagram/<id>.jpg`), `POST /admin/instagram/queue`, `PUT|DELETE /admin/instagram/queue/:id`. Scheduled `{ task: 'instagram' }`: oldest queued photo first (3 tries, then logged as failed); empty queue posts a catalog painting not posted in 120 days (never-posted first, random within rank; a painting Instagram refuses is logged `skip` and the next is tried, up to 3); never two posts within 12 h. Log rows `post_<time>`.
+- **Captions:** catalog = title, then medium and size, then hashtags. Uploads = David's caption, plus the fixed tags if it has no hashtags of its own. Hashtags (David): fixed `#kcart #kansascityartist`, then per painting (`IG_TAGS`, by Square id) one broad tag (`#popart` on the 12 most colorful; otherwise `#originalart` / `#contemporaryart` / `#modernart` / `#midwestart` in rotation), the medium, and a subject tag; five total. Tags chosen after checking each tag's top posts on Instagram (art share, recency).
+- **`/products`** now includes `medium` (Square custom attribute Medium).
+- **Admin (`admin.html`):** Instagram tab: connect/reconnect, add a photo with optional caption (re-encoded to JPEG, long edge 1440 px, white padding when outside 4:5 to 1.91:1), queue with edit/delete and last error, last 10 posts with View links. `#instagram` opens the tab after sign-in.
+- **Deploy:** `--exclude "instagram/*"` on the S3 sync so `--delete` keeps uploaded photos.
+- Lambda tests 592 pass (Instagram routes admin-only, queue, connect/callback, queue post, 12 h guard, catalog fallback with a refused painting).
+
 
 ## Completed This Session (Nov 29 2026, Etsy orders, titles, category, attributes)
 
