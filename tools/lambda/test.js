@@ -467,6 +467,95 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     global.fetch = realFetch;
   }
 
+  // ── 8. Instagram: routes are admin-only, queue add/edit/delete, posting from the queue, catalog fallback ──
+  {
+    stubs.secretValues['dna/meta'] = { appId: 'meta-app-test', appSecret: 'meta-secret-test', configId: 'cfg-test' };
+    for (const [m, p] of [['GET', '/admin/instagram'], ['POST', '/admin/instagram/connect'], ['POST', '/admin/instagram/upload-url'],
+      ['POST', '/admin/instagram/queue'], ['PUT', '/admin/instagram/queue/q_1'], ['DELETE', '/admin/instagram/queue/q_1']]) {
+      stubs.reset();
+      const r = await handler(event(m, p, { body: {} }));
+      check(r.statusCode === 401 && stubs.log.length === 0, `instagram: ${m} ${p} must be 401 without a token (got ${r.statusCode})`);
+      const rj = await handler(event(m, p, { token: ENV.JILL_TOKEN, body: {} }));
+      check(rj.statusCode === 401, `instagram: ${m} ${p} must reject Jill's token`);
+    }
+    const A = { token: ENV.ADMIN_TOKEN };
+    stubs.reset();
+    const ig = stubs.table('dna-instagram');
+    const bad = await handler(event('POST', '/admin/instagram/queue', { ...A, body: { key: 'receipts/x.jpg' } }));
+    check(bad.statusCode === 400 && ig.size === 0, 'instagram: a key outside instagram/ must be refused');
+    const up = JSON.parse((await handler(event('POST', '/admin/instagram/upload-url', { ...A, body: {} }))).body);
+    check(/^instagram\/\d+_[A-Za-z0-9_-]+\.jpg$/.test(up.key) && up.uploadUrl, `instagram: upload-url key ${up.key}`);
+    const add = JSON.parse((await handler(event('POST', '/admin/instagram/queue', { ...A, body: { key: up.key, caption: 'New piece' } }))).body);
+    check(add.item?.url === `https://davidnicholsonart.com/${up.key}` && ig.has(add.item.id), 'instagram: queue add');
+    await handler(event('PUT', `/admin/instagram/queue/${add.item.id}`, { ...A, body: { caption: 'New piece, in progress' } }));
+    check(ig.get(add.item.id).caption === 'New piece, in progress', 'instagram: caption edit');
+    const nf = await handler(event('DELETE', '/admin/instagram/queue/tokens', A));
+    check(nf.statusCode === 404 && true, 'instagram: delete must only touch queue rows');
+
+    // connect: returns Meta's dialog with config_id; callback refuses an unknown state
+    const con = JSON.parse((await handler(event('POST', '/admin/instagram/connect', A))).body);
+    check(/^https:\/\/www\.facebook\.com\/v27\.0\/dialog\/oauth\?/.test(con.url) && /config_id=cfg-test/.test(con.url) && [...ig.keys()].some(k => k.startsWith('pending_')), 'instagram: connect url');
+    const cb = await handler(event('GET', '/admin/instagram/callback', { query: { state: 'x'.repeat(30), code: 'c' } }));
+    check(cb.statusCode === 400 && !ig.has('tokens'), 'instagram: callback with unknown state must do nothing');
+
+    // callback with a real pending state stores the token and account
+    const realFetch = global.fetch;
+    const calls = [];
+    let mediaN = 0;
+    global.fetch = async (url, opts) => {
+      const u = String(url); calls.push((opts?.method || 'GET') + ' ' + u);
+      const reply = (j) => ({ ok: true, status: 200, text: async () => JSON.stringify(j) });
+      if (u.includes('/oauth/access_token')) return reply({ access_token: 'sys-token', token_type: 'bearer' });
+      if (u.includes('/me/assigned_instagram_accounts')) return reply({ data: [{ id: '1784', username: 'davidnicholsonart' }] });
+      if (/\/1784\/media$/.test(u)) { const b = new URLSearchParams(opts.body); if (/bad\.jpg/.test(b.get('image_url'))) return { ok: false, status: 400, text: async () => JSON.stringify({ error: { message: 'aspect ratio' } }) }; return reply({ id: `c${++mediaN}` }); }
+      if (/\/c\d+\?/.test(u)) return reply({ status_code: 'FINISHED' });
+      if (/\/1784\/media_publish$/.test(u)) return reply({ id: `m${mediaN}` });
+      if (/\/m\d+\?/.test(u)) return reply({ permalink: 'https://www.instagram.com/p/test/' });
+      throw new Error('unexpected fetch ' + u);
+    };
+    const st = [...ig.keys()].find(k => k.startsWith('pending_')).slice(8);
+    const cb2 = await handler(event('GET', '/admin/instagram/callback', { query: { state: st, code: 'c' } }));
+    const tok = ig.get('tokens');
+    check(cb2.statusCode === 200 && tok?.accessToken === 'sys-token' && tok.igUserId === '1784' && tok.expiresAt === null && !ig.has(`pending_${st}`), `instagram: callback stores token ${cb2.statusCode}`);
+    check(calls.some(c => c.includes('client_secret=meta-secret-test') && c.includes('redirect_uri=')), 'instagram: code exchange uses app secret and redirect_uri');
+
+    // scheduled run: oldest queued photo goes first, queue row removed, post logged; a second run is held off
+    const r1 = await handler({ task: 'instagram' });
+    check(r1.posted === 'upload' && !ig.has(add.item.id) && [...ig.values()].some(i => i.id.startsWith('post_') && i.permalink && i.caption === 'New piece, in progress'), `instagram: post from queue ${JSON.stringify(r1)}`);
+    const r2 = await handler({ task: 'instagram' });
+    check(r2.skipped === 'posted recently', 'instagram: no second post inside 12 hours');
+
+    // empty queue → catalog painting with the template caption; a painting Instagram refuses is skipped
+    for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
+    const realReq = https.request;
+    https.request = (opts, cbk) => {
+      const res = { statusCode: 200, headers: {}, _h: {}, on(ev, fn) { this._h[ev] = fn; } };
+      let reply = '{}';
+      if (/catalog\/list\?types=ITEM/.test(opts.path)) reply = JSON.stringify({ objects: [
+        { id: 'SQ1', created_at: '2026-01-01', item_data: { name: 'Bad Shape', image_ids: ['I1'], variations: [] } },
+        { id: 'SQ2', created_at: '2026-01-02', item_data: { name: 'Off Maple Street', image_ids: ['I2'], variations: [] },
+          custom_attribute_values: { a: { name: 'Medium', string_value: 'Oil on canvas' }, b: { name: 'Width', string_value: '18' }, c: { name: 'Height', string_value: '24' } } },
+      ] });
+      else if (/catalog\/list\?types=IMAGE/.test(opts.path)) reply = JSON.stringify({ objects: [
+        { id: 'I1', image_data: { url: 'https://img.example/bad.jpg' } }, { id: 'I2', image_data: { url: 'https://img.example/good.jpg' } }] });
+      return { on() {}, write() {}, end() { cbk(res); setImmediate(() => { res._h.data?.(reply); res._h.end?.(); }); } };
+    };
+    // make the refused painting come first
+    const realRandom = Math.random; let n = 0; Math.random = () => [0.9, 0.1][n++ % 2]; // product list is newest first, so SQ2 draws first
+    const r3 = await handler({ task: 'instagram' });
+    Math.random = realRandom; https.request = realReq;
+    const logs = [...ig.values()].filter(i => i.id.startsWith('post_') && i.source === 'catalog');
+    check(r3.posted === 'catalog' && r3.squareId === 'SQ2' && logs.some(l => l.squareId === 'SQ1' && l.skip) &&
+      logs.some(l => l.squareId === 'SQ2' && l.caption === 'Off Maple Street\nOil on canvas, 18×24 in.\n\nPrints at davidnicholsonart.com'),
+      `instagram: catalog fallback ${JSON.stringify(r3)} ${JSON.stringify(logs.map(l => [l.squareId, l.caption, l.error]))}`);
+    global.fetch = realFetch;
+
+    // not connected → nothing happens
+    stubs.reset();
+    const r4 = await handler({ task: 'instagram' });
+    check(r4.skipped === 'not connected', 'instagram: no token means no post');
+  }
+
   // ── report ──
   out(`lambda tests: ${passes} passed, ${failures.length} failed`);
   for (const f of failures) out('  FAIL ' + f);

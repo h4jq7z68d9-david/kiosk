@@ -198,6 +198,33 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   .subtab-panel { display: none; }
   .subtab-panel.active { display: block; }
 
+  /* ── INSTAGRAM TAB ── */
+  .ig-wrap { padding-top: 24px; display: flex; flex-direction: column; gap: 20px; max-width: 760px; }
+  .ig-status { font-size: 14px; color: var(--ink2); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .ig-add-body { padding: 16px 24px 20px; display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .ig-pick { width: 160px; height: 160px; border: 1.5px dashed var(--border-mid); border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; flex-shrink: 0; background: var(--bg); font-size: 13px; color: var(--ink2); }
+  .ig-pick:hover { border-color: var(--accent); }
+  #ig-add-btn:disabled { opacity: 0.45; cursor: default; }
+  .ig-pick input { display: none; }
+  .ig-pick img { width: 100%; height: 100%; object-fit: contain; background: white; }
+  .ig-add-fields { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 10px; }
+  .ig-add-fields textarea { font-family: var(--font); font-size: 14px; line-height: 1.45; border: 1.5px solid var(--border-mid); border-radius: 6px; padding: 8px 10px; background: var(--bg); color: var(--ink); outline: none; resize: vertical; width: 100%; box-sizing: border-box; }
+  .ig-add-fields textarea:focus { border-color: var(--accent); background: white; }
+  .ig-note { font-size: 12px; color: var(--ink3); }
+  .ig-row { display: flex; gap: 14px; align-items: flex-start; padding: 12px 24px; border-bottom: 1px solid var(--border); }
+  .ig-row:last-child { border-bottom: none; }
+  .ig-row img { width: 64px; height: 64px; object-fit: cover; border-radius: 4px; flex-shrink: 0; background: var(--bg2); }
+  .ig-row-main { flex: 1; min-width: 0; font-size: 13px; color: var(--ink); }
+  .ig-row-cap { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 4.4em; overflow: hidden; }
+  .ig-row-meta { font-size: 12px; color: var(--ink3); margin-top: 4px; }
+  .ig-row-meta.err { color: var(--red); }
+  .ig-row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .ig-row textarea { width: 100%; box-sizing: border-box; font-family: var(--font); font-size: 13px; border: 1.5px solid var(--border-mid); border-radius: 6px; padding: 6px 8px; }
+  .ig-empty { padding: 16px 24px; font-size: 13px; color: var(--ink3); }
+  @media (max-width: 600px) {
+    .ig-add-body, .ig-row { padding-left: 14px; padding-right: 14px; }
+    .ig-pick { width: 100%; height: 220px; }
+  }
   /* ── TABLE SECTION ── */
   .table-section { background: white; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
   .table-header {
@@ -657,12 +684,14 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
       <button class="tab-btn" id="tab-inventory-btn" onclick="switchTab('inventory')">Inventory</button>
       <button class="tab-btn" id="tab-booth-btn" onclick="switchTab('booth')">Booth Planner</button>
       <button class="tab-btn" id="tab-dashboard-btn" onclick="switchTab('dashboard')">Reports</button>
+      <button class="tab-btn" id="tab-instagram-btn" onclick="switchTab('instagram')">Instagram</button>
     </div>
     <select class="tab-select" id="tab-select" onchange="switchTab(this.value)">
       <option value="expenses" selected>Expenses &amp; Mileage</option>
       <option value="inventory">Inventory</option>
       <option value="booth">Booth Planner</option>
       <option value="dashboard">Reports</option>
+      <option value="instagram">Instagram</option>
     </select>
 
     <!-- ══ TAB: DASHBOARD ══ -->
@@ -1059,6 +1088,42 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
     </div>
 
     <!-- ══ TAB: BOOTH PLANNER ══ -->
+    <!-- ══ TAB: INSTAGRAM ══ -->
+    <div class="tab-panel" id="tab-instagram">
+      <div class="ig-wrap">
+        <div class="ig-status" id="ig-status">Loading…</div>
+
+        <div class="table-section ig-add">
+          <div class="table-header"><div class="section-title" style="margin:0">Add a post</div></div>
+          <div class="ig-add-body">
+            <label class="ig-pick" id="ig-pick">
+              <input type="file" id="ig-file" accept="image/*" onchange="igPick(this.files[0])">
+              <img id="ig-preview" alt="" hidden>
+              <span id="ig-pick-text">Choose a photo</span>
+            </label>
+            <div class="ig-add-fields">
+              <textarea id="ig-caption" rows="5" maxlength="2200" placeholder="Caption (optional)"></textarea>
+              <div class="ig-note" id="ig-pad-note" hidden>Padded with white to fit Instagram's shape limits.</div>
+              <div><button class="btn-primary" id="ig-add-btn" onclick="igAdd()" disabled>Add to queue</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-section">
+          <div class="table-header">
+            <div class="section-title" style="margin:0">Queue</div>
+            <div class="ig-note">Posts Tue and Fri. Empty queue posts a catalog painting.</div>
+          </div>
+          <div id="ig-queue"></div>
+        </div>
+
+        <div class="table-section">
+          <div class="table-header"><div class="section-title" style="margin:0">Posted</div></div>
+          <div id="ig-posts"></div>
+        </div>
+      </div>
+    </div>
+
     <div class="tab-panel" id="tab-booth">
       <iframe id="booth-iframe" title="Booth Planner" style="width:100%;height:calc(100vh - 150px);min-height:600px;border:none;display:block"></iframe>
     </div>
@@ -1715,6 +1780,7 @@ async function checkPassword(e) {
     input.blur();
     window.scrollTo(0, 0);
     init();
+    if (location.hash === '#instagram') switchTab('instagram');
   } catch (err) {
     errorEl.textContent = err.message === 'Failed to fetch' ? 'Network error — try again.' : (err.message || 'Incorrect password.');
     input.value = '';
@@ -1735,10 +1801,125 @@ function logout() {
 }
 
 // ═══════════════════════════════════════════
+//  INSTAGRAM
+// ═══════════════════════════════════════════
+let igState = null, igFileBlob = null, igEditing = null;
+const igEsc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const igDate = iso => iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+
+async function igLoad() {
+  try { igState = await api('GET', '/instagram'); igRender(); }
+  catch (e) { document.getElementById('ig-status').textContent = 'Could not load: ' + e.message; }
+}
+
+function igRender() {
+  const st = document.getElementById('ig-status');
+  st.innerHTML = igState.connected
+    ? `<span>Connected as @${igEsc(igState.username)}</span><button class="btn-sm" onclick="igConnect()">Reconnect</button>`
+    : `<span>Not connected</span><button class="btn-primary" onclick="igConnect()">Connect Instagram</button>`;
+  const q = igState.queue;
+  document.getElementById('ig-queue').innerHTML = q.length ? q.map(it => `
+    <div class="ig-row">
+      <img src="${igEsc(it.url)}" alt="">
+      <div class="ig-row-main">${igEditing === it.id
+        ? `<textarea id="ig-edit-${igEsc(it.id)}" rows="4" maxlength="2200">${igEsc(it.caption)}</textarea>`
+        : `<div class="ig-row-cap">${it.caption ? igEsc(it.caption) : '<span class="ig-note">No caption</span>'}</div>`}
+        ${it.lastError ? `<div class="ig-row-meta err">Last try failed: ${igEsc(it.lastError)}</div>` : ''}
+      </div>
+      <div class="ig-row-actions">${igEditing === it.id
+        ? `<button class="btn-sm" onclick="igSaveCaption('${igEsc(it.id)}')">Save</button><button class="btn-sm" onclick="igEditing=null;igRender()">Cancel</button>`
+        : `<button class="btn-sm" onclick="igEditing='${igEsc(it.id)}';igRender()">Edit</button><button class="btn-sm danger" onclick="igRemove('${igEsc(it.id)}')">Delete</button>`}
+      </div>
+    </div>`).join('') : '<div class="ig-empty">Empty. The next post will be a catalog painting.</div>';
+  const p = igState.posts;
+  document.getElementById('ig-posts').innerHTML = p.length ? p.map(it => `
+    <div class="ig-row">
+      <img src="${igEsc(it.imgUrl)}" alt="">
+      <div class="ig-row-main">
+        <div class="ig-row-cap">${igEsc(it.title || (it.caption || '').split('\n')[0])}</div>
+        <div class="ig-row-meta${it.error ? ' err' : ''}">${igDate(it.postedAt)} · ${it.source === 'catalog' ? 'Catalog' : 'Upload'}${it.error ? ' · Not posted: ' + igEsc(it.error) : ''}</div>
+      </div>
+      <div class="ig-row-actions">${it.permalink ? `<a class="btn-sm" href="${igEsc(it.permalink)}" target="_blank" rel="noopener" style="text-decoration:none">View</a>` : ''}</div>
+    </div>`).join('') : '<div class="ig-empty">Nothing posted yet.</div>';
+}
+
+async function igConnect() {
+  try { const r = await api('POST', '/instagram/connect'); location.href = r.url; }
+  catch (e) { alert('Could not start connect: ' + e.message); }
+}
+
+// Re-encode to JPEG (handles HEIC labeled as JPEG), cap the long edge at 1440 px, and pad with white
+// when the shape is outside Instagram's 4:5 to 1.91:1 range, which it otherwise refuses.
+async function igPrepare(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const scale = Math.min(1, 1440 / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+  const r = w / h;
+  let cw = w, ch = h;
+  if (r < 0.8) cw = Math.round(h * 0.8);
+  else if (r > 1.91) ch = Math.round(w / 1.91);
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch);
+  g.drawImage(bmp, Math.round((cw - w) / 2), Math.round((ch - h) / 2), w, h);
+  bmp.close && bmp.close();
+  const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9));
+  if (!blob) throw new Error('Could not process image');
+  return { blob, padded: cw !== w || ch !== h };
+}
+
+async function igPick(file) {
+  if (!file) return;
+  const btn = document.getElementById('ig-add-btn');
+  btn.disabled = true;
+  try {
+    const { blob, padded } = await igPrepare(file);
+    igFileBlob = blob;
+    const img = document.getElementById('ig-preview');
+    img.src = URL.createObjectURL(blob); img.hidden = false;
+    document.getElementById('ig-pick-text').hidden = true;
+    document.getElementById('ig-pad-note').hidden = !padded;
+    btn.disabled = false;
+  } catch (e) { igFileBlob = null; alert('Could not read that photo: ' + e.message); }
+}
+
+async function igAdd() {
+  if (!igFileBlob) return;
+  const btn = document.getElementById('ig-add-btn');
+  btn.disabled = true; btn.textContent = 'Adding…';
+  try {
+    const { uploadUrl, key } = await api('POST', '/instagram/upload-url');
+    const put = await fetch(uploadUrl, { method: 'PUT', body: igFileBlob, headers: { 'Content-Type': 'image/jpeg' } });
+    if (!put.ok) throw new Error('Upload failed (' + put.status + ')');
+    await api('POST', '/instagram/queue', { key, caption: document.getElementById('ig-caption').value });
+    igFileBlob = null;
+    document.getElementById('ig-file').value = '';
+    document.getElementById('ig-caption').value = '';
+    const img = document.getElementById('ig-preview'); img.hidden = true; img.removeAttribute('src');
+    document.getElementById('ig-pick-text').hidden = false;
+    document.getElementById('ig-pad-note').hidden = true;
+    await igLoad();
+  } catch (e) { alert('Could not add: ' + e.message); btn.disabled = false; }
+  finally { btn.textContent = 'Add to queue'; }
+}
+
+async function igSaveCaption(id) {
+  try {
+    await api('PUT', '/instagram/queue/' + encodeURIComponent(id), { caption: document.getElementById('ig-edit-' + id).value });
+    igEditing = null; await igLoad();
+  } catch (e) { alert('Could not save: ' + e.message); }
+}
+
+async function igRemove(id) {
+  if (!confirm('Remove this photo from the queue?')) return;
+  try { await api('DELETE', '/instagram/queue/' + encodeURIComponent(id)); await igLoad(); }
+  catch (e) { alert('Could not delete: ' + e.message); }
+}
+
+// ═══════════════════════════════════════════
 //  TABS
 // ═══════════════════════════════════════════
 function switchTab(tab) {
-  ['dashboard','inventory','expenses','booth'].forEach(t => {
+  ['dashboard','inventory','expenses','booth','instagram'].forEach(t => {
     document.getElementById('tab-' + t).classList.toggle('active', t === tab);
     document.getElementById('tab-' + t + '-btn').classList.toggle('active', t === tab);
   });
@@ -1747,6 +1928,7 @@ function switchTab(tab) {
   if (tab === 'expenses' && !expLoaded) loadExpenses();
   else if (tab === 'expenses') renderExpenses();
   else if (tab === 'inventory') { if (invView === 'gallery') renderGalleryStock(); else renderTable(); }
+  else if (tab === 'instagram') igLoad();
   else if (tab === 'booth') {
     const ifr = document.getElementById('booth-iframe');
     if (ifr && !ifr.src) ifr.src = '/booth.html';

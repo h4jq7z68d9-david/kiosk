@@ -66,6 +66,7 @@ jobs:
             --include "site-*.css" \
             --include "study/*.css" \
             --exclude "receipts/*" \
+            --exclude "instagram/*" \
             --exclude "tools/study/edit-server.js" \
             --exclude "tools/study/editor/*" \
             --exclude "tools/study/fixtures/*" \

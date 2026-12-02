@@ -233,12 +233,13 @@ async function buildProductList() {
     const attrs = obj.custom_attribute_values;
     let originalAvail = false;
     // Original painting size in inches (Square Width / Height) — the gallery wall draws to scale from these.
-    let width = null, height = null;
+    let width = null, height = null, medium = null;
     if (attrs) {
       for (const val of Object.values(attrs)) {
         if (val.name === 'Original Available') originalAvail = val.boolean_value === true;
         else if (val.name === 'Width')  width  = parseFloat(val.string_value ?? val.number_value) || null;
         else if (val.name === 'Height') height = parseFloat(val.string_value ?? val.number_value) || null;
+        else if (val.name === 'Medium') medium = val.string_value || null;
       }
     }
 
@@ -255,6 +256,7 @@ async function buildProductList() {
       originalAvail,
       width,
       height,
+      medium,
     });
   }
 
@@ -2753,6 +2755,216 @@ async function syncEtsyOrders() {
   return logged;
 }
 
+// ── Instagram posting (Meta "Instagram API with Unified Login", Dec 1 2026) ──
+// Keys: Secrets Manager `dna/meta` (us-east-1) = { appId, appSecret } from the Meta app "DNA Posting", entered by David.
+// Optional `configId` there overrides IG_CONFIG_ID (the login configuration id from the app's Login URL).
+// Data: table `dna-instagram` (key `id`): `tokens`, `pending_<state>` (connect, 30 min), `q_<time>_<rand>` (queue),
+// `post_<time>` (log). Uploaded photos: S3 `instagram/<id>.jpg`, served by CloudFront (excluded from the deploy sync).
+// Posting: EventBridge Scheduler sends { task: 'instagram' } twice a week. Oldest queued photo first; when the queue is
+// empty, a catalog painting not posted recently. Unified Login returns a Business Integration System User token that
+// does not expire by default; API host graph.facebook.com.
+const IG_TABLE    = 'dna-instagram';
+const IG_SECRET   = 'dna/meta';
+const IG_GRAPH    = 'https://graph.facebook.com/v27.0';
+const IG_REDIRECT = 'https://davidnicholsonart.com/admin/instagram/callback';
+const IG_CONFIG_ID = '';               // filled from the app's Login URL (config_id); the secret's configId wins if set
+const IG_PREFIX   = 'instagram/';
+const IG_PENDING_MS = 30 * 60 * 1000;
+const IG_MIN_GAP_MS = 12 * 3600 * 1000; // a scheduler retry never posts twice
+const IG_REPEAT_DAYS = 120;             // a catalog painting is not reposted within this many days
+const IG_MAX_ATTEMPTS = 3;
+let igKeysCache = null;
+
+async function igKeys() {
+  if (igKeysCache) return igKeysCache;
+  const r = await secrets.send(new GetSecretValueCommand({ SecretId: IG_SECRET }));
+  const j = JSON.parse(r.SecretString || '{}');
+  if (!j.appId || !j.appSecret) throw new Error('dna/meta secret is missing appId or appSecret');
+  igKeysCache = { appId: String(j.appId).trim(), appSecret: String(j.appSecret).trim(), configId: String(j.configId || IG_CONFIG_ID).trim() };
+  return igKeysCache;
+}
+
+const igGet = async (id) => (await dynamo.send(new GetCommand({ TableName: IG_TABLE, Key: { id } }))).Item || null;
+const igPut = (Item) => dynamo.send(new PutCommand({ TableName: IG_TABLE, Item }));
+const igDel = (id) => dynamo.send(new DeleteCommand({ TableName: IG_TABLE, Key: { id } }));
+async function igScan() {
+  const items = []; let ExclusiveStartKey;
+  do {
+    const r = await dynamo.send(new ScanCommand({ TableName: IG_TABLE, ExclusiveStartKey }));
+    items.push(...(r.Items || [])); ExclusiveStartKey = r.LastEvaluatedKey;
+  } while (ExclusiveStartKey);
+  return items;
+}
+
+async function igGraph(path, { method = 'GET', params = {}, token } = {}) {
+  const qs = new URLSearchParams({ ...params, ...(token ? { access_token: token } : {}) });
+  const url = IG_GRAPH + path + (method === 'GET' ? `?${qs}` : '');
+  const res = await fetch(url, method === 'GET' ? {} : { method, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: qs.toString() });
+  const text = await res.text();
+  let j; try { j = text ? JSON.parse(text) : {}; } catch { j = { raw: text }; }
+  if (!res.ok || j.error) throw new Error(`Instagram ${method} ${path} failed (${res.status}): ${j.error?.error_user_msg || j.error?.message || text.slice(0, 200)}`);
+  return j;
+}
+
+// Admin: start a connect. Returns the Meta login URL; the browser goes there and Meta returns to IG_REDIRECT.
+async function igConnect(cors) {
+  const { appId, configId } = await igKeys();
+  if (!configId) return err('Instagram login configuration id is not set yet', 409, cors);
+  const state = b64url(randomBytes(24));
+  await igPut({ id: `pending_${state}`, createdAt: Date.now() });
+  const qs = new URLSearchParams({ client_id: appId, config_id: configId, redirect_uri: IG_REDIRECT, response_type: 'code', state });
+  return ok({ url: `https://www.facebook.com/v27.0/dialog/oauth?${qs}` }, cors);
+}
+
+const igPage = (status, title, lines) => {
+  const page = etsyPage(status, title, lines);
+  page.body = page.body.replace('</body>', '<p><a href="/admin.html#instagram">Back to admin</a></p></body>');
+  return page;
+};
+
+// Public (a browser navigation carries no admin token) but inert without an unexpired, unused pending row.
+async function igCallback(q) {
+  if (q?.error) return igPage(400, 'Instagram did not connect', [`Meta returned: ${q.error_description || q.error}`]);
+  const state = q?.state;
+  if (!state || !ETSY_STATE_RE.test(state) || !q?.code) return igPage(400, 'Link expired', ['This connect attempt is invalid or has expired. Try again from admin.']);
+  const p = await igGet(`pending_${state}`);
+  if (!p || !(Date.now() - Number(p.createdAt || 0) < IG_PENDING_MS)) return igPage(400, 'Link expired', ['This connect attempt is invalid or has expired. Try again from admin.']);
+  await igDel(`pending_${state}`);
+  const { appId, appSecret } = await igKeys();
+  const t = await igGraph('/oauth/access_token', { params: { client_id: appId, client_secret: appSecret, redirect_uri: IG_REDIRECT, code: q.code } });
+  if (!t.access_token) throw new Error('Meta returned no access token');
+  const accts = await igGraph('/me/assigned_instagram_accounts', { params: { fields: 'id,username' }, token: t.access_token });
+  const acct = (accts.data || [])[0];
+  if (!acct?.id) return igPage(200, 'Connected, but no Instagram account', ['Meta returned no Instagram account for this login. Try again and pick the David Nicholson Art account.']);
+  await igPut({
+    id: 'tokens', accessToken: t.access_token, igUserId: String(acct.id), username: acct.username || '',
+    expiresAt: Number(t.expires_in) > 0 ? Date.now() + Number(t.expires_in) * 1000 : null, connectedAt: new Date().toISOString(),
+  });
+  return igPage(200, 'Instagram connected', [`Posting as @${acct.username || acct.id}.`]);
+}
+
+// Admin: state for the Instagram tab.
+async function igAdminGet(cors) {
+  const items = await igScan();
+  const tok = items.find(i => i.id === 'tokens');
+  const queue = items.filter(i => i.id.startsWith('q_')).sort((a, b) => a.id.localeCompare(b.id))
+    .map(({ id, url, caption, createdAt, attempts, lastError }) => ({ id, url, caption: caption || '', createdAt, attempts: attempts || 0, lastError: lastError || null }));
+  const posts = items.filter(i => i.id.startsWith('post_')).sort((a, b) => b.id.localeCompare(a.id)).slice(0, 10)
+    .map(({ id, source, title, imgUrl, permalink, postedAt, caption, error }) => ({ id, source, title: title || '', imgUrl, permalink: permalink || null, postedAt, caption: caption || '', error: error || null }));
+  return ok({ connected: !!tok?.accessToken, username: tok?.username || '', queue, posts }, cors);
+}
+
+async function igUploadUrl(cors) {
+  const id = `${Date.now()}_${b64url(randomBytes(6))}`;
+  const key = `${IG_PREFIX}${id}.jpg`;
+  const uploadUrl = await getSignedUrl(s3, new PutObjectCommand({ Bucket: RECEIPTS_BUCKET, Key: key, ContentType: 'image/jpeg' }), { expiresIn: 300 });
+  return ok({ uploadUrl, key }, cors);
+}
+
+async function igQueueAdd(body, cors) {
+  const key = String(body?.key || '');
+  if (!/^instagram\/\d+_[A-Za-z0-9_-]+\.jpg$/.test(key)) return err('Bad upload key', 400, cors);
+  const caption = String(body?.caption || '').slice(0, 2200);
+  const item = { id: `q_${key.slice(IG_PREFIX.length, -4)}`, key, url: `https://davidnicholsonart.com/${key}`, caption, createdAt: new Date().toISOString(), attempts: 0 };
+  await igPut(item);
+  return ok({ item }, cors);
+}
+
+async function igQueueUpdate(id, body, cors) {
+  const it = await igGet(id);
+  if (!it || !id.startsWith('q_')) return err('Not found', 404, cors);
+  it.caption = String(body?.caption || '').slice(0, 2200);
+  await igPut(it);
+  return ok({ item: it }, cors);
+}
+
+async function igQueueDelete(id, cors) {
+  if (!id.startsWith('q_') || !(await igGet(id))) return err('Not found', 404, cors);
+  await igDel(id);
+  return ok({ deleted: id }, cors);
+}
+
+const IG_SITE_LINE = 'Prints at davidnicholsonart.com';
+function igCatalogCaption(p) {
+  const head = [p.title, p.year].filter(Boolean).join(', ');
+  const size = p.width && p.height ? `${p.width}×${p.height} in.` : '';
+  const detail = [p.medium, size].filter(Boolean).join(', ');
+  return [head, detail].filter(Boolean).concat('', IG_SITE_LINE).join('\n');
+}
+const igUploadCaption = (c) => (String(c || '').trim() || IG_SITE_LINE);
+
+// Create a container, wait until Meta has fetched the image, publish, read the permalink.
+async function igPublish(token, igUserId, imageUrl, caption) {
+  const c = await igGraph(`/${igUserId}/media`, { method: 'POST', params: { image_url: imageUrl, caption }, token });
+  for (let i = 0; i < 8; i++) {
+    const s = await igGraph(`/${c.id}`, { params: { fields: 'status_code' }, token });
+    if (s.status_code === 'FINISHED') break;
+    if (s.status_code === 'ERROR' || s.status_code === 'EXPIRED') throw new Error(`Instagram could not process the image (${s.status_code})`);
+    await new Promise(r => setTimeout(r, igPublish.waitMs ?? 2000));
+  }
+  const m = await igGraph(`/${igUserId}/media_publish`, { method: 'POST', params: { creation_id: c.id }, token });
+  let permalink = null;
+  try { permalink = (await igGraph(`/${m.id}`, { params: { fields: 'permalink' }, token })).permalink || null; } catch { /* the post is up either way */ }
+  return { mediaId: m.id, permalink };
+}
+
+// Scheduled run: post one item. Returns what happened (also logged).
+async function igPostNext() {
+  const items = await igScan();
+  const tok = items.find(i => i.id === 'tokens');
+  if (!tok?.accessToken || !tok.igUserId) return { skipped: 'not connected' };
+  const posts = items.filter(i => i.id.startsWith('post_') && !i.error);
+  const last = posts.reduce((m, p) => Math.max(m, Date.parse(p.postedAt) || 0), 0);
+  if (Date.now() - last < IG_MIN_GAP_MS) return { skipped: 'posted recently' };
+  const now = new Date().toISOString();
+  const log = (rec) => igPut({ id: `post_${Date.now()}_${b64url(randomBytes(3))}`, postedAt: now, ...rec });
+
+  const queue = items.filter(i => i.id.startsWith('q_')).sort((a, b) => a.id.localeCompare(b.id));
+  if (queue.length) {
+    const q = queue[0];
+    const caption = igUploadCaption(q.caption);
+    try {
+      const r = await igPublish(tok.accessToken, tok.igUserId, q.url, caption);
+      await log({ source: 'upload', imgUrl: q.url, caption, ...r });
+      await igDel(q.id);
+      return { posted: 'upload', id: q.id, ...r };
+    } catch (e) {
+      const attempts = (q.attempts || 0) + 1;
+      if (attempts >= IG_MAX_ATTEMPTS) {
+        await log({ source: 'upload', imgUrl: q.url, caption, error: e.message });
+        await igDel(q.id);
+      } else {
+        await igPut({ ...q, attempts, lastError: e.message });
+      }
+      return { failed: 'upload', id: q.id, attempts, error: e.message };
+    }
+  }
+
+  // Catalog fallback: never-posted paintings first, then the longest since posted; random within the same rank.
+  const products = (await buildProductList()).filter(p => p.rawImg);
+  const lastBy = {};
+  for (const p of items.filter(i => i.id.startsWith('post_') && i.squareId)) {
+    const t = Date.parse(p.postedAt) || 0;
+    if (!p.error || p.skip) lastBy[p.squareId] = Math.max(lastBy[p.squareId] || 0, t);
+  }
+  const cutoff = Date.now() - IG_REPEAT_DAYS * 86400000;
+  const pool = products.filter(p => (lastBy[p.id] || 0) < cutoff)
+    .map(p => ({ p, rank: lastBy[p.id] || 0, r: Math.random() }))
+    .sort((a, b) => a.rank - b.rank || a.r - b.r).map(x => x.p);
+  for (const p of pool.slice(0, IG_MAX_ATTEMPTS)) {
+    const caption = igCatalogCaption(p);
+    try {
+      const r = await igPublish(tok.accessToken, tok.igUserId, p.rawImg, caption);
+      await log({ source: 'catalog', squareId: p.id, title: p.title, imgUrl: p.img || p.rawImg, caption, ...r });
+      return { posted: 'catalog', squareId: p.id, title: p.title, ...r };
+    } catch (e) {
+      // e.g. a painting outside Instagram's 4:5 to 1.91:1 shape; skipped for IG_REPEAT_DAYS, then tried again
+      await log({ source: 'catalog', squareId: p.id, title: p.title, imgUrl: p.img || p.rawImg, caption, error: e.message, skip: true });
+    }
+  }
+  return { failed: 'catalog', tried: Math.min(pool.length, IG_MAX_ATTEMPTS) };
+}
+
 // ── Router ──
 export const handler = async (event) => {
   // EventBridge scheduled trigger → generate this month's recurring expenses
@@ -2770,6 +2982,12 @@ export const handler = async (event) => {
     let etsy = 0;
     try { etsy = await syncEtsyOrders(); } catch (e) { console.error('Etsy order sync failed:', e.message); }
     return { generated: created.length, jillGenerated: jillCreated, seanGenerated: seanCreated, onlineLogged: online, etsyLogged: etsy };
+  }
+  // EventBridge Scheduler (twice a week) → post one Instagram item
+  if (event && event.task === 'instagram') {
+    const r = await igPostNext();
+    console.log('Instagram:', JSON.stringify(r));
+    return r;
   }
   const method = event.requestContext?.http?.method || event.httpMethod || 'GET';
   const path   = event.requestContext?.http?.path   || event.path       || '/';
@@ -2804,6 +3022,9 @@ export const handler = async (event) => {
     if (method === 'GET'  && path === '/admin/etsy/start')    return await etsyStart(event.queryStringParameters || {});
     if (method === 'GET'  && path === '/admin/etsy/task')     return await etsyTask(event.queryStringParameters || {});
     if (method === 'GET'  && path === '/admin/etsy/callback') return await etsyCallback(event.queryStringParameters || {}).catch((e) => { console.error('Etsy callback:', e); return etsyPage(502, 'Etsy did not connect', [e.message || 'Unknown error']); });
+
+    // Instagram connect return — public, but inert without an unexpired pending row in dna-instagram; see igCallback.
+    if (method === 'GET'  && path === '/admin/instagram/callback') return await igCallback(event.queryStringParameters || {}).catch((e) => { console.error('Instagram callback:', e); return igPage(502, 'Instagram did not connect', [e.message || 'Unknown error']); });
 
     // Jill Nicholson expenses (expenses-jill-nicholson.html) — own password/token/table; must come before
     // the /admin gate. Lives under /admin/ so it rides the existing CloudFront /admin/* behavior.
@@ -2902,6 +3123,17 @@ export const handler = async (event) => {
 
       const galleryStockMatch = path.match(/^\/admin\/gallery-stock\/(.+)$/);
       if (galleryStockMatch && method === 'DELETE') return await adminDeleteGalleryStock(decodeURIComponent(galleryStockMatch[1]), cors);
+
+      // Instagram
+      if (method === 'GET'  && path === '/admin/instagram')            return await igAdminGet(cors);
+      if (method === 'POST' && path === '/admin/instagram/connect')    return await igConnect(cors);
+      if (method === 'POST' && path === '/admin/instagram/upload-url') return await igUploadUrl(cors);
+      if (method === 'POST' && path === '/admin/instagram/queue')      return await igQueueAdd(b(), cors);
+      const igQueueMatch = path.match(/^\/admin\/instagram\/queue\/([^/]+)$/);
+      if (igQueueMatch) {
+        if (method === 'PUT')    return await igQueueUpdate(igQueueMatch[1], b(), cors);
+        if (method === 'DELETE') return await igQueueDelete(igQueueMatch[1], cors);
+      }
 
       // Checklists
       if (method === 'GET'  && path === '/admin/checklists') return await adminGetChecklists(cors);
