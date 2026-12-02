@@ -2972,13 +2972,13 @@ async function igPublish(token, igUserId, imageUrl, caption) {
 }
 
 // Scheduled run: post one item. Returns what happened (also logged).
-async function igPostNext() {
+async function igPostNext({ force = false } = {}) {
   const items = await igScan();
   const tok = items.find(i => i.id === 'tokens');
   if (!tok?.accessToken || !tok.igUserId) return { skipped: 'not connected' };
   const posts = items.filter(i => i.id.startsWith('post_') && !i.error);
   const last = posts.reduce((m, p) => Math.max(m, Date.parse(p.postedAt) || 0), 0);
-  if (Date.now() - last < IG_MIN_GAP_MS) return { skipped: 'posted recently' };
+  if (!force && Date.now() - last < IG_MIN_GAP_MS) return { skipped: 'posted recently' };
   const now = new Date().toISOString();
   const log = (rec) => igPut({ id: `post_${Date.now()}_${b64url(randomBytes(3))}`, postedAt: now, ...rec });
 
@@ -3048,7 +3048,7 @@ export const handler = async (event) => {
   }
   // EventBridge Scheduler (twice a week) → post one Instagram item
   if (event && event.task === 'instagram') {
-    const r = await igPostNext();
+    const r = await igPostNext({ force: event.force === true }); // force: a manual test run from the Lambda console skips the 12 h guard
     console.log('Instagram:', JSON.stringify(r));
     return r;
   }

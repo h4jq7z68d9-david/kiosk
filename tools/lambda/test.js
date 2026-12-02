@@ -524,6 +524,9 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(r1.posted === 'upload' && !ig.has(add.item.id) && [...ig.values()].some(i => i.id.startsWith('post_') && i.permalink && i.caption === 'New piece, in progress\n\n#kcart #kansascityartist'), `instagram: post from queue ${JSON.stringify(r1)}`);
     const r2 = await handler({ task: 'instagram' });
     check(r2.skipped === 'posted recently', 'instagram: no second post inside 12 hours');
+    const rf = await handler({ task: 'instagram', force: true });
+    check(rf.skipped !== 'posted recently', 'instagram: force skips the 12 hour guard');
+    for (const [k, v] of ig) if (k.startsWith('post_') && v.source === 'catalog') ig.delete(k);
 
     // empty queue → catalog painting with the template caption; a painting Instagram refuses is skipped
     for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
