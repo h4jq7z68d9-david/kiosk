@@ -2848,26 +2848,32 @@ async function igAdminGet(cors) {
   const items = await igScan();
   const tok = items.find(i => i.id === 'tokens');
   const queue = items.filter(i => i.id.startsWith('q_')).sort((a, b) => a.id.localeCompare(b.id))
-    .map(({ id, url, urls, caption, createdAt, attempts, lastError }) => ({ id, url, count: (urls || [url]).length, caption: caption || '', createdAt, attempts: attempts || 0, lastError: lastError || null }));
+    .map(({ id, kind, url, urls, caption, createdAt, attempts, lastError }) => ({ id, kind: kind || 'image', url, count: (urls || [url]).length, caption: caption || '', createdAt, attempts: attempts || 0, lastError: lastError || null }));
   const posts = items.filter(i => i.id.startsWith('post_')).sort((a, b) => b.id.localeCompare(a.id)).slice(0, 10)
-    .map(({ id, source, title, imgUrl, permalink, postedAt, caption, error }) => ({ id, source, title: title || '', imgUrl, permalink: permalink || null, postedAt, caption: caption || '', error: error || null }));
+    .map(({ id, source, kind, title, imgUrl, permalink, postedAt, caption, error }) => ({ id, source, kind: kind || 'image', title: title || '', imgUrl, permalink: permalink || null, postedAt, caption: caption || '', error: error || null }));
   return ok({ connected: !!tok?.accessToken, username: tok?.username || '', queue, posts }, cors);
 }
 
-async function igUploadUrl(cors) {
+const IG_UPLOAD_TYPES = { 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
+async function igUploadUrl(body, cors) {
+  const contentType = body?.contentType || 'image/jpeg';
+  const ext = IG_UPLOAD_TYPES[contentType];
+  if (!ext) return err('Unsupported file type', 400, cors);
   const id = `${Date.now()}_${b64url(randomBytes(6))}`;
-  const key = `${IG_PREFIX}${id}.jpg`;
-  const uploadUrl = await getSignedUrl(s3, new PutObjectCommand({ Bucket: RECEIPTS_BUCKET, Key: key, ContentType: 'image/jpeg' }), { expiresIn: 300 });
-  return ok({ uploadUrl, key }, cors);
+  const key = `${IG_PREFIX}${id}.${ext}`;
+  const uploadUrl = await getSignedUrl(s3, new PutObjectCommand({ Bucket: RECEIPTS_BUCKET, Key: key, ContentType: contentType }), { expiresIn: 900 });
+  return ok({ uploadUrl, key, contentType }, cors);
 }
 
 // One photo, or up to 10 as a carousel (Instagram's limit), in the order given.
 async function igQueueAdd(body, cors) {
   const keys = (Array.isArray(body?.keys) ? body.keys : [body?.key]).map(k => String(k || ''));
-  if (!keys.length || keys.length > 10 || !keys.every(k => /^instagram\/\d+_[A-Za-z0-9_-]+\.jpg$/.test(k))) return err('Bad upload key', 400, cors);
+  if (!keys.length || keys.length > 10 || !keys.every(k => /^instagram\/\d+_[A-Za-z0-9_-]+\.(jpg|mp4|mov)$/.test(k))) return err('Bad upload key', 400, cors);
+  const isVideo = keys.some(k => !k.endsWith('.jpg'));
+  if (isVideo && keys.length > 1) return err('A video posts on its own', 400, cors);
   const caption = String(body?.caption || '').slice(0, 2200);
   const urls = keys.map(k => `https://davidnicholsonart.com/${k}`);
-  const item = { id: `q_${keys[0].slice(IG_PREFIX.length, -4)}`, keys, url: urls[0], urls, caption, createdAt: new Date().toISOString(), attempts: 0 };
+  const item = { id: `q_${keys[0].slice(IG_PREFIX.length, -4)}`, kind: isVideo ? 'video' : 'image', keys, url: urls[0], urls, caption, createdAt: new Date().toISOString(), attempts: 0 };
   await igPut(item);
   return ok({ item }, cors);
 }
@@ -2962,13 +2968,39 @@ const igUploadCaption = (c, n = 0) => {
 };
 
 // Create a container, wait until Meta has fetched the image, publish, read the permalink.
-async function igWaitReady(token, id) {
-  for (let i = 0; i < 8; i++) {
+async function igWaitReady(token, id, { tries = 8, delayMs = 2000, what = 'image' } = {}) {
+  for (let i = 0; i < tries; i++) {
     const s = await igGraph(`/${id}`, { params: { fields: 'status_code' }, token });
     if (s.status_code === 'FINISHED') return;
-    if (s.status_code === 'ERROR' || s.status_code === 'EXPIRED') throw new Error(`Instagram could not process the image (${s.status_code})`);
-    await new Promise(r => setTimeout(r, igPublish.waitMs ?? 2000));
+    if (s.status_code === 'ERROR' || s.status_code === 'EXPIRED') throw new Error(`Instagram could not process the ${what} (${s.status_code})`);
+    await new Promise(r => setTimeout(r, igPublish.waitMs ?? delayMs));
   }
+  if (what === 'video') throw new Error('Instagram was still processing the video; it will be tried again next time');
+}
+
+// A video posts as a Reel (also shown in the feed). Processing can take a minute or more, so the Lambda timeout
+// for scheduled runs must allow ~2 minutes; the wait here is capped at about 100 s.
+async function igPublishVideo(token, igUserId, videoUrl, caption) {
+  const c = await igGraph(`/${igUserId}/media`, { method: 'POST', params: { media_type: 'REELS', video_url: videoUrl, caption, share_to_feed: 'true' }, token });
+  await igWaitReady(token, c.id, { tries: 22, delayMs: 4500, what: 'video' });
+  const m = await igGraph(`/${igUserId}/media_publish`, { method: 'POST', params: { creation_id: c.id }, token });
+  let permalink = null;
+  try { permalink = (await igGraph(`/${m.id}`, { params: { fields: 'permalink' }, token })).permalink || null; } catch { /* the post is up either way */ }
+  return { mediaId: m.id, permalink };
+}
+
+// The painting's pan-and-zoom video made for Etsy (etsy-videos/<slug>.mp4; slug as tools/etsy/video.py names them).
+const igVideoSlug = (t) => String(t || '').toLowerCase().replace(/[:,']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const igVideoUrl = (p) => `https://davidnicholsonart.com/etsy-videos/${igVideoSlug(p.title)}.mp4`;
+
+// One-time check (Lambda console: { task: 'instagram-check' }): can the API tag shop products on posts?
+async function igCheck() {
+  const tok = await igGet('tokens');
+  if (!tok?.accessToken) return { error: 'not connected' };
+  const out = {};
+  try { out.account = await igGraph(`/${tok.igUserId}`, { params: { fields: 'username,shopping_product_tag_eligibility' }, token: tok.accessToken }); } catch (e) { out.accountError = e.message; }
+  try { out.catalogs = await igGraph(`/${tok.igUserId}/available_catalogs`, { token: tok.accessToken }); } catch (e) { out.catalogsError = e.message; }
+  return out;
 }
 // imageUrls: one URL, or 2–10 for a carousel (children first, caption only on the carousel container).
 async function igPublish(token, igUserId, imageUrls, caption) {
@@ -3008,8 +3040,10 @@ async function igPostNext({ force = false } = {}) {
     const q = queue[0];
     const caption = igUploadCaption(q.caption, items.filter(i => i.id.startsWith('post_') && i.source === 'upload' && !i.error).length);
     try {
-      const r = await igPublish(tok.accessToken, tok.igUserId, q.urls || [q.url], caption);
-      await log({ source: 'upload', imgUrl: q.url, count: (q.urls || [q.url]).length, caption, ...r });
+      const r = q.kind === 'video'
+        ? await igPublishVideo(tok.accessToken, tok.igUserId, q.url, caption)
+        : await igPublish(tok.accessToken, tok.igUserId, q.urls || [q.url], caption);
+      await log({ source: 'upload', kind: q.kind || 'image', imgUrl: q.url, count: (q.urls || [q.url]).length, caption, ...r });
       await igDel(q.id);
       return { posted: 'upload', id: q.id, ...r };
     } catch (e) {
@@ -3035,12 +3069,20 @@ async function igPostNext({ force = false } = {}) {
   const pool = products.filter(p => (lastBy[p.id] || 0) < cutoff)
     .map(p => ({ p, rank: lastBy[p.id] || 0, r: Math.random() }))
     .sort((a, b) => a.rank - b.rank || a.r - b.r).map(x => x.p);
+  // Catalog posts alternate: after an image, the painting's video as a Reel (an image if the video fails).
+  const lastCat = items.filter(i => i.id.startsWith('post_') && i.source === 'catalog' && !i.error).sort((a, b) => b.id.localeCompare(a.id))[0];
+  const wantVideo = !!lastCat && (lastCat.kind || 'image') === 'image';
   for (const p of pool.slice(0, IG_MAX_ATTEMPTS)) {
     const caption = igCatalogCaption(p, items.find(i => i.id === `tags_${p.id}`)?.tags || IG_TAGS[p.id]);
     try {
-      const r = await igPublish(tok.accessToken, tok.igUserId, p.rawImg, caption);
-      await log({ source: 'catalog', squareId: p.id, title: p.title, imgUrl: p.img || p.rawImg, caption, ...r });
-      return { posted: 'catalog', squareId: p.id, title: p.title, ...r };
+      let r, kind = 'image';
+      if (wantVideo) {
+        try { r = await igPublishVideo(tok.accessToken, tok.igUserId, igVideoUrl(p), caption); kind = 'video'; }
+        catch (ve) { console.error('Instagram catalog video failed, posting the image:', ve.message); }
+      }
+      if (!r) r = await igPublish(tok.accessToken, tok.igUserId, p.rawImg, caption);
+      await log({ source: 'catalog', kind, squareId: p.id, title: p.title, imgUrl: p.img || p.rawImg, caption, ...r });
+      return { posted: 'catalog', kind, squareId: p.id, title: p.title, ...r };
     } catch (e) {
       // e.g. a painting outside Instagram's 4:5 to 1.91:1 shape; skipped for IG_REPEAT_DAYS, then tried again
       await log({ source: 'catalog', squareId: p.id, title: p.title, imgUrl: p.img || p.rawImg, caption, error: e.message, skip: true });
@@ -3068,6 +3110,7 @@ export const handler = async (event) => {
     return { generated: created.length, jillGenerated: jillCreated, seanGenerated: seanCreated, onlineLogged: online, etsyLogged: etsy };
   }
   // EventBridge Scheduler (twice a week) → post one Instagram item
+  if (event && event.task === 'instagram-check') return await igCheck();
   if (event && event.task === 'instagram') {
     const r = await igPostNext({ force: event.force === true }); // force: a manual test run from the Lambda console skips the 12 h guard
     console.log('Instagram:', JSON.stringify(r));
@@ -3211,7 +3254,7 @@ export const handler = async (event) => {
       // Instagram
       if (method === 'GET'  && path === '/admin/instagram')            return await igAdminGet(cors);
       if (method === 'POST' && path === '/admin/instagram/connect')    return await igConnect(cors);
-      if (method === 'POST' && path === '/admin/instagram/upload-url') return await igUploadUrl(cors);
+      if (method === 'POST' && path === '/admin/instagram/upload-url') return await igUploadUrl(b(), cors);
       if (method === 'POST' && path === '/admin/instagram/queue')      return await igQueueAdd(b(), cors);
       const igQueueMatch = path.match(/^\/admin\/instagram\/queue\/([^/]+)$/);
       if (igQueueMatch) {

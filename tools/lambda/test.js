@@ -568,6 +568,39 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const kidCalls = calls.filter(c => c.startsWith('POST') && /\/1784\/media$/.test(c));
     check(rc.posted === 'upload' && kidCalls.length === 4 && carouselBodies.some(b => b.get('media_type') === 'CAROUSEL' && b.get('children').split(',').length === 3 && b.get('caption') === 'Studio, three views #studio') &&
       carouselBodies.filter(b => b.get('is_carousel_item') === 'true').every(b => !b.get('caption')), `instagram: carousel publish ${JSON.stringify(rc)} ${kidCalls.length}`);
+    // video upload: one video only; posts as a Reel with the upload caption
+    const vu = JSON.parse((await handler(event('POST', '/admin/instagram/upload-url', { ...A, body: { contentType: 'video/quicktime' } }))).body);
+    check(/\.mov$/.test(vu.key), 'instagram: video upload key keeps its type');
+    const badType = await handler(event('POST', '/admin/instagram/upload-url', { ...A, body: { contentType: 'application/pdf' } }));
+    check(badType.statusCode === 400, 'instagram: other file types refused');
+    const mixed = await handler(event('POST', '/admin/instagram/queue', { ...A, body: { keys: [vu.key, 'instagram/1_aaa.jpg'] } }));
+    check(mixed.statusCode === 400, 'instagram: a video cannot join a carousel');
+    await handler(event('POST', '/admin/instagram/queue', { ...A, body: { keys: [vu.key], caption: 'Time-lapse' } }));
+    for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
+    carouselBodies.length = 0;
+    const rv = await handler({ task: 'instagram' });
+    check(rv.posted === 'upload' && carouselBodies.some(b => b.get('media_type') === 'REELS' && /\.mov$/.test(b.get('video_url')) && /^Time-lapse\n\n#kcart #kansascityartist #(originalart|contemporaryart|modernart|midwestart) #painting$/.test(b.get('caption'))),
+      `instagram: video upload posts as a Reel ${JSON.stringify(rv)} ${JSON.stringify(carouselBodies.map(b => Object.fromEntries(b)).slice(-3))}`);
+
+    // catalog alternation: the last catalog post was an image, so the next one is the painting's video
+    for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
+    ig.set('post_1', { id: 'post_1', source: 'catalog', kind: 'image', squareId: 'ZZ', postedAt: '2026-01-01T00:00:00.000Z' });
+    https.request = (opts, cbk) => {
+      const res = { statusCode: 200, headers: {}, _h: {}, on(ev, fn) { this._h[ev] = fn; } };
+      let reply = '{}';
+      if (/catalog\/list\?types=ITEM/.test(opts.path)) reply = JSON.stringify({ objects: [{ id: 'SQ9', created_at: '2026-01-03', item_data: { name: 'Johnson Drive, 6:01 am', image_ids: ['I9'], variations: [] } }] });
+      else if (/catalog\/list\?types=IMAGE/.test(opts.path)) reply = JSON.stringify({ objects: [{ id: 'I9', image_data: { url: 'https://img.example/jd.jpg' } }] });
+      return { on() {}, write() {}, end() { cbk(res); setImmediate(() => { res._h.data?.(reply); res._h.end?.(); }); } };
+    };
+    carouselBodies.length = 0;
+    const rcv = await handler({ task: 'instagram' });
+    https.request = realReq;
+    check(rcv.posted === 'catalog' && rcv.kind === 'video' && carouselBodies.some(b => b.get('video_url') === 'https://davidnicholsonart.com/etsy-videos/johnson-drive-601-am.mp4'),
+      `instagram: catalog alternates to the painting video ${JSON.stringify(rcv)}`);
+
+    // eligibility check reads the account and catalogs
+    const chk = await handler({ task: 'instagram-check' });
+    check(chk && ('account' in chk || 'accountError' in chk), 'instagram: check task answers');
     global.fetch = realFetch;
 
     // not connected → nothing happens

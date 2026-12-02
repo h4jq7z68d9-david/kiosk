@@ -207,6 +207,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   #ig-add-btn:disabled { opacity: 0.45; cursor: default; }
   .ig-pick input { display: none; }
   .ig-previews { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+  .ig-previews video { height: 220px; max-width: 100%; border-radius: 4px; background: #000; }
   .ig-previews img { height: 140px; width: auto; border-radius: 4px; border: 1px solid var(--border); background: white; }
   .ig-previews .ig-more { align-self: center; font-size: 12px; color: var(--ink3); }
   .ig-add-fields { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 10px; }
@@ -215,6 +216,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   .ig-note { font-size: 12px; color: var(--ink3); }
   .ig-row { display: flex; gap: 14px; align-items: flex-start; padding: 12px 24px; border-bottom: 1px solid var(--border); }
   .ig-row:last-child { border-bottom: none; }
+  .ig-row video { width: 64px; height: 64px; object-fit: cover; border-radius: 4px; flex-shrink: 0; background: #000; }
   .ig-row img { width: 64px; height: 64px; object-fit: cover; border-radius: 4px; flex-shrink: 0; background: var(--bg2); }
   .ig-thumb { position: relative; flex-shrink: 0; }
   .ig-count { position: absolute; right: 4px; bottom: 4px; font-size: 11px; font-weight: 600; color: white; background: rgba(0,0,0,0.6); border-radius: 4px; padding: 1px 5px; }
@@ -1101,8 +1103,8 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
           <div class="table-header"><div class="section-title" style="margin:0">Add a post</div></div>
           <div class="ig-add-body">
             <label class="ig-pick" id="ig-pick">
-              <input type="file" id="ig-file" accept="image/*" multiple onchange="igPick(this.files)">
-              <span id="ig-pick-text">Choose photos</span>
+              <input type="file" id="ig-file" accept="image/*,video/mp4,video/quicktime" multiple onchange="igPick(this.files)">
+              <span id="ig-pick-text">Choose photos or a video</span>
             </label>
             <div class="ig-previews" id="ig-previews" hidden></div>
             <div class="ig-add-fields">
@@ -1807,7 +1809,8 @@ function logout() {
 // ═══════════════════════════════════════════
 //  INSTAGRAM
 // ═══════════════════════════════════════════
-let igState = null, igBlobs = [], igEditing = null;
+let igState = null, igBlobs = [], igVideo = null, igEditing = null;
+const igMedia = (url, kind) => kind === 'video' ? `<video src="${igEsc(url)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img src="${igEsc(url)}" alt="">`;
 const igEsc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const igDate = iso => iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 
@@ -1824,7 +1827,7 @@ function igRender() {
   const q = igState.queue;
   document.getElementById('ig-queue').innerHTML = q.length ? q.map(it => `
     <div class="ig-row">
-      <div class="ig-thumb"><img src="${igEsc(it.url)}" alt="">${it.count > 1 ? `<span class="ig-count">+${it.count - 1}</span>` : ''}</div>
+      <div class="ig-thumb">${igMedia(it.url, it.kind)}${it.count > 1 ? `<span class="ig-count">+${it.count - 1}</span>` : ''}</div>
       <div class="ig-row-main">${igEditing === it.id
         ? `<textarea id="ig-edit-${igEsc(it.id)}" rows="4" maxlength="2200">${igEsc(it.caption)}</textarea>`
         : `<div class="ig-row-cap">${it.caption ? igEsc(it.caption) : '<span class="ig-note">No caption</span>'}</div>`}
@@ -1838,10 +1841,10 @@ function igRender() {
   const p = igState.posts;
   document.getElementById('ig-posts').innerHTML = p.length ? p.map(it => `
     <div class="ig-row">
-      <img src="${igEsc(it.imgUrl)}" alt="">
+      ${igMedia(it.imgUrl, it.source === 'upload' ? it.kind : 'image')}
       <div class="ig-row-main">
         <div class="ig-row-cap">${igEsc(it.title || (it.caption || '').split('\n')[0])}</div>
-        <div class="ig-row-meta${it.error ? ' err' : ''}">${igDate(it.postedAt)} · ${it.source === 'catalog' ? 'Catalog' : 'Upload'}${it.error ? ' · Not posted: ' + igEsc(it.error) : ''}</div>
+        <div class="ig-row-meta${it.error ? ' err' : ''}">${igDate(it.postedAt)} · ${it.source === 'catalog' ? 'Catalog' : 'Upload'}${it.kind === 'video' ? ' · Video' : ''}${it.error ? ' · Not posted: ' + igEsc(it.error) : ''}</div>
       </div>
       <div class="ig-row-actions">${it.permalink ? `<a class="btn-sm" href="${igEsc(it.permalink)}" target="_blank" rel="noopener" style="text-decoration:none">View</a>` : ''}</div>
     </div>`).join('') : '<div class="ig-empty">Nothing posted yet.</div>';
@@ -1873,10 +1876,10 @@ async function igPrepare(file, target) {
 }
 
 function igClearPick() {
-  igBlobs = [];
+  igBlobs = []; igVideo = null;
   document.getElementById('ig-file').value = '';
   const pv = document.getElementById('ig-previews'); pv.innerHTML = ''; pv.hidden = true;
-  document.getElementById('ig-pick-text').textContent = 'Choose photos';
+  document.getElementById('ig-pick-text').textContent = 'Choose photos or a video';
   document.getElementById('ig-crop-note').hidden = true;
   document.getElementById('ig-add-btn').disabled = true;
 }
@@ -1887,6 +1890,22 @@ async function igPick(fileList) {
   if (files.length > 10) { alert('Instagram allows up to 10 photos in one post.'); return; }
   const btn = document.getElementById('ig-add-btn');
   btn.disabled = true;
+  const vids = files.filter(f => f.type.startsWith('video/'));
+  if (vids.length) {
+    if (files.length > 1) { alert('A video posts on its own. Pick just the video.'); return; }
+    const f = vids[0];
+    if (!['video/mp4', 'video/quicktime'].includes(f.type)) { alert('Use an MP4 or MOV video.'); return; }
+    igBlobs = []; igVideo = f;
+    const pv = document.getElementById('ig-previews');
+    pv.innerHTML = `<video src="${URL.createObjectURL(f)}" controls muted playsinline></video>`;
+    pv.hidden = false;
+    document.getElementById('ig-pick-text').textContent = 'Change video';
+    const note = document.getElementById('ig-crop-note');
+    note.textContent = 'Posts as a Reel, as shot.'; note.hidden = false;
+    btn.disabled = false;
+    return;
+  }
+  igVideo = null;
   try {
     const out = [];
     let target = null, cropped = 0;
@@ -1909,14 +1928,16 @@ async function igPick(fileList) {
 }
 
 async function igAdd() {
-  if (!igBlobs.length) return;
+  if (!igBlobs.length && !igVideo) return;
   const btn = document.getElementById('ig-add-btn');
   btn.disabled = true; btn.textContent = 'Adding…';
   try {
     const keys = [];
-    for (const blob of igBlobs) {
-      const { uploadUrl, key } = await api('POST', '/instagram/upload-url');
-      const put = await fetch(uploadUrl, { method: 'PUT', body: blob, headers: { 'Content-Type': 'image/jpeg' } });
+    const files = igVideo ? [igVideo] : igBlobs;
+    for (const blob of files) {
+      const contentType = igVideo ? igVideo.type : 'image/jpeg';
+      const { uploadUrl, key } = await api('POST', '/instagram/upload-url', { contentType });
+      const put = await fetch(uploadUrl, { method: 'PUT', body: blob, headers: { 'Content-Type': contentType } });
       if (!put.ok) throw new Error('Upload failed (' + put.status + ')');
       keys.push(key);
     }
