@@ -693,6 +693,12 @@ Claude does the marketing legwork (Instagram, analytics, ads) under these rules:
 
 ## Pending — In Order of Priority
 
+- [ ] **FIRST next session — streamline the steering (David, Dec 1 2026 voice call):** review where the working rules live and remove duplicates. Recommendations to work through with David:
+  - Each rule in one place: general "how Claude works" rules in David's claude.ai profile preferences (David edits these; Claude cannot), project-specific procedure (skills to load, push/install rules, course pipeline) in the project instructions or this doc. David runs everything the way he runs this project; for now the work stays in this project.
+  - Known duplicates: "ask questions, then show 2–3 directions" (profile + project instructions); "push to main only when David says so" (project instructions + this doc); "change only what is asked" (profile + saved memory).
+  - Confidence tags: keep for written replies; consider dropping them on voice calls, where they read aloud badly.
+  - The new profile line (ask first when the goal, limits or what "done" means are missing, unless quick and easy to undo) should read as one rule with "proceed when easy to undo", not two that pull against each other.
+
 - [x] **Study carousel on iPhone:** confirmed working by David on a real iPhone (Nov 27 2026).
 - [x] **Admin date filters on phones:** David checked; works as is (Nov 27 2026).
 - [x] **Admin home-screen icon re-added and Oct 31 receipt re-attached** (David, Nov 27 2026).
