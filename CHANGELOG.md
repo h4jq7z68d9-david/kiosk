@@ -6,7 +6,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 ## Completed This Session (Dec 2 2026, landing page statement)
 
-- **Landing page `about` (index.html):** the cut-off sentence ("…to express and reinterpret") replaced with David's artist statement in two paragraphs, all lowercase to match the site; `.about-text + .about-text` gap added. Heading, type and layout unchanged.
+- **Landing page `about` (index.html):** the cut-off sentence ("…to express and reinterpret") replaced. The artist statement went up first and was then swapped (David: it reads hokey on the site, fine on a gallery wall card) for his one line: "david nicholson paints in kansas, uses both acrylics and oils, and simplifies elements to basic structures, shapes, and colors: the important bits."
 - **Official statement and bio** (David): written for the NOTO Arts Center show in Topeka; full text in the claude.ai project doc `claude/artist-statement-and-bio.md`. Use as written when David asks again.
 - **Unchanged on purpose (David):** the og/twitter description ("Kansas-based regionalist pop painter working from observation…").
 
