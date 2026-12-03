@@ -4,6 +4,14 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Completed This Session (Dec 2 2026, landing page statement)
+
+- **Landing page `about` (index.html):** the cut-off sentence ("…to express and reinterpret") replaced with David's artist statement in two paragraphs, all lowercase to match the site; `.about-text + .about-text` gap added. Heading, type and layout unchanged.
+- **Official statement and bio** (David): written for the NOTO Arts Center show in Topeka; full text in the claude.ai project doc `claude/artist-statement-and-bio.md`. Use as written when David asks again.
+- **Unchanged on purpose (David):** the og/twitter description ("Kansas-based regionalist pop painter working from observation…").
+
+-----
+
 ## Completed This Session (Dec 1 2026, Instagram pipeline)
 
 - **Decision (David):** no GitHub Actions runner or Square webhook for Square-to-Etsy. New prints are added in a session with Claude, and Claude does the Etsy steps (4,000 px JPEG from the For Printing TIFF, mockups, video, draft via `/admin/etsy/task`) in the same session.
