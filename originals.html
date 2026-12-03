@@ -195,114 +195,55 @@ a { color: inherit; text-decoration: none; }
   .year-section + .year-section { margin-top: 40px; }
 }
 
-/* PAINTING LIST */
-.painting-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
+/* PAINTING GRID */
+.painting-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 48px 40px;
 }
+@media (max-width: 1000px) { .painting-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 28px; } }
+@media (max-width: 500px)  { .painting-grid { gap: 32px 16px; } }
 
-/* PAINTING ROW */
-.painting-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 24px;
-  padding: 20px 0;
-  border-bottom: 1px solid var(--border);
-  transition: background 0.15s;
-  border-radius: 4px;
-  margin: 0 -8px;
-  padding-left: 8px;
-  padding-right: 8px;
+.card { display: flex; flex-direction: column; min-width: 0; }
+.card-media {
+  aspect-ratio: 1 / 1;
+  display: flex; align-items: flex-end; justify-content: flex-start;
+  cursor: zoom-in; margin-bottom: 14px;
 }
-.painting-row:first-child { border-top: 1px solid var(--border); }
+.card-media img {
+  max-width: 100%; max-height: 100%;
+  width: auto; height: auto; display: block;
+  outline: 2px solid var(--accent); outline-offset: 0;
+  opacity: 0; transition: opacity 0.3s;
+}
+.card-media img.loaded { opacity: 1; }
+.card.sold .card-media img.loaded { opacity: 0.55; }
+.card-ph { width: 100%; height: 100%; background: var(--surface); }
 
-.thumb-wrap {
-  flex-shrink: 0;
-  width: 88px;
-  height: 88px;
-  background: var(--surface);
-  border-radius: 3px;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.thumb-wrap img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-.thumb-wrap img.loaded { opacity: 1; }
-.thumb-placeholder {
-  width: 100%;
-  height: 100%;
-  background: var(--surface);
-}
-
-.painting-info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding-top: 4px;
-}
-.painting-title {
-  font-size: 16px;
-  font-weight: 400;
-  color: var(--ink);
-  letter-spacing: 0.01em;
-  line-height: 1.3;
-}
-.painting-meta {
-  font-size: 13px;
-  font-weight: 300;
-  color: var(--ink2);
-  letter-spacing: 0.02em;
-  line-height: 1.5;
-}
-.painting-price {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--ink);
-  letter-spacing: 0.01em;
-}
+.painting-title { font-size: 16px; font-weight: 400; color: var(--ink); letter-spacing: 0.01em; line-height: 1.3; margin-bottom: 4px; }
+.painting-meta  { font-size: 13px; font-weight: 300; color: var(--ink2); letter-spacing: 0.02em; line-height: 1.5; }
+.card-foot { display: flex; align-items: baseline; gap: 14px; margin-top: 8px; flex-wrap: wrap; }
+.painting-price { font-size: 15px; font-weight: 500; color: var(--ink); letter-spacing: 0.01em; }
 .painting-contact {
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.1em;
-  text-transform: lowercase;
-  color: var(--accent-ink);
-  text-decoration: none;
-  cursor: pointer;
+  font-size: 12px; font-weight: 400; letter-spacing: 0.1em; text-transform: lowercase;
+  color: var(--accent-ink); cursor: pointer;
 }
 .painting-contact:hover { text-decoration: underline; }
-
+.sold-tag {
+  font-size: 11px; font-weight: 500; letter-spacing: 0.12em; text-transform: lowercase;
+  color: var(--ink2); border: 1px solid var(--border-mid, var(--border)); border-radius: 3px; padding: 3px 8px;
+}
 @media (max-width: 500px) {
-  .thumb-wrap { width: 72px; height: 72px; }
-  .painting-row { gap: 16px; }
-  .painting-title { font-size: 15px; }
+  .painting-title { font-size: 14px; }
   .painting-meta { font-size: 12px; }
+  .painting-price { font-size: 14px; }
 }
 
 /* SKELETON */
-.skel-row {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  padding: 20px 0;
-  border-bottom: 1px solid var(--border);
-}
-.skel-row:first-child { border-top: 1px solid var(--border); }
 .skel { background: var(--surface); border-radius: 3px; animation: sk 1.6s ease-in-out infinite; }
 @keyframes sk { 0%,100%{opacity:0.4} 50% {opacity:0.7} }
-.skel-thumb { width: 88px; height: 88px; flex-shrink: 0; }
-.skel-lines { flex: 1; display: flex; flex-direction: column; gap: 10px; }
-.skel-line { height: 14px; border-radius: 3px; }
+.skel-card .skel-img { aspect-ratio: 1/1; margin-bottom: 14px; }
+.skel-line { height: 14px; border-radius: 3px; margin-bottom: 8px; }
 
 /* LIGHTBOX */
 #lb-overlay {
@@ -392,12 +333,7 @@ footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 64px 20
     <div id="list-wrap">
       <!-- skeletons -->
       <div class="year-section">
-        <div class="painting-list" id="skel-list">
-          <div class="skel-row"><div class="skel skel-thumb"></div><div class="skel-lines"><div class="skel skel-line" style="width:55%"></div><div class="skel skel-line" style="width:38%"></div></div></div>
-          <div class="skel-row"><div class="skel skel-thumb"></div><div class="skel-lines"><div class="skel skel-line" style="width:62%"></div><div class="skel skel-line" style="width:42%"></div></div></div>
-          <div class="skel-row"><div class="skel skel-thumb"></div><div class="skel-lines"><div class="skel skel-line" style="width:48%"></div><div class="skel skel-line" style="width:35%"></div></div></div>
-          <div class="skel-row"><div class="skel skel-thumb"></div><div class="skel-lines"><div class="skel skel-line" style="width:70%"></div><div class="skel skel-line" style="width:44%"></div></div></div>
-        </div>
+        <div class="painting-grid" id="skel-list"><div class="skel-card"><div class="skel skel-img"></div><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:40%"></div></div><div class="skel-card"><div class="skel skel-img"></div><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:40%"></div></div><div class="skel-card"><div class="skel skel-img"></div><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:40%"></div></div><div class="skel-card"><div class="skel skel-img"></div><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:40%"></div></div><div class="skel-card"><div class="skel skel-img"></div><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:40%"></div></div><div class="skel-card"><div class="skel skel-img"></div><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:40%"></div></div></div>
       </div>
     </div>
 
@@ -595,71 +531,74 @@ function renderList() {
     }
 
     const list = document.createElement('div');
-    list.className = 'painting-list';
+    list.className = 'painting-grid';
+
+    // available first, sold after, within each year
+    items.sort((x, y) => (x.p.sold ? 1 : 0) - (y.p.sold ? 1 : 0));
 
     items.forEach(({ p, i }) => {
-      const row = document.createElement('div');
-      row.className = 'painting-row';
-      row.onclick = null;
+      const card = document.createElement('div');
+      card.className = 'card' + (p.sold ? ' sold' : '');
 
-      // Thumb
-      const thumbWrap = document.createElement('div');
-      thumbWrap.className = 'thumb-wrap';
-      thumbWrap.style.cursor = 'pointer';
-      thumbWrap.onclick = (e) => { e.stopPropagation(); if (p.img) openLB(i); };
+      const media = document.createElement('div');
+      media.className = 'card-media';
+      media.onclick = () => { if (p.img) openLB(i); };
       if (p.img) {
         const img = document.createElement('img');
         img.referrerPolicy = 'no-referrer';
         img.alt = p.title;
+        img.loading = 'lazy';
         img.onload = () => img.classList.add('loaded');
         img.src = p.img;
-        thumbWrap.appendChild(img);
+        media.appendChild(img);
       } else {
         const ph = document.createElement('div');
-        ph.className = 'thumb-placeholder';
-        thumbWrap.appendChild(ph);
+        ph.className = 'card-ph';
+        media.appendChild(ph);
       }
-      row.appendChild(thumbWrap);
-
-      // Info
-      const info = document.createElement('div');
-      info.className = 'painting-info';
+      card.appendChild(media);
 
       const title = document.createElement('div');
       title.className = 'painting-title';
       title.textContent = p.title;
-      info.appendChild(title);
+      card.appendChild(title);
 
-      // Meta line: medium · dimensions
-      const metaParts = [p.medium || 'oil'];
+      const metaParts = [];
+      if (p.medium || !p.sold) metaParts.push(p.medium || 'oil');
       if (p.width && p.height) metaParts.push(p.width + ' × ' + p.height + ' in');
       const meta = document.createElement('div');
       meta.className = 'painting-meta';
       meta.textContent = metaParts.join('  ·  ');
-      info.appendChild(meta);
+      card.appendChild(meta);
 
-      if (p.price) {
-        const price = document.createElement('div');
-        price.className = 'painting-price';
-        price.textContent = '$' + p.price.toLocaleString();
-        info.appendChild(price);
+      const foot = document.createElement('div');
+      foot.className = 'card-foot';
+      if (p.sold) {
+        const tag = document.createElement('span');
+        tag.className = 'sold-tag';
+        tag.textContent = 'sold';
+        foot.appendChild(tag);
+      } else {
+        if (p.price) {
+          const price = document.createElement('span');
+          price.className = 'painting-price';
+          price.textContent = '$' + p.price.toLocaleString();
+          foot.appendChild(price);
+        }
+        const contact = document.createElement('a');
+        contact.className = 'painting-contact';
+        contact.textContent = 'inquire';
+        const subject = encodeURIComponent(p.title);
+        const mediumLine = p.medium || 'Oil on Canvas';
+        const dimsLine = (p.width && p.height) ? p.width + ' × ' + p.height + ' in' : '';
+        const priceLine = p.price ? '$' + p.price.toLocaleString() : '';
+        const bodyLines = [p.title, [mediumLine, dimsLine].filter(Boolean).join(', '), priceLine].filter(Boolean);
+        const body = encodeURIComponent(bodyLines.join('\n'));
+        contact.href = 'mai' + 'lto:david@davidnicholsonart.com?subject=' + subject + '&body=' + body;
+        foot.appendChild(contact);
       }
-
-      const contact = document.createElement('a');
-      contact.className = 'painting-contact';
-      contact.textContent = 'contact';
-      const subject = encodeURIComponent(p.title);
-      const mediumLine = p.medium || 'Oil on Canvas';
-      const dimsLine = (p.width && p.height) ? p.width + ' × ' + p.height + ' in' : '';
-      const priceLine = p.price ? '$' + p.price.toLocaleString() : '';
-      const bodyLines = [p.title, [mediumLine, dimsLine].filter(Boolean).join(', '), priceLine].filter(Boolean);
-      const body = encodeURIComponent(bodyLines.join('\n'));
-      contact.href = 'mai' + 'lto:david@davidnicholsonart.com?subject=' + subject + '&body=' + body;
-      contact.onclick = (e) => e.stopPropagation();
-      info.appendChild(contact);
-
-      row.appendChild(info);
-      list.appendChild(row);
+      card.appendChild(foot);
+      list.appendChild(card);
     });
 
     section.appendChild(list);
@@ -680,10 +619,21 @@ function renderList() {
 // ── Load ──
 async function loadOriginals() {
   try {
-    const r = await fetch(LAMBDA + '/originals');
+    const [r, rp] = await Promise.all([fetch(LAMBDA + '/originals'), fetch(LAMBDA + '/products').catch(() => null)]);
     if (!r.ok) throw 0;
     const data = await r.json();
     originals = (data.originals || []).filter(p => !p.atGallery);
+    // sold = catalog paintings whose Square "Original Available" toggle is off
+    try {
+      if (rp && rp.ok) {
+        const pd = await rp.json();
+        const have = new Set(originals.map(p => p.id));
+        (pd.products || []).forEach(p => {
+          if (p.originalAvail || p.atGallery || have.has(p.id) || !p.width || !p.height || /market item/i.test(p.title)) return;
+          originals.push({ id: p.id, title: p.title, img: p.img, year: p.year, width: p.width, height: p.height, sold: true });
+        });
+      }
+    } catch (e) {}
     if (!originals.length) {
       document.getElementById('list-wrap').innerHTML =
         '<p style="color:var(--ink3);padding:40px 0;font-size:14px;">No originals currently available.</p>';
