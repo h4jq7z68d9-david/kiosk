@@ -3746,11 +3746,45 @@ async function savePaintingEdits(id) {
   if (!year || year < 2000) { alert('Year is required.'); return; }
   if (!width || !height) { alert('Dimensions are required.'); return; }
   if (overrideRaw !== '' && (isNaN(priceOverride) || priceOverride < 0)) { alert('Price override must be a positive number.'); return; }
+  const prevOverride = p.priceOverride ?? null;
   Object.assign(p, { title, month, year, width, height, momsHas, atGallery, galleryStockNo, stock: { large, small }, priceOverride });
   populateDimFilterOptions();
   render();
   try { await api('PUT', `/paintings/${id}`, { title, month, year, width, height, stock: { large, small }, momsHas, atGallery, galleryStockNo, priceOverride }); }
-  catch(e) { alert('Failed to save changes: ' + e.message); }
+  catch(e) { alert('Failed to save changes: ' + e.message); return; }
+  if (priceOverride !== prevOverride) await offerSizeOverride(p);
+}
+
+// After a painting's price override changes, offer the same override (or clearing it)
+// to every other unsold original of the same size. 22 × 28 and 28 × 22 count as one size.
+function sizeKeyOf(p) { const a = Math.min(p.width, p.height), b = Math.max(p.width, p.height); return a + ' × ' + b; }
+function paintingPutBody(q) {
+  return { title: q.title, month: q.month || '', year: q.year, width: q.width, height: q.height,
+    stock: q.stock || { large: 0, small: 0 }, momsHas: !!q.momsHas, atGallery: q.atGallery || '',
+    galleryStockNo: q.galleryStockNo || '', priceOverride: q.priceOverride ?? null };
+}
+async function offerSizeOverride(p) {
+  const key = sizeKeyOf(p), val = p.priceOverride ?? null;
+  const others = db.paintings.filter(q => q.id !== p.id && !q.marketItem && q.title !== 'Unknown'
+    && q.width && q.height && sizeKeyOf(q) === key && !originalSold(q) && (q.priceOverride ?? null) !== val
+    && (val != null || q.priceOverride != null));
+  if (!others.length) return;
+  const names = others.map(q => '• ' + q.title + (q.priceOverride != null ? ' (now $' + q.priceOverride + ')' : '')).join('\n');
+  const ask = val != null
+    ? `Set $${val} on the other ${others.length} unsold ${key} painting${others.length === 1 ? '' : 's'} too?\n\n${names}`
+    : `Clear the price override on the other ${others.length} unsold ${key} painting${others.length === 1 ? '' : 's'} too?\n\n${names}`;
+  if (!confirm(ask)) return;
+  setLoading(true);
+  const failed = [];
+  for (const q of others) {
+    const before = q.priceOverride ?? null;
+    q.priceOverride = val;
+    try { await api('PUT', `/paintings/${q.id}`, paintingPutBody(q)); }
+    catch (e) { q.priceOverride = before; failed.push(q.title); }
+  }
+  setLoading(false);
+  render();
+  if (failed.length) alert('Could not update: ' + failed.join(', '));
 }
 
 function onSaleTypeChange() {
