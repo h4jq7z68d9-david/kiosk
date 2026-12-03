@@ -688,6 +688,12 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
       `etsy originals: only the relisted one needed a new price ($550): ${JSON.stringify(prices)}`);
     check(et.get('orig_SQB').endedBySync === true && et.get('orig_SQC').endedBySync === false, 'etsy originals: endedBySync flags not kept');
     check(!patches.some(([id]) => id === '6004'), 'etsy originals: a draft must never be published or ended');
+    // the site gets an Etsy link only for listings the sync saw live, never for At Gallery
+    const og = JSON.parse((await handler(event('GET', '/originals', {}))).body).originals;
+    const link = Object.fromEntries(og.map((o) => [o.id, o.etsyUrl || null]));
+    check(link.SQA === 'https://www.etsy.com/listing/6001' && link.SQC === 'https://www.etsy.com/listing/6003' && link.SQB === null && link.SQE === null,
+      `etsy originals: /originals links wrong: ${JSON.stringify(link)}`);
+    check(et.get('orig_SQD').state === 'draft' && et.get('orig_SQB').state === 'inactive', 'etsy originals: sync must record each listing state');
     // an original sold in admin ends its active listing
     stubs.table('dna-sales').set('s1', { id: 's1', paintingId: 'pA', type: 'original', price: 600 });
     etsyState[6002].state = 'inactive'; etsyState[6003].state = 'active'; etsyState[6003].price = 55000;

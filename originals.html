@@ -222,13 +222,17 @@ a { color: inherit; text-decoration: none; }
 
 .painting-title { font-size: 16px; font-weight: 400; color: var(--ink); letter-spacing: 0.01em; line-height: 1.3; margin-bottom: 4px; }
 .painting-meta  { font-size: 13px; font-weight: 300; color: var(--ink2); letter-spacing: 0.02em; line-height: 1.5; }
-.card-foot { display: flex; align-items: baseline; gap: 14px; margin-top: 8px; flex-wrap: wrap; }
+.card-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; }
 .painting-price { font-size: 15px; font-weight: 500; color: var(--ink); letter-spacing: 0.01em; }
 .painting-contact {
   font-size: 12px; font-weight: 400; letter-spacing: 0.1em; text-transform: lowercase;
   color: var(--accent-ink); cursor: pointer;
+  border: 1px solid var(--accent); border-radius: 4px; padding: 9px 0; line-height: 1;
+  width: 170px; max-width: 100%; text-align: center;
 }
-.painting-contact:hover { text-decoration: underline; }
+.painting-contact:hover { background: var(--surface); }
+.painting-etsy { background: var(--accent); color: #fff; }
+.painting-etsy:hover { background: var(--accent-hi); }
 .sold-tag {
   font-size: 11px; font-weight: 500; letter-spacing: 0.12em; text-transform: lowercase;
   color: var(--ink2); border: 1px solid var(--border-mid, var(--border)); border-radius: 3px; padding: 3px 8px;
@@ -594,7 +598,7 @@ function renderList() {
         }
         const contact = document.createElement('a');
         contact.className = 'painting-contact';
-        contact.textContent = 'inquire';
+        contact.textContent = 'contact the artist';
         const subject = encodeURIComponent(p.title);
         const mediumLine = p.medium || 'Oil on Canvas';
         const dimsLine = (p.width && p.height) ? p.width + ' × ' + p.height + ' in' : '';
@@ -603,6 +607,15 @@ function renderList() {
         const body = encodeURIComponent(bodyLines.join('\n'));
         contact.href = 'mai' + 'lto:david@davidnicholsonart.com?subject=' + subject + '&body=' + body;
         foot.appendChild(contact);
+        if (p.etsyUrl) {
+          const etsy = document.createElement('a');
+          etsy.className = 'painting-contact painting-etsy';
+          etsy.textContent = 'buy on etsy';
+          etsy.href = p.etsyUrl;
+          etsy.target = '_blank';
+          etsy.rel = 'noopener';
+          foot.appendChild(etsy);
+        }
       }
       card.appendChild(foot);
       list.appendChild(card);

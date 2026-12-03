@@ -301,7 +301,11 @@ async function getProducts() {
 }
 
 async function getOriginals() {
-  return ok({ originals: await buildOriginals() });
+  const [originals, rows] = await Promise.all([buildOriginals(), etsyOrigRows().catch(() => [])]);
+  // Etsy link only while the sync last saw the listing live on Etsy (Dec 3 2026).
+  const live = Object.fromEntries(rows.filter((r) => r.state === 'active').map((r) => [r.id.slice(5), `https://www.etsy.com/listing/${r.listingId}`]));
+  for (const o of originals) if (live[o.id] && !o.atGallery) o.etsyUrl = live[o.id];
+  return ok({ originals });
 }
 
 // Square items with Original Available on, with computed price and At Gallery flag. Also used by the Etsy originals sync.
@@ -2665,13 +2669,18 @@ async function syncEtsyOriginals({ dryRun = false } = {}) {
     const painting = idx.bySquare[sq];
     const available = !!o && !o.atGallery && !(painting && soldPaintingIds.has(painting.id));
     const etsyCents = l.price ? Math.round(Number(l.price.amount) * 100 / (Number(l.price.divisor) || 100)) : null;
+    const stateChanged = r.state !== l.state;
+    r.state = l.state;   // what Etsy says now; the site shows a buy link only for 'active'
     let act = null;
     if (!available && l.state === 'active') act = { do: 'deactivate' };
     else if (available && l.state === 'inactive' && r.endedBySync) act = { do: 'reactivate' };
     if (available && (l.state === 'active' || l.state === 'draft' || act?.do === 'reactivate') && o.price && etsyCents !== o.price * 100) {
       act = { ...(act || {}), price: o.price };
     }
-    if (!act) continue;
+    if (!act) {
+      if (stateChanged && !dryRun) await dynamo.send(new PutCommand({ TableName: ETSY_TABLE, Item: { ...r, syncedAt: new Date().toISOString() } }));
+      continue;
+    }
     actions.push({ squareItemId: sq, listingId: r.listingId, title: l.title, state: l.state, ...act });
     if (dryRun) continue;
     try {
@@ -2681,6 +2690,7 @@ async function syncEtsyOriginals({ dryRun = false } = {}) {
           body: JSON.stringify({ state: act.do === 'deactivate' ? 'inactive' : 'active' }),
         });
         r.endedBySync = act.do === 'deactivate';
+        r.state = act.do === 'deactivate' ? 'inactive' : 'active';
       }
       if (act.price) {
         await etsyApi(`/listings/${r.listingId}/inventory`, {
