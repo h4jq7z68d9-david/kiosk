@@ -50,6 +50,11 @@ for o in json.load(open(SRC))['originals']:
         skipped.append((name, 'no size or price')); continue
     if not fits(o['width'], o['height']):
         skipped.append((name, 'no standard box')); continue
+    a, b = max(o['width'], o['height']), min(o['width'], o['height'])
+    if not (a + 5 <= 34 and b + 5 <= 28):
+        # David, Dec 3 2026: large originals stay off Etsy (the calculated USPS profile refuses the large box,
+        # Etsy has no real local pickup); they sell from the site through "contact the artist".
+        skipped.append((name, 'large: kept off Etsy')); continue
     medium = o.get('medium') or 'Oil on Canvas'
     word = medium.split(' on ')[0].split()[0].capitalize()   # Oil / Acrylic
     w, h = o['width'], o['height']
