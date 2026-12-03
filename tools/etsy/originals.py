@@ -57,7 +57,7 @@ for o in json.load(open(SRC))['originals']:
     title = f"{name}, Original {word} Painting, Framed, {size}"
     bullets = [f"• Original {medium.lower()}" + (f", {o['year']}" if o.get('year') else '') + ", signed by the artist",
                "• Certificate of authenticity included",
-               f"• {w} × {h} in canvas, 1.5\" deep, framed in light wood",
+               f"• {w} × {h} in canvas, 1.5\" deep, wood frame",
                "• One of a kind, packed and shipped by the artist from Kansas",
                "• Shipping calculated at checkout"]
     main = clean_desc(o.get('desc'))
