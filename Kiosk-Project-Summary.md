@@ -704,6 +704,11 @@ Claude does the marketing legwork (Instagram, analytics, ads) under these rules:
 - [x] **Admin home-screen icon re-added and Oct 31 receipt re-attached** (David, Nov 27 2026).
 - [x] **Gallery on phones (≤600px):** David decided phones stay centred (Nov 27 2026).
 
+### From December 2 2026 (AWS notice)
+
+- [ ] **David: switch `dna-kiosk` to Node.js 24 before May 30 2027.** AWS Health notice (Dec 2 2026): Lambda ends support for nodejs22.x on May 30 2027 (functions keep running; updating existing functions is blocked from Aug 31 2027, which would stop deploys). Console: Lambda → `dna-kiosk` → Runtime settings → Edit → Node.js 24.x. The handler is already async, so Node 24's removal of callback handlers does not apply. Afterwards load the gallery and admin once; switch back to 22.x if anything breaks.
+- [ ] **Claude, after the switch:** set `node-version` in `.github/workflows/deploy.yml` from 20 to 24, update the Runtime row in this doc, and confirm via the AWS connector that no other function in the account uses nodejs22.x.
+
 ### From November 29 2026 (Etsy connect)
 
 - [x] **Etsy Seller App connected** (Nov 29 2026). Plan and order of work: the Claude Doc "Handover - Etsy and Instagram Automation (Nov 25 2026)".
