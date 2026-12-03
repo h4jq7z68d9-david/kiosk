@@ -444,11 +444,18 @@ let lbSwipeX = 0;
 document.getElementById('lb-overlay').addEventListener('touchstart', e => {
   lbSwipeX = e.touches[0].clientX;
 }, { passive: true });
+// Not passive: a tap that closes the lightbox must cancel the browser's follow-up click,
+// or that click lands on whatever sits under the finger (the cart icon under ✕).
 document.getElementById('lb-overlay').addEventListener('touchend', e => {
   const dx = e.changedTouches[0].clientX - lbSwipeX;
-  if (Math.abs(dx) > 50) { lbNav(dx < 0 ? 1 : -1); return; }
-  if (Math.abs(dx) < 8) closeLB();
-}, { passive: true });
+  if (Math.abs(dx) > 50) { e.preventDefault(); lbNav(dx < 0 ? 1 : -1); return; }
+  if (Math.abs(dx) < 8) {
+    e.preventDefault();
+    const btn = e.target.closest('.lb-nav');
+    if (btn) { lbNav(btn.classList.contains('lb-prev') ? -1 : 1); return; }
+    closeLB();
+  }
+}, { passive: false });
 
 // ── Render ──
 
