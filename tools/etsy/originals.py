@@ -4,7 +4,7 @@ Usage: python3 originals.py <originals.json> <out.json> [taxonomy_id] [when_made
   originals.json: the live GET /originals response (API Gateway URL).
 Each entry: { name, payload (for the `original` task), video (for the `video` task), image (Square scan URL) }.
 Price, quantity and box size are NOT set here: the `original` task takes them from the live site data.
-David's choices (Dec 3 2026): scan as the only photo for now, the painting's print video reused, At Gallery
+David's choices (Dec 3 2026): signed originals with a certificate of authenticity; sold works never listed; scan as the only photo for now, the painting's print video reused, At Gallery
 originals left out, same price as the site. Subject tags reuse listings.py META minus print-specific ones.
 """
 import ast
@@ -55,7 +55,8 @@ for o in json.load(open(SRC))['originals']:
     w, h = o['width'], o['height']
     size = f"{w} x {h} in"
     title = f"{name}, Original {word} Painting, Framed, {size}"
-    bullets = [f"• Original {medium.lower()}" + (f", {o['year']}" if o.get('year') else ''),
+    bullets = [f"• Original {medium.lower()}" + (f", {o['year']}" if o.get('year') else '') + ", signed by the artist",
+               "• Certificate of authenticity included",
                f"• {w} × {h} in canvas, 1.5\" deep, framed in light wood",
                "• One of a kind, packed and shipped by the artist from Kansas",
                "• Shipping calculated at checkout"]
