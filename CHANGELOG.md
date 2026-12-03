@@ -4,6 +4,14 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Completed This Session (Dec 3 2026, originals grid)
+
+- **originals.html:** the one-column list became an image grid (3 across desktop, 2 on phones), each painting whole in the navy outline, tap for the lightbox. Each available card: title, medium · size, price, "inquire" (mailto with title, medium, size and price; was "contact"). Sold works now show: catalog paintings from `/products` with `originalAvail` false (At Gallery and market items excluded), listed after the available ones in each year, faded, with a "sold" tag and no price. Year nav, size filter, intro sentence and the At Gallery hide unchanged. Inspired by vanessalacy.com's originals collection (David).
+- **Known limit:** "sold" is inferred from the Square `Original Available` toggle being off; there is no separate sold field. David confirmed the 11 shown are fine.
+- **Decided, not built (David):** originals go to Etsy from the `/originals` data (no duplicate Square items), quantity 1, same price as the site; At Gallery paintings stay off Etsy and get listed once brought home. Open: photos (no real photo of each original) and box sizes for shipping.
+
+-----
+
 ## Completed This Session (Dec 2 2026, landing page statement)
 
 - **Landing page `about` (index.html):** the cut-off sentence ("…to express and reinterpret") replaced. The artist statement went up first and was then swapped (David: it reads hokey on the site, fine on a gallery wall card) for his one line: "david nicholson paints in kansas, uses both acrylics and oils, and simplifies elements to basic structures, shapes, and colors: the important bits."
