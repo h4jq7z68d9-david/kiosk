@@ -609,6 +609,106 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(r4.skipped === 'not connected', 'instagram: no token means no post');
   }
 
+  // ── 9. Etsy originals (Dec 3 2026): draft at site price with box size, sync ends/relists/reprices, original sale logs as type original ──
+  {
+    const realFetch = global.fetch, realReq = https.request;
+    const calls = [];
+    let receipts = [];
+    const etsyState = { 6001: { state: 'active', price: 60000 }, 6002: { state: 'active', price: 80000 }, 6003: { state: 'inactive', price: 50000 }, 6004: { state: 'draft', price: 70000 } };
+    const attrs = (avail, w, h) => ({ a: { name: 'Original Available', boolean_value: avail }, b: { name: 'Width', string_value: String(w) }, c: { name: 'Height', string_value: String(h) } });
+    const items = [
+      { id: 'SQA', item_data: { name: 'Apparition', variations: [] }, custom_attribute_values: attrs(true, 20, 24) },   // rate 1.25 → $600
+      { id: 'SQB', item_data: { name: 'Gallery One', variations: [] }, custom_attribute_values: attrs(true, 22, 28) },  // at gallery
+      { id: 'SQC', item_data: { name: 'Back Home', variations: [] }, custom_attribute_values: attrs(true, 18, 24) },    // $550, was ended by sync
+      { id: 'SQD', item_data: { name: 'Sold Now', variations: [] }, custom_attribute_values: attrs(false, 22, 28) },    // toggle off, draft
+      { id: 'SQE', item_data: { name: 'Fast Eddy', variations: [] }, custom_attribute_values: attrs(true, 37, 33) },   // no box
+    ];
+    https.request = (opts, cbk) => {
+      const res = { statusCode: 200, headers: {}, _h: {}, on(ev, fn) { this._h[ev] = fn; } };
+      let reply = '{}';
+      if (/catalog\/list\?types=ITEM/.test(opts.path)) reply = JSON.stringify({ objects: items });
+      else if (/catalog\/list\?types=IMAGE/.test(opts.path)) reply = JSON.stringify({ objects: [] });
+      return { on() {}, write() {}, end() { cbk(res); setImmediate(() => { res._h.data?.(reply); res._h.end?.(); }); } };
+    };
+    global.fetch = async (url, opts) => {
+      const u = String(url), m = opts?.method || 'GET';
+      calls.push({ m, u, body: opts?.body });
+      const reply = (j) => ({ ok: true, status: 200, text: async () => JSON.stringify(j) });
+      if (u.includes('/listings/batch?listing_ids=')) {
+        const ids = new URL(u).searchParams.get('listing_ids').split(',');
+        return reply({ results: ids.filter((i) => etsyState[i]).map((i) => ({ listing_id: Number(i), title: 't' + i, state: etsyState[i].state, price: { amount: etsyState[i].price, divisor: 100 } })) });
+      }
+      if (m === 'POST' && /\/shops\/777\/listings$/.test(u)) return reply({ listing_id: 6100, state: 'draft', url: 'https://etsy.test/6100' });
+      if (u.startsWith('https://api.etsy.com/v3/application/shops/777/receipts?')) return reply({ results: receipts });
+      if (u.includes('/payment-account/')) return reply({ results: [] });
+      if (m === 'PATCH' || (m === 'PUT' && /\/inventory$/.test(u))) return reply({});
+      throw new Error('unexpected Etsy call ' + m + ' ' + u);
+    };
+    stubs.reset();
+    const et = stubs.table('dna-etsy');
+    et.set('tokens', { id: 'tokens', shopId: 777, accessToken: 'at', refreshToken: 'rt', expiresAt: Date.now() + 3600e3 });
+    stubs.table('dna-paintings').set('__config__', { id: '__config__', rate: 1.25 });
+    stubs.table('dna-paintings').set('pA', { id: 'pA', title: 'Apparition', squareId: 'SQA', stock: { large: 2, small: 2 } });
+    stubs.table('dna-paintings').set('pB', { id: 'pB', title: 'Gallery One', squareId: 'SQB', atGallery: 'Phoenix' });
+    const runTask = async (action, payload) => {
+      const st = 'or' + Math.random().toString(36).slice(2) + 'xxxxxxxxxxxxxxxxxxxx';
+      et.set(`task_${st}`, { id: `task_${st}`, action, payload: JSON.stringify(payload), createdAt: Date.now() });
+      return handler(event('GET', '/admin/etsy/task', { query: { state: st } }));
+    };
+    // draft: price and box come from the site data, not the payload
+    const d1 = await runTask('original', { squareItemId: 'SQA', listing: { title: 'Apparition', price: 1, quantity: 9, readiness_state_id: 42 } });
+    const sent = JSON.parse(calls.find((c) => c.m === 'POST').body);
+    check(d1.statusCode === 200 && sent.price === 600 && sent.quantity === 1 && sent.item_length === 34 && sent.item_width === 28 && sent.item_weight === 10 && sent.item_dimensions_unit === 'in',
+      `etsy original: draft must use site price, qty 1 and the medium box (got ${d1.statusCode} ${JSON.stringify(sent)})`);
+    check(et.get('orig_SQA')?.listingId === 6100 && et.get('orig_SQA')?.price === 600, 'etsy original: map row orig_SQA missing');
+    const d2 = await runTask('original', { squareItemId: 'SQA', listing: {} });
+    check(JSON.parse(d2.body).result?.skipped === true, 'etsy original: a second draft for the same painting must be skipped');
+    const d3 = await runTask('original', { squareItemId: 'SQB', listing: {} });
+    check(d3.statusCode === 502 && /at a gallery/.test(d3.body), 'etsy original: an At Gallery painting must be refused');
+    const d4 = await runTask('original', { squareItemId: 'SQE', listing: {} });
+    check(d4.statusCode === 502 && /standard box/.test(d4.body), 'etsy original: a painting too big for the boxes must be refused');
+    check(!stubs.table('dna-etsy').has('listing_SQA'), 'etsy original: must not write a print listing row');
+
+    // sync
+    et.set('orig_SQA', { id: 'orig_SQA', listingId: 6001, price: 600, readinessStateId: 42 });
+    et.set('orig_SQB', { id: 'orig_SQB', listingId: 6002, price: 800 });
+    et.set('orig_SQC', { id: 'orig_SQC', listingId: 6003, price: 500, endedBySync: true });
+    et.set('orig_SQD', { id: 'orig_SQD', listingId: 6004, price: 700 });
+    calls.length = 0;
+    const dry = await runTask('originalsync', {});
+    const plan = JSON.parse(dry.body).result;
+    check(dry.statusCode === 200 && plan.dryRun && !calls.some((c) => c.m !== 'GET'), 'etsy originals: originalsync task must only report');
+    calls.length = 0;
+    await handler({ task: 'recurring' });
+    const patches = calls.filter((c) => c.m === 'PATCH').map((c) => [c.u.split('/').pop(), JSON.parse(c.body).state]);
+    const prices = calls.filter((c) => c.m === 'PUT').map((c) => [c.u.split('/').slice(-2)[0], JSON.parse(c.body).products[0].offerings[0]]);
+    check(JSON.stringify(patches.sort()) === JSON.stringify([['6002', 'inactive'], ['6003', 'active']]),
+      `etsy originals: expected At Gallery ended and returned painting relisted, got ${JSON.stringify(patches)}`);
+    check(prices.length === 1 && prices[0][0] === '6003' && prices[0][1].price === 550 && prices[0][1].quantity === 1,
+      `etsy originals: only the relisted one needed a new price ($550): ${JSON.stringify(prices)}`);
+    check(et.get('orig_SQB').endedBySync === true && et.get('orig_SQC').endedBySync === false, 'etsy originals: endedBySync flags not kept');
+    check(!patches.some(([id]) => id === '6004'), 'etsy originals: a draft must never be published or ended');
+    // an original sold in admin ends its active listing
+    stubs.table('dna-sales').set('s1', { id: 's1', paintingId: 'pA', type: 'original', price: 600 });
+    etsyState[6002].state = 'inactive'; etsyState[6003].state = 'active'; etsyState[6003].price = 55000;
+    calls.length = 0;
+    await handler({ task: 'recurring' });
+    const p2 = calls.filter((c) => c.m === 'PATCH').map((c) => c.u.split('/').pop() + ':' + JSON.parse(c.body).state);
+    check(JSON.stringify(p2) === JSON.stringify(['6001:inactive']), `etsy originals: an original sale must end its listing, got ${JSON.stringify(p2)}`);
+    stubs.table('dna-sales').delete('s1');
+
+    // an Etsy sale of an original logs as type original, with no print stock change
+    receipts = [{ receipt_id: 9100, status: 'Paid', is_paid: true, create_timestamp: Date.parse('2026-12-04T18:00:00Z') / 1000, country_iso: 'US', state: 'KS',
+      transactions: [{ transaction_id: 81, listing_id: 6001, title: 'Apparition, Original Oil Painting', quantity: 1, price: { amount: 60000, divisor: 100 }, variations: [] }] }];
+    const before = sends((x) => x.name === 'UpdateCommand' && x.input.TableName === 'dna-paintings').length;
+    await handler({ task: 'recurring' });
+    const sale = stubs.table('dna-sales').get('etsy_9100_0');
+    check(sale?.type === 'original' && sale.paintingId === 'pA' && sale.price === 600, `etsy originals: Etsy sale of an original must log as type original: ${JSON.stringify(sale)}`);
+    const ups = sends((x) => x.name === 'UpdateCommand' && x.input.TableName === 'dna-paintings');
+    check(ups.length === before, 'etsy originals: an original sale must not touch print stock ' + JSON.stringify(ups.slice(before).map((x) => x.input)));
+    global.fetch = realFetch; https.request = realReq;
+  }
+
   // ── report ──
   out(`lambda tests: ${passes} passed, ${failures.length} failed`);
   for (const f of failures) out('  FAIL ' + f);

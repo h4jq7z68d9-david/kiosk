@@ -301,6 +301,11 @@ async function getProducts() {
 }
 
 async function getOriginals() {
+  return ok({ originals: await buildOriginals() });
+}
+
+// Square items with Original Available on, with computed price and At Gallery flag. Also used by the Etsy originals sync.
+async function buildOriginals() {
   const SELF = process.env.API_URL || 'https://doqg3wcta7.execute-api.us-east-1.amazonaws.com';
 
   const [itemsRes, imagesRes, configRes, paintingsRes] = await Promise.all([
@@ -398,7 +403,7 @@ async function getOriginals() {
     return a.title.localeCompare(b.title);
   });
 
-  return ok({ originals });
+  return originals;
 }
 
 async function getBoothLayout(id) {
@@ -2438,7 +2443,7 @@ const ETSY_TASKS = {
   async property(p) {
     const listingId = Number(p?.listingId), propertyId = Number(p?.propertyId);
     if (!Number.isInteger(listingId) || !Number.isInteger(propertyId)) throw new Error('property: missing listingId or propertyId');
-    const ours = await etsyListingMap();
+    const ours = { ...(await etsyListingMap()), ...(await etsyOrigMap()) };
     if (!ours[String(listingId)]) throw new Error('property: not one of our listings');
     const valueIds = (p.valueIds || []).map(Number).filter(Number.isInteger);
     const values = (p.values || []).map(String);
@@ -2492,6 +2497,37 @@ const ETSY_TASKS = {
     }
     return { dryRun, checked: ids.length, withDuplicates: report.filter((r) => r.videos > 1).length, report: report.filter((r) => r.videos !== 1) };
   },
+  // Create one draft listing for an ORIGINAL painting (Dec 3 2026). payload: { squareItemId, listing: {...createDraftListing
+  // fields: title, description, tags, taxonomy_id, shipping_profile_id, readiness_state_id, who_made, when_made, materials...} }
+  // Price, quantity (1), package size and weight are set here from the live originals data, never from the payload,
+  // so the Etsy price is the site price. Refused for an original that is not available, is at a gallery, already
+  // has a listing, or does not fit a standard box. Map row: orig_<squareItemId>.
+  async original(p) {
+    if (!p?.squareItemId || !p?.listing) throw new Error('original: missing squareItemId or listing');
+    const prior = (await dynamo.send(new GetCommand({ TableName: ETSY_TABLE, Key: { id: `orig_${p.squareItemId}` } }))).Item;
+    if (prior?.listingId) return { skipped: true, reason: 'already listed', listingId: prior.listingId };
+    const o = (await buildOriginals()).find((x) => x.id === p.squareItemId);
+    if (!o) throw new Error('original: not an available original');
+    if (o.atGallery) throw new Error('original: at a gallery');
+    if (!o.price) throw new Error('original: no price');
+    const box = etsyOrigBox(o.width, o.height);
+    if (!box) throw new Error(`original: ${o.width} x ${o.height} does not fit a standard box`);
+    const shopId = await etsyShopId();
+    const created = await etsyApi(`/shops/${shopId}/listings`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...p.listing, type: 'physical', quantity: 1, price: o.price,
+        item_weight: box.lb, item_weight_unit: 'lb', item_length: box.l, item_width: box.w, item_height: box.h, item_dimensions_unit: 'in',
+      }),
+    });
+    await dynamo.send(new PutCommand({ TableName: ETSY_TABLE, Item: {
+      id: `orig_${p.squareItemId}`, listingId: created.listing_id, createdAt: new Date().toISOString(),
+      price: o.price, readinessStateId: p.listing.readiness_state_id ?? null,
+    } }));
+    return { listingId: created.listing_id, url: created.url, state: created.state, price: o.price, box };
+  },
+  // Read-only: what the originals sync would do right now, without doing it.
+  async originalsync() { return await syncEtsyOriginals({ dryRun: true }); },
   // Upload one image to a listing. payload: { listingId, url, rank, alt }
   async image(p) {
     if (!p?.listingId || !p?.url) throw new Error('image: missing listingId or url');
@@ -2566,6 +2602,111 @@ async function etsyCallback(q) {
 // Paintings are matched by the listing_<squareItemId> rows the draft task wrote, then by the title before " | ".
 const ETSY_LOG_SINCE = Date.parse('2026-11-29T00:00:00Z') / 1000;   // shop opened with no sales; don't move earlier
 
+// ── Etsy originals (Dec 3 2026) ──
+// Standard boxes for framed originals (frame adds ~1" a side, 1.5" deep; 1.5-2" padding). A painting fits a box when
+// its long side + 5 and short side + 5 fit the box's length and width. Sizes and weights are estimates (David, Dec 3
+// 2026: canvases 1.5" deep, all framed in light wood); correct them here once a packed box is weighed.
+const ETSY_ORIG_BOXES = [
+  { l: 26, w: 22, h: 6, lb: 7 },
+  { l: 34, w: 28, h: 6, lb: 10 },
+  { l: 45, w: 35, h: 6, lb: 15 },
+];
+function etsyOrigBox(width, height) {
+  if (!width || !height) return null;
+  const long = Math.max(width, height), short = Math.min(width, height);
+  return ETSY_ORIG_BOXES.find((b) => long + 5 <= b.l && short + 5 <= b.w) || null;
+}
+
+// orig_<squareItemId> rows → { listingId: row }
+async function etsyOrigRows() {
+  const rows = [];
+  let ExclusiveStartKey;
+  do {
+    const res = await dynamo.send(new ScanCommand({
+      TableName: ETSY_TABLE, FilterExpression: 'begins_with(id, :p)', ExpressionAttributeValues: { ':p': 'orig_' },
+      ...(ExclusiveStartKey ? { ExclusiveStartKey } : {}),
+    }));
+    for (const r of (res.Items || [])) if (r.id?.startsWith('orig_') && r.listingId) rows.push(r);
+    ExclusiveStartKey = res.LastEvaluatedKey;
+  } while (ExclusiveStartKey);
+  return rows;
+}
+
+// Keep Etsy original listings in step with the site. For each listing the draft task made:
+//  - no longer available (Square toggle off, At Gallery, or an original sale logged in admin) and active on Etsy
+//    → deactivated (endedBySync marks it ours to bring back)
+//  - available again and deactivated by this sync → reactivated (Etsy charges its listing fee)
+//  - active or draft and the site price changed → Etsy price updated
+// Drafts are never published here and sold-out listings are left alone. Runs with the order sync.
+async function syncEtsyOriginals({ dryRun = false } = {}) {
+  const rows = await etsyOrigRows();
+  if (!rows.length) return { checked: 0, actions: [] };
+  const tok = (await dynamo.send(new GetCommand({ TableName: ETSY_TABLE, Key: { id: 'tokens' } }))).Item;
+  if (!tok?.shopId) return { checked: 0, actions: [] };
+  const [originals, idx, salesRes] = await Promise.all([
+    buildOriginals(),
+    regPaintingIndex(),
+    dynamo.send(new ScanCommand({ TableName: SALES_TABLE, FilterExpression: '#ty = :o', ExpressionAttributeNames: { '#ty': 'type' }, ExpressionAttributeValues: { ':o': 'original' }, ProjectionExpression: 'paintingId, #ty' })),
+  ]);
+  const avail = Object.fromEntries(originals.map((o) => [o.id, o]));
+  const soldPaintingIds = new Set((salesRes.Items || []).filter((x) => x.type === 'original').map((x) => x.paintingId));
+  const ids = rows.map((r) => String(r.listingId));
+  const states = {};
+  for (let i = 0; i < ids.length; i += 100) {
+    const res = await etsyApi(`/listings/batch?listing_ids=${ids.slice(i, i + 100).join(',')}`);
+    for (const l of (res.results || [])) states[String(l.listing_id)] = l;
+  }
+  const actions = [];
+  for (const r of rows) {
+    const sq = r.id.slice(5);
+    const l = states[String(r.listingId)];
+    if (!l) continue;
+    const o = avail[sq];
+    const painting = idx.bySquare[sq];
+    const available = !!o && !o.atGallery && !(painting && soldPaintingIds.has(painting.id));
+    const etsyCents = l.price ? Math.round(Number(l.price.amount) * 100 / (Number(l.price.divisor) || 100)) : null;
+    let act = null;
+    if (!available && l.state === 'active') act = { do: 'deactivate' };
+    else if (available && l.state === 'inactive' && r.endedBySync) act = { do: 'reactivate' };
+    if (available && (l.state === 'active' || l.state === 'draft' || act?.do === 'reactivate') && o.price && etsyCents !== o.price * 100) {
+      act = { ...(act || {}), price: o.price };
+    }
+    if (!act) continue;
+    actions.push({ squareItemId: sq, listingId: r.listingId, title: l.title, state: l.state, ...act });
+    if (dryRun) continue;
+    try {
+      if (act.do) {
+        await etsyApi(`/shops/${tok.shopId}/listings/${r.listingId}`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state: act.do === 'deactivate' ? 'inactive' : 'active' }),
+        });
+        r.endedBySync = act.do === 'deactivate';
+      }
+      if (act.price) {
+        await etsyApi(`/listings/${r.listingId}/inventory`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ products: [{ sku: '', property_values: [], offerings: [{
+            price: act.price, quantity: 1, is_enabled: true,
+            ...(r.readinessStateId ? { readiness_state_id: Number(r.readinessStateId) } : {}),
+          }] }] }),
+        });
+        r.price = act.price;
+      }
+      await dynamo.send(new PutCommand({ TableName: ETSY_TABLE, Item: { ...r, syncedAt: new Date().toISOString() } }));
+    } catch (e) {
+      console.error('Etsy originals sync', r.listingId, e.message);
+      actions[actions.length - 1].error = e.message;
+    }
+  }
+  if (actions.length && !dryRun) console.log('Etsy originals sync:', JSON.stringify(actions));
+  return { checked: rows.length, dryRun, actions };
+}
+
+// listingId → squareItemId for original listings (orig_ rows)
+async function etsyOrigMap() {
+  return Object.fromEntries((await etsyOrigRows()).map((r) => [String(r.listingId), r.id.slice(5)]));
+}
+
 async function etsyListingMap() {
   const map = {};
   let ExclusiveStartKey;
@@ -2587,7 +2728,7 @@ function isLoggableEtsyReceipt(r) {
   return st !== 'canceled' && st !== 'fully refunded';
 }
 
-async function logEtsyReceipt(receipt, idx, listingMap) {
+async function logEtsyReceipt(receipt, idx, listingMap, origMap = {}) {
   const receiptId = String(receipt.receipt_id);
   const syncedAt = new Date().toISOString();
   const shipState = String(receipt.country_iso || 'US').toUpperCase() === 'US'
@@ -2599,8 +2740,9 @@ async function logEtsyReceipt(receipt, idx, listingMap) {
     const div = Number(t.price?.divisor) || 100;
     const unitCents = Math.round((Number(t.price?.amount) || 0) * 100 / div);
     const sizeText = (t.variations || []).map(v => v.formatted_value).join(' ');
-    const size = regSizeOf(sizeText, unitCents);
-    const squareId = listingMap[String(t.listing_id)];
+    const origSq = origMap[String(t.listing_id)];
+    const size = origSq ? 'original' : regSizeOf(sizeText, unitCents);
+    const squareId = origSq || listingMap[String(t.listing_id)];
     const painting = (squareId && idx.bySquare[squareId]) || idx.byTitle[regNormTitle(String(t.title || '').split(' | ')[0].replace(/,\s*Fine Art Print\s*$/i, ''))];
     const ts = (t.paid_timestamp || receipt.create_timestamp || receipt.created_timestamp) * 1000;
     const date = new Date(ts || Date.now()).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
@@ -2623,7 +2765,7 @@ async function logEtsyReceipt(receipt, idx, listingMap) {
         if (e.name === 'ConditionalCheckFailedException') { already++; continue; }
         throw e;
       }
-      try {
+      if (size !== 'original') try {
         await dynamo.send(new UpdateCommand({
           TableName: PAINTINGS_TABLE,
           Key: { id: painting.id },
@@ -2747,11 +2889,12 @@ async function syncEtsyOrders() {
   }
   let logged = 0;
   if (todo.length) {
-    const [idx, listingMap] = await Promise.all([regPaintingIndex(), etsyListingMap()]);
-    for (const r of todo) logged += (await logEtsyReceipt(r, idx, listingMap)).logged;
+    const [idx, listingMap, origMap] = await Promise.all([regPaintingIndex(), etsyListingMap(), etsyOrigMap()]);
+    for (const r of todo) logged += (await logEtsyReceipt(r, idx, listingMap, origMap)).logged;
     if (logged) console.log('Etsy order sync: logged', logged, 'sale(s)');
   }
   await etsyFillPendingFees(tok.shopId);
+  try { await syncEtsyOriginals(); } catch (e) { console.error('Etsy originals sync failed:', e.message); }
   return logged;
 }
 
