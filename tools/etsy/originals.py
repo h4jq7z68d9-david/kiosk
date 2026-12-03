@@ -1,0 +1,77 @@
+"""Build Etsy draft payloads for available ORIGINAL paintings (Dec 3 2026).
+
+Usage: python3 originals.py <originals.json> <out.json> [taxonomy_id] [when_made]
+  originals.json: the live GET /originals response (API Gateway URL).
+Each entry: { name, payload (for the `original` task), video (for the `video` task), image (Square scan URL) }.
+Price, quantity and box size are NOT set here: the `original` task takes them from the live site data.
+David's choices (Dec 3 2026): scan as the only photo for now, the painting's print video reused, At Gallery
+originals left out, same price as the site. Subject tags reuse listings.py META minus print-specific ones.
+"""
+import ast
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_src = open(os.path.join(HERE, 'listings.py')).read()
+_start = _src.index('META = {') + len('META = ')
+META = ast.literal_eval(_src[_start:_src.index('\n}\n', _start) + 2])
+
+SRC, OUT = sys.argv[1], sys.argv[2]
+TAXONOMY = int(sys.argv[3]) if len(sys.argv) > 3 else None
+WHEN_MADE = sys.argv[4] if len(sys.argv) > 4 else None
+SHIPPING_PROFILE = 118161763517   # David's existing "Calculated Shipping" profile
+READINESS = 1406482144457         # ready to ship, 1-3 days
+BOX_FITS = [(26, 22), (34, 28), (45, 35)]  # must match ETSY_ORIG_BOXES in index.mjs
+
+
+def slug(t):
+    return re.sub(r'[^a-z0-9]+', '-', re.sub(r"[':]", '', t.lower())).strip('-')
+
+
+def fits(w, h):
+    a, b = max(w, h), min(w, h)
+    return any(a + 5 <= L and b + 5 <= W for L, W in BOX_FITS)
+
+
+def clean_desc(d):
+    # Square descriptions end with print copy ("Signed and matted fine art prints."); drop any sentence about prints.
+    parts = re.split(r'(?<=[.!?])\s+', (d or '').strip())
+    return ' '.join(p for p in parts if p and not re.search(r'\bprints?\b', p, re.I))
+
+
+out, skipped = [], []
+for o in json.load(open(SRC))['originals']:
+    name = o['title']
+    if o.get('atGallery'):
+        skipped.append((name, 'at gallery')); continue
+    if not (o.get('width') and o.get('height') and o.get('price')):
+        skipped.append((name, 'no size or price')); continue
+    if not fits(o['width'], o['height']):
+        skipped.append((name, 'no standard box')); continue
+    medium = o.get('medium') or 'Oil on Canvas'
+    word = medium.split(' on ')[0].split()[0].capitalize()   # Oil / Acrylic
+    w, h = o['width'], o['height']
+    size = f"{w} x {h} in"
+    title = f"{name}, Original {word} Painting, Framed, {size}"
+    bullets = [f"• Original {medium.lower()}" + (f", {o['year']}" if o.get('year') else ''),
+               f"• {w} × {h} in canvas, 1.5\" deep, framed in light wood",
+               "• One of a kind, packed and shipped by the artist from Kansas",
+               "• Shipping calculated at checkout"]
+    main = clean_desc(o.get('desc'))
+    desc = (main + "\n\n" if main else '') + "\n".join(bullets)
+    subj = [t for t in META.get(name, ('', []))[1] if 'print' not in t]
+    tags = subj + ['original painting', f'{word.lower()} painting', 'framed wall art', 'one of a kind art', 'midwest art', 'kansas artist']
+    tags = [t for t in dict.fromkeys(tags) if len(t) <= 20 and re.fullmatch(r"[a-z0-9 \-']+", t)][:13]
+    listing = {'title': title, 'description': desc, 'who_made': 'i_did',
+               'shipping_profile_id': SHIPPING_PROFILE, 'readiness_state_id': READINESS,
+               'tags': tags, 'is_supply': False, 'should_auto_renew': True}
+    if TAXONOMY: listing['taxonomy_id'] = TAXONOMY
+    if WHEN_MADE: listing['when_made'] = WHEN_MADE
+    out.append({'name': name, 'image': o.get('rawImg') or o.get('img'),
+                'payload': {'squareItemId': o['id'], 'listing': listing},
+                'video': {'url': f"https://davidnicholsonart.com/etsy-videos/{slug(name)}.mp4", 'name': f"{name} video"}})
+json.dump(out, open(OUT, 'w'), ensure_ascii=False, indent=1)
+print('ready', len(out))
+for s in skipped: print('skipped', *s)
