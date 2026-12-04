@@ -249,6 +249,35 @@ a { color: inherit; text-decoration: none; }
 .skel-card .skel-img { aspect-ratio: 1/1; margin-bottom: 14px; }
 .skel-line { height: 14px; border-radius: 3px; margin-bottom: 8px; }
 
+/* LOCAL DELIVERY CARD (Dec 3 2026) */
+#ld-overlay {
+  position: fixed; inset: 0; z-index: 210;
+  background: rgba(0,0,0,0.55);
+  display: none; align-items: center; justify-content: center; padding: 20px;
+}
+#ld-overlay.on { display: flex; }
+.ld-card {
+  position: relative; background: #fff; border-radius: 6px;
+  width: 100%; max-width: 400px; padding: 28px 26px 24px;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+}
+.ld-close {
+  position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%;
+  border: none; background: transparent; color: var(--ink2); font-size: 16px; cursor: pointer;
+}
+.ld-close:hover { background: var(--surface); }
+.ld-head { font-size: 12px; font-weight: 500; letter-spacing: 0.12em; text-transform: lowercase; color: var(--ink2); margin-bottom: 14px; }
+.ld-work { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
+.ld-work img { width: 64px; height: 64px; object-fit: contain; outline: 2px solid var(--accent); background: var(--surface); flex: none; }
+.ld-title { font-size: 16px; color: var(--ink); line-height: 1.3; }
+.ld-meta { font-size: 13px; font-weight: 300; color: var(--ink2); margin-top: 2px; }
+.ld-text { font-size: 14px; font-weight: 300; color: var(--ink); line-height: 1.6; margin-bottom: 20px; }
+.ld-btn {
+  display: block; text-align: center; font-size: 12px; letter-spacing: 0.1em; text-transform: lowercase;
+  background: var(--accent); color: #fff; border-radius: 4px; padding: 12px 0;
+}
+.ld-btn:hover { background: var(--accent-hi); }
+
 /* LIGHTBOX */
 #lb-overlay {
   position: fixed; inset: 0; z-index: 200;
@@ -345,6 +374,16 @@ footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 64px 20
 </div>
 
 <!-- LIGHTBOX -->
+<div id="ld-overlay" role="dialog" aria-modal="true" aria-labelledby="ld-head" onclick="if (event.target === this) closeLD()">
+  <div class="ld-card">
+    <button class="ld-close" type="button" aria-label="close" onclick="closeLD()">✕</button>
+    <div class="ld-head" id="ld-head">local delivery</div>
+    <div class="ld-work"><img id="ld-img" alt=""><div><div class="ld-title" id="ld-title"></div><div class="ld-meta" id="ld-meta"></div></div></div>
+    <p class="ld-text">Interested in this painting? Email me to begin the process. I'll reply to arrange delivery and send you a Square purchase link to complete the sale.</p>
+    <a class="ld-btn" id="ld-mail" href="#">contact the artist</a>
+  </div>
+</div>
+
 <div id="lb-overlay" onclick="lbBgClick(event)">
   <button class="lb-close" onclick="event.stopPropagation();closeLB()">✕</button>
   <button class="lb-nav lb-prev" onclick="event.stopPropagation();lbNav(-1)">‹</button>
@@ -409,6 +448,26 @@ function setSize(k) {
 }
 
 // ── Contact ──
+// Local delivery card (Dec 3 2026): explains the process, then emails David with title, size and price.
+function openLD(p) {
+  const dims = (p.width && p.height) ? p.width + ' × ' + p.height + ' in' : '';
+  const price = p.price ? '$' + p.price.toLocaleString() : '';
+  document.getElementById('ld-title').textContent = p.title;
+  document.getElementById('ld-meta').textContent = [dims, price].filter(Boolean).join('  ·  ');
+  const img = document.getElementById('ld-img');
+  if (p.img) { img.src = p.img; img.style.display = ''; } else img.style.display = 'none';
+  const subject = encodeURIComponent(p.title + ' - Local Delivery');
+  const body = encodeURIComponent([p.title, dims, price].filter(Boolean).join('\n'));
+  document.getElementById('ld-mail').href = 'mai' + 'lto:david@davidnicholsonart.com?subject=' + subject + '&body=' + body;
+  document.getElementById('ld-overlay').classList.add('on');
+  document.body.style.overflow = 'hidden';
+}
+function closeLD() {
+  document.getElementById('ld-overlay').classList.remove('on');
+  document.body.style.overflow = '';
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('ld-overlay').classList.contains('on')) closeLD(); });
+
 function contact() {
   window.location = 'mai' + 'lto:' + 'david@' + 'davidnicholsonart.com';
 }
@@ -598,14 +657,9 @@ function renderList() {
         }
         const contact = document.createElement('a');
         contact.className = 'painting-contact';
-        contact.textContent = 'contact the artist';
-        const subject = encodeURIComponent(p.title);
-        const mediumLine = p.medium || 'Oil on Canvas';
-        const dimsLine = (p.width && p.height) ? p.width + ' × ' + p.height + ' in' : '';
-        const priceLine = p.price ? '$' + p.price.toLocaleString() : '';
-        const bodyLines = [p.title, [mediumLine, dimsLine].filter(Boolean).join(', '), priceLine].filter(Boolean);
-        const body = encodeURIComponent(bodyLines.join('\n'));
-        contact.href = 'mai' + 'lto:david@davidnicholsonart.com?subject=' + subject + '&body=' + body;
+        contact.textContent = 'local delivery';
+        contact.href = '#';
+        contact.onclick = (e) => { e.preventDefault(); openLD(p); };
         foot.appendChild(contact);
         if (p.etsyUrl) {
           const etsy = document.createElement('a');
