@@ -83,10 +83,6 @@ window.SOURCES = {
      "url": "https://www.metmuseum.org/essays/mannerism-bronzino-1503-1572-and-his-contemporaries"
     },
     {
-     "html": "Fisk, Alan. <em>Cupid and the Silent Goddess</em>. Page d'Or Books, 2022. First published 2003.",
-     "url": "https://www.pagedor.co.uk/books/p/cupid-and-the-silent-goddess-alan-fisk"
-    },
-    {
      "html": "Getty Research Institute. <em>Union List of Artist Names</em>. Entries for Agnolo Bronzino, El Greco, Parmigianino, and Pontormo. Accessed November 26, 2026.",
      "url": "https://vocab.getty.edu/"
     },

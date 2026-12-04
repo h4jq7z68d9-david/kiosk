@@ -201,7 +201,7 @@ const bul = (b) => (b && b.length ? '<ul class="b">' + b.map((x) => `<li>${esc(x
 const quote = (q) => (q ? `<blockquote><p>“${esc(q.q)}”</p><cite>${esc(q.by)}</cite></blockquote>` : '');
 const RULE = '<hr class="rule">';
 // Optional footnote on a work slide (Dec 4 2026): d.note is plain text with *Title* marking italics; d.noteUrl links the
-// italic title. Rendered just above the image credit, a little smaller than the main text.
+// italic title. Rendered just above the image credit, two points smaller than the main text. A side note, not a source: it is not listed in sources.js (David).
 const noteP = (d) => d.note ? `<p class="wnote">${esc(d.note).replace(/\*([^*]+)\*/, (m, t) => d.noteUrl ? `<a href="${esc(d.noteUrl)}" target="_blank" rel="noopener"><em>${t}</em></a>` : `<em>${t}</em>`)}</p>` : '';
 const crl = (k) => { const c = C[k]; return c ? `<p class="crl">Image: <a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(srcOf(c))}</a> · ${esc(c.license)}</p>` : ''; };
 /* plate viewer: the work drawn to scale beside a person 5 ft 8 in tall (68 in), from the inches in the details line. Static SVG; plate.js toggles the card. */
