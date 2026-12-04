@@ -2,18 +2,18 @@
    Every public page has an empty <div id="menu-panel"> and an empty
    <div class="f-links" data-chrome-footer>; this file fills both and wires the menu.
    To add, rename or remove a link: edit MENU / FOOTER below. Nothing else to touch.
-   Load at the end of <body>, after the page's own scripts (it checks for openGB). */
+   Load at the end of <body>, after the page's own scripts. */
 (function () {
   var MENU = [
     { href: '/', label: 'home' },
     { href: '/gallery.html', label: 'prints' },
     { href: '/originals.html', label: 'available originals' },
     { hr: true },
-    { href: '/study.html', label: 'study', section: '/study' },
-    { hr: true },
     { href: '/shipping.html', label: 'shipping & returns' },
-    { action: 'guestbook', label: 'guest book' },
-    { action: 'contact', label: 'contact' }
+    { action: 'contact', label: 'contact' },
+    { hr: true },
+    { href: '/study.html', label: 'study', section: '/study' }   // renders as the art history and technique groups (no "study" link)
+    /* the color wheel bubble follows them (added below the menu loop); guest book removed Dec 3 2026 */
   ];
   /* Study courses under "study" in the menu, and the next-course chain. Generated from tools/study/courses.json
      by tools/study/build-registry.js (Nov 6 2026) — add a course to the registry, run the script, rebuild courses. */
@@ -71,7 +71,29 @@
       nx.textContent = 'Next course →';
     }
   }
-  function mail() { window.location = 'mai' + 'lto:' + 'david@' + 'davidnicholsonart.com'; }
+  /* ---- contact card (Dec 3 2026): menu and footer "contact" open a small card; its button emails
+     David with the subject "Contact". Built on first use, closes with ✕, the scrim, Escape or Back. ---- */
+  var contactCard = (function () {
+    var ov = null;
+    function make() {
+      ov = document.createElement('div');
+      ov.className = 'contact-ov';
+      ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'contact-head');
+      ov.innerHTML = '<div class="contact-card"><button type="button" class="contact-x" aria-label="Close">\u2715</button>'
+        + '<div class="contact-head" id="contact-head">contact</div>'
+        + '<p class="contact-text">Please email me with any questions or concerns, or if you just want to chat.</p>'
+        + '<a class="contact-btn" href="#">email david</a></div>';
+      ov.querySelector('.contact-btn').href = 'mai' + 'lto:' + 'david@' + 'davidnicholsonart.com?subject=Contact';
+      ov.querySelector('.contact-x').addEventListener('click', hide);
+      ov.addEventListener('click', function (e) { if (e.target === ov) hide(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ov.classList.contains('on')) hide(); });
+      document.body.appendChild(ov);
+    }
+    function show() { if (!ov) make(); ov.classList.add('on'); ov.querySelector('.contact-btn').focus(); }
+    function hide() { if (ov) ov.classList.remove('on'); }
+    return { show: show };
+  })();
+  function mail() { contactCard.show(); }
   function isCurrent(item) {
     if (item.href === here) return true;
     // a section match (study) gives way to an exact menu item for this page (color wheel)
@@ -178,13 +200,8 @@
         el.setAttribute('data-menu', item.action);
       }
       if (item.section === '/study') {
-        /* "study" links to the study page, and its two course groups always show beneath it (Oct 31 2026);
-           each group folds on its own chevron, and inside a course that course's group starts open. */
-        el = document.createElement('a');
-        el.href = item.href;
-        if (isCurrent(item)) el.className = 'current';
-        el.textContent = item.label;
-        panel.appendChild(el);
+        /* Dec 3 2026: no "study" link; its two course groups, art history then technique, are menu items
+           of their own. Each folds on its own chevron, and inside a course that course's group starts open. */
         addStudy();
         return;
       }
@@ -198,7 +215,7 @@
     function addStudy() {
       var CHEV = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>';
       var box = document.createElement('div');
-      box.className = 'menu-sub';
+      box.className = 'menu-sub menu-top';   // Dec 3 2026: the groups are top-level menu rows
       var items = null;
       STUDY.forEach(function (c) {
         if (c.group) {
@@ -245,12 +262,6 @@
     panel.querySelectorAll('a').forEach(function (a) {
       a.addEventListener('click', function () { setMenu(false); });
     });
-    panel.querySelector('[data-menu="guestbook"]').addEventListener('click', function () {
-      setMenu(false);
-      if (typeof openGB === 'function') { openGB(); return; }
-      var gb = document.getElementById('guest-book');
-      if (gb) gb.scrollIntoView(); else window.location = '/#guest-book';
-    });
     panel.querySelector('[data-menu="contact"]').addEventListener('click', function () {
       setMenu(false);
       mail();
@@ -262,14 +273,12 @@
       wb.className = 'menu-wheel';
       /* a real link (search engines follow it; Ctrl/Cmd-click opens the page), but a plain click opens the pop-up */
       wb.innerHTML = '<a class="wheel-bubble" href="/study/color-wheel.html" aria-haspopup="dialog"><img src="/color-wheel-mark-96.png" alt="" width="20" height="20">color wheel</a>';
-      panel.appendChild(document.createElement('hr')); // its own group, under a divider
       panel.appendChild(wb);
       wb.querySelector('a').addEventListener('click', function (e) { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); setMenu(false); wheel.show(); });
     }
   }
 
-  /* ---- footer links: every FOOTER page except this one, then contact,
-     then guest book on pages that have the guest-book popup (openGB) ---- */
+  /* ---- footer links: every FOOTER page except this one, then contact ---- */
   var fl = document.querySelector('[data-chrome-footer]');
   if (fl) {
     fl.innerHTML = '';
@@ -285,12 +294,5 @@
     c.textContent = 'contact';
     c.addEventListener('click', mail);
     fl.appendChild(c);
-    if (typeof openGB === 'function') {
-      var g = document.createElement('button');
-      g.type = 'button';
-      g.textContent = 'guest book';
-      g.addEventListener('click', function () { openGB(); });
-      fl.appendChild(g);
-    }
   }
 })();

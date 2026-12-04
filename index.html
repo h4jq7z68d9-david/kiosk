@@ -113,19 +113,6 @@ h1.display { font-size: clamp(36px, 8.4vw, 96px); font-weight: 700; line-height:
 .ev-past[open] summary { border-bottom-color: transparent; }
 .ev-past .ev-list { margin-top: 2px; }
 
-/* ---------- guest book band ---------- */
-.gb-band { background: var(--ink); color: #f1f3f5; padding: 80px 0 90px; scroll-margin-top: 62px; }
-.gb-band h2 { font-size: clamp(32px, 5vw, 60px); font-weight: 700; letter-spacing: -0.01em; text-transform: lowercase; }
-.gb-form { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 34px; max-width: 640px; }
-@media (min-width: 640px) { .gb-form { grid-template-columns: 1fr 1fr; } .gb-form .full { grid-column: 1 / -1; } }
-.gb-label { font-size: 11px; font-weight: 500; letter-spacing: 0.12em; text-transform: lowercase; color: #8b98a5; margin-bottom: 6px; display: block; }
-.gb-in { background: rgba(255,255,255,0.08); border: 1.5px solid rgba(255,255,255,0.18); border-radius: 8px; color: #f1f3f5; font-family: var(--font); font-size: 16px; padding: 14px 16px; outline: none; width: 100%; -webkit-appearance: none; transition: border-color 0.2s; }
-.gb-in:focus { border-color: var(--accent-hi); }
-.gb-in::placeholder { color: #7e8a96; }
-textarea.gb-in { resize: none; min-height: 90px; line-height: 1.5; }
-.gb-check { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; font-size: 13px; color: #aab6c2; letter-spacing: 0.04em; line-height: 1.4; }
-.gb-check input { width: 17px; height: 17px; flex-shrink: 0; accent-color: var(--accent); cursor: pointer; }
-.gb-band .pill { margin-top: 6px; justify-self: start; border: none; cursor: pointer; font-family: var(--font); }
 
 /* ---------- footer ---------- */
 footer { border-top: 1px solid var(--border); padding: 64px 0 48px; }
@@ -154,7 +141,7 @@ footer .wrap { padding: 0 20px; }
 </style>
 <link rel="stylesheet" href="/site-tokens.css?v=2">
 <link rel="stylesheet" href="/site-bar.css?v=5">
-<link rel="stylesheet" href="/site-chrome.css?v=32">
+<link rel="stylesheet" href="/site-chrome.css?v=33">
 <link rel="icon" type="image/png" sizes="96x96" href="favicon96.png">
 <link rel="apple-touch-icon" sizes="180x180" href="favicon180.png">
 </head>
@@ -240,20 +227,6 @@ footer .wrap { padding: 0 20px; }
   </div>
 </section>
 
-<!-- GUEST BOOK -->
-<section class="gb-band" id="guest-book">
-  <div class="wrap">
-    <h2 class="rv">guest book</h2>
-    <div class="gb-form rv">
-      <div><label class="gb-label" for="g-name">name</label><input class="gb-in" id="g-name" type="text" placeholder="Your name" autocomplete="off" autocorrect="off" spellcheck="false"></div>
-      <div><label class="gb-label" for="g-email">email</label><input class="gb-in" id="g-email" type="email" placeholder="your@email.com" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
-      <div class="full"><label class="gb-label" for="g-msg">note <span style="font-weight:300;text-transform:none;letter-spacing:0;color:#7e8a96">(optional)</span></label><textarea class="gb-in" id="g-msg" placeholder="Favourite piece, what brought you here&hellip;" spellcheck="false"></textarea></div>
-      <label class="gb-check full"><input id="g-subscribe" type="checkbox"> casually stay informed &mdash; occasional notes on new work &amp; upcoming events</label>
-      <button class="pill full" onclick="submitGB()">sign the guest book</button>
-    </div>
-  </div>
-</section>
-
 <footer>
   <div class="wrap">
     <div class="f-cols">
@@ -319,42 +292,7 @@ document.querySelectorAll('.rv').forEach(el => io.observe(el));
 /* hero elements are above the fold — light them immediately */
 document.querySelectorAll('.hero-text .rv').forEach(el => el.classList.add('on'));
 
-/* ---------- guest book submit (same endpoint as live site) ---------- */
-let gbSubmitting = false;
-function toast(msg) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('on');
-  setTimeout(() => t.classList.remove('on'), 2600);
-}
-async function submitGB() {
-  if (gbSubmitting) return;
-  const name       = document.getElementById('g-name').value.trim();
-  const email      = document.getElementById('g-email').value.trim();
-  const note       = document.getElementById('g-msg').value.trim();
-  const subscribed = document.getElementById('g-subscribe').checked;
-  if (!name)                          { toast('please enter your name'); return; }
-  if (!email || !email.includes('@')) { toast('please enter a valid email'); return; }
-  gbSubmitting = true;
-  try {
-    const r = await fetch(LAMBDA + '/guestbook', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, note, subscribed }),
-    });
-    if (!r.ok) throw 0;
-    document.getElementById('g-name').value = '';
-    document.getElementById('g-email').value = '';
-    document.getElementById('g-msg').value = '';
-    document.getElementById('g-subscribe').checked = false;
-    toast('thanks for signing');
-  } catch {
-    toast('something went wrong — try again');
-  } finally {
-    gbSubmitting = false;
-  }
-}
 </script>
-<script src="/site-chrome.js?v=32"></script>
+<script src="/site-chrome.js?v=33"></script>
 </body>
 </html>

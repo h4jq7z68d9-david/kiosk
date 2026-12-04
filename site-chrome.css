@@ -81,3 +81,27 @@ html.wheel-open .wheel-scrim { opacity: 1; visibility: visible; transition: opac
 .nav-ig svg { width: 24px; height: 24px; display: block; }
 .nav-ig:hover svg { transform: scale(1.06); }
 nav .nav-cart svg { stroke: var(--accent) !important; }
+
+/* contact card (Dec 3 2026) — opened by "contact" in the menu and footer */
+.contact-ov { position: fixed; inset: 0; z-index: 1200; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; padding: 20px; }
+.contact-ov.on { display: flex; }
+.contact-card { position: relative; background: #fff; border-radius: 6px; width: 100%; max-width: 380px; padding: 28px 26px 24px; box-shadow: 0 12px 40px rgba(0,0,0,0.25); font-family: var(--font, 'Jost', sans-serif); }
+.contact-x { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; border: none; background: transparent; color: #697480; font-size: 16px; cursor: pointer; }
+.contact-x:hover { background: #f1f3f5; }
+.contact-head { font-size: 12px; font-weight: 500; letter-spacing: 0.12em; text-transform: lowercase; color: #697480; margin-bottom: 12px; }
+.contact-text { font-size: 15px; font-weight: 300; color: #2b3640; line-height: 1.6; margin: 0 0 20px; }
+.contact-btn { display: block; text-align: center; font-size: 12px; letter-spacing: 0.1em; text-transform: lowercase; background: var(--accent, #2f4f75); color: #fff; border-radius: 4px; padding: 12px 0; text-decoration: none; }
+.contact-btn:hover { opacity: 0.9; }
+
+/* Dec 3 2026: "study" is gone from the menu; art history and technique are top-level rows (same look as the
+   other links), each with its chevron, and their course lists indent under them */
+#menu-panel .menu-sub.menu-top { margin: 0; border-left: none; }
+#menu-panel .menu-top .menu-grow .menu-group { min-height: 46px; padding: 0 22px; font-size: 17px; letter-spacing: 0; text-transform: lowercase; color: var(--ink2); }
+#menu-panel .menu-top .menu-grow .menu-group:hover { color: var(--ink); }
+#menu-panel .menu-top .menu-gtog { min-height: 46px; }
+#menu-panel .menu-top .menu-gitems { margin: 0 0 6px 22px; border-left: 1px solid var(--border); }
+@media (max-width: 600px) {
+  #menu-panel .menu-top .menu-grow .menu-group { min-height: 42px; padding: 0 18px; font-size: 17px; }
+  #menu-panel .menu-top .menu-gtog { min-height: 42px; }
+  #menu-panel .menu-top .menu-gitems { margin-left: 18px; }
+}

@@ -372,7 +372,7 @@ footer { border-top: 1px solid var(--border); padding: 64px 20px 48px; }
 </style>
 <link rel="stylesheet" href="/site-tokens.css?v=2">
 <link rel="stylesheet" href="/site-bar.css?v=5">
-<link rel="stylesheet" href="/site-chrome.css?v=32">
+<link rel="stylesheet" href="/site-chrome.css?v=33">
 <link rel="icon" type="image/png" sizes="96x96" href="favicon96.png">
 <link rel="apple-touch-icon" sizes="180x180" href="favicon180.png">
 </head>
@@ -1214,31 +1214,6 @@ async function loadProducts() {
 loadProducts();
 </script>
 
-<!-- GUESTBOOK MODAL -->
-<div id="gb-overlay" onclick="gbOverlayClick(event)" style="position:fixed;inset:0;z-index:400;background:rgba(0,0,0,0.85);backdrop-filter:blur(8px);visibility:hidden;opacity:0;transition:opacity 0.28s,visibility 0s linear 0.28s;display:flex;align-items:center;justify-content:center;padding:24px;">
-<div id="gb-sheet" style="background:#ffffff;border-radius:16px;width:100%;max-width:480px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 32px 80px rgba(0,0,0,0.7);">
-  <div style="display:flex;align-items:center;padding:26px 26px 14px;gap:10px;flex-shrink:0;">
-    <div style="font-family:var(--font);font-size:22px;font-weight:700;color:#2b3640;flex:1;">guest book</div>
-    <button onclick="closeGB()" style="width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,0.07);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:13px;color:#697480;">✕</button>
-  </div>
-  <div style="flex:1;overflow-y:auto;padding:0 26px 32px;display:flex;flex-direction:column;gap:14px;">
-    <div style="display:flex;flex-direction:column;gap:12px;">
-      <div><label style="font-size:11px;font-weight:500;letter-spacing:0.12em;text-transform:lowercase;color:#697480;margin-bottom:5px;display:block;">name</label>
-        <input id="g-name" type="text" placeholder="Your name" autocomplete="off" autocorrect="off" spellcheck="false" style="background:rgba(255,255,255,0.7);border:1.5px solid rgba(0,0,0,0.1);border-radius:6px;color:#2b3640;font-family:var(--font);font-size:16px;padding:12px 14px;outline:none;width:100%;-webkit-appearance:none;"></div>
-      <div><label style="font-size:11px;font-weight:500;letter-spacing:0.12em;text-transform:lowercase;color:#697480;margin-bottom:5px;display:block;">email</label>
-        <input id="g-email" type="email" placeholder="your@email.com" autocomplete="off" autocapitalize="none" spellcheck="false" style="background:rgba(255,255,255,0.7);border:1.5px solid rgba(0,0,0,0.1);border-radius:6px;color:#2b3640;font-family:var(--font);font-size:16px;padding:12px 14px;outline:none;width:100%;-webkit-appearance:none;"></div>
-      <div><label style="font-size:11px;font-weight:500;letter-spacing:0.12em;text-transform:lowercase;color:#697480;margin-bottom:5px;display:block;">note <span style="font-weight:300;text-transform:none;letter-spacing:0;color:#697480">(optional)</span></label>
-        <textarea id="g-msg" placeholder="Favourite piece, what brought you here…" spellcheck="false" style="background:rgba(255,255,255,0.7);border:1.5px solid rgba(0,0,0,0.1);border-radius:6px;color:#2b3640;font-family:var(--font);font-size:16px;padding:12px 14px;outline:none;width:100%;-webkit-appearance:none;resize:none;min-height:80px;line-height:1.5;"></textarea></div>
-      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;">
-        <input id="g-subscribe" type="checkbox" style="width:17px;height:17px;flex-shrink:0;accent-color:#2b3640;cursor:pointer;">
-        <span style="font-size:12px;color:#697480;letter-spacing:0.04em;line-height:1.4;">casually stay informed — occasional notes on new work &amp; upcoming events</span>
-      </label>
-      <button id="gb-submit-btn" onclick="submitGB()" style="background:var(--accent);border:none;border-radius:10px;color:#fff;padding:15px;font-family:var(--font);font-size:15px;font-weight:500;letter-spacing:0.02em;text-transform:lowercase;cursor:pointer;width:100%;margin-top:4px;">sign the guest book</button>
-    </div>
-  </div>
-</div>
-</div>
-
 <footer>
   <div class="f-inner">
     <div class="f-cols">
@@ -1253,56 +1228,12 @@ loadProducts();
 </footer>
 
 <script>
-let gbSubmitting = false;
-
-function openGB() {
-  document.getElementById('gb-overlay').style.cssText += ';visibility:visible;opacity:1;transition:opacity 0.28s,visibility 0s;';
-}
-function closeGB() {
-  const o = document.getElementById('gb-overlay');
-  o.style.opacity = '0'; o.style.visibility = 'hidden';
-  o.style.transition = 'opacity 0.28s,visibility 0s linear 0.28s';
-}
-function gbOverlayClick(e) { if (e.target === document.getElementById('gb-overlay')) closeGB(); }
-
-async function submitGB() {
-  if (gbSubmitting) return;
-  const name       = document.getElementById('g-name').value.trim();
-  const email      = document.getElementById('g-email').value.trim();
-  const note       = document.getElementById('g-msg').value.trim();
-  const subscribed = document.getElementById('g-subscribe').checked;
-  if (!name)                         { toast('please enter your name'); return; }
-  if (!email || !email.includes('@')){ toast('please enter a valid email'); return; }
-  gbSubmitting = true;
-  const btn = document.getElementById('gb-submit-btn');
-  btn.textContent = 'signing…'; btn.style.opacity = '0.6';
-  try {
-    const r = await fetch(LAMBDA + '/guestbook', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, note, subscribed }),
-    });
-    if (!r.ok) throw 0;
-    document.getElementById('g-name').value = '';
-    document.getElementById('g-email').value = '';
-    document.getElementById('g-msg').value = '';
-    document.getElementById('g-subscribe').checked = false;
-    toast('thanks for signing!');
-    setTimeout(closeGB, 1200);
-  } catch {
-    toast('something went wrong — try again');
-  } finally {
-    gbSubmitting = false;
-    btn.textContent = 'sign the guest book'; btn.style.opacity = '';
-  }
-}
-
 // Deter casual image saving — right-click and drag-out on artwork images.
 // Not real protection (a screenshot or dev-tools defeats it trivially), but
 // signals that the images aren't meant to be lifted.
 document.addEventListener('contextmenu', e => { if (e.target.tagName === 'IMG') e.preventDefault(); });
 document.addEventListener('dragstart',   e => { if (e.target.tagName === 'IMG') e.preventDefault(); });
 </script>
-<script src="/site-chrome.js?v=32"></script>
+<script src="/site-chrome.js?v=33"></script>
 </body>
 </html>
