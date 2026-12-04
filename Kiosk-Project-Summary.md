@@ -739,6 +739,7 @@ Claude does the marketing legwork (Instagram, analytics, ads) under these rules:
   - **Meta ads via the Marketing API** through the DNA Posting app: David creates an ad account in the David Nicholson LLC portfolio with a payment method and an account spending limit, adds `ads_management` + `ads_read` back to the Unified Login configuration, and reconnects choosing the ad account. Claude builds an Ads area in admin (drafts David approves, live campaigns with spend and results, pause), nothing spends without an approve click.
   - **Google Ads developer token:** apply early (Google review); until approved, Google Ads work goes through the built-in browser. Then the same approve-before-spend pattern via the Lambda.
   - **Google Analytics read:** Google's official GA MCP server (read-only): try the Google-hosted endpoint as a claude.ai custom connector first, else run it locally on David's Mac (Python + one-time Google sign-in). Browser access to GA already works (signed in Dec 1 2026).
+  - **Google Search Console API (David, Dec 4 2026):** submit `sitemap.xml` automatically after each course install or URL change (replaces the per-course "resubmit sitemap" to-dos), and read indexing and search-performance reports (which course pages bring people in). Needs the site's Google account added as a user on the Search Console property with permission to submit sitemaps; set up with the GA connection. Google's Indexing API is not an option (job postings and livestreams only).
   - Before any ad spend: GA4 key events (above), and review the Google Ads account (702 google / cpc sessions in the last year, no tracked sales).
 - [ ] **Refresh token lasts 90 days without use.** The future Etsy jobs keep it alive; if nothing calls Etsy for 90 days, reconnect (steps in CHANGELOG, Nov 29).
 
@@ -807,24 +808,20 @@ Agreed in a process review. Quality gates (fact review, paraphrase check, best-o
 ### From November 11 2026, later afternoon (Composition Mode 2; course switcher)
 
 - [ ] **Composition open flags (David):** *The Harvesters* repeat cleared (now only in Oil vs Acrylic); Armatures uses Andrea del Sarto, *Holy Family with the Young Saint John* (Met 22.75); allowed single repeats with art history courses (Great Wave and Plum Estate — Japanese Woodblock Prints; Cassatt — Impressionism; *Death of Socrates* — Neoclassicism; *The Oxbow* — Romanticism); every concept image is a Dow (1914) or Poore (c. 1915) plate at Gutenberg size, six under 500 px, not upscaled; Radial Balance and the second examples (*Alba Madonna*, *Paris Street*, *Night Watch*) cut; inches rounded to the nearest quarter; symmetry (Colonna Altarpiece), balance (Cassatt) and rhythm (*Sudden Shower*) are readings of the images, not museum text.
-- [ ] **Resubmit `sitemap.xml` in Google Search Console:** Composition's URLs changed (19 pages; 46 old URLs redirect, noindex).
 - [x] **Course switcher** — replaced (Nov 11 2026, evening) by "study home" + divider at the top of the phone page dropdown and the breadcrumb moved above the search box on iPad/desktop. Check on a real iPhone: iOS may show "study home" in normal weight, and the divider needs iOS 17+.
 - [ ] **Impressionism course description says "in eighteen works"** (outline rail subtitle) — a count phrase banned Nov 7 2026; course text; fixed in this project since Nov 19 2026.
 
 ### From November 11 2026, afternoon (Oil vs Acrylic Mode 2)
 
 - [ ] **Oil vs Acrylic open flags (David):** Rembrandt *Lucretia* (NGA, CC0) for Impasto — attribution questioned by the Rembrandt Research Project (2015), NGA keeps it as Rembrandt; Velázquez *Philip IV* (Prado P001182) for How Oil Ages — Prado record not opened, facts from Gallagher, Met Journal 45 (2010), image a Commons PD-Art file; *Umbrella, Reverie* carries Color Shift as It Dries on David's own account (Nov 11), both his paintings credited as his copyright; diagrams and carried paintings 1200 px. Image redo (Nov 11, later): Ostade print dated ca. 1667 (Met) vs ca. 1647 (Morgan impression), no date on the slide; `chaperon-craquelure` is 1088 × 1116 px; Rembrandt *Flora* considered for Painting Over and dropped. Repeats with Color Theory (*The Milkmaid*) and Pigments and Materials (Rembrandt 1659) cleared.
-- [ ] **Resubmit `sitemap.xml` in Google Search Console:** Oil vs Acrylic's URLs changed (12 pages; 35 old URLs redirect, noindex).
 
 ### From November 11 2026, midday (Value and Light Mode 2)
 
 - [ ] **Value and Light open flags (David):** painting details used as concept images (Morisot, Wright, Rembrandt *Aristotle*, Caravaggio *Calling*; about 650–800 px); Prud'hon drawing as the Direction of Light example; Morisot *Summer's Day* also in Impressionism (allowed) and on loan to the Hugh Lane 2026–31; Sánchez Cotán size from the Meadows Museum (San Diego record behind a bot gate); Sorolla facts from AMACI (no Ca' Pesaro record); Caravaggio in situ, no museum record; paintings and Merrifield plates 1200 px.
-- [ ] **Resubmit `sitemap.xml` in Google Search Console:** Value and Light's URLs changed (15 pages; 48 old URLs redirect, noindex).
 
 ### From November 11 2026 (Pigments and Materials Mode 2)
 
 - [ ] **Pigments and Materials open flags (David):** Rembrandt *Self-Portrait* (1659, NGA) repeat resolved — removed from Oil vs Acrylic at its Nov 11 rebuild; image redo (Nov 11, later) left 2 diagrams (`pm-panel`, `pm-layers`); Sargent and Degas crops chosen to show technique (Degas: seat, cloth and floor; Sargent: model's hip and legs); Blacks engraving (1906 French school book, Commons) not checked against a scan of the book; most example paintings 1200 px; Giotto binder "Tempera" per NGA (egg not confirmed, page makes no egg claim); Arlanza lion not confirmed as true fresco; *Magdalen Reading* image from an aggregator, colour not checked against the National Gallery; cochineal engraving undated (Wellcome); Liotard size from the Getty record; slides run about 85–115 words.
-- [ ] **Resubmit `sitemap.xml` in Google Search Console:** Pigments and Materials' URLs changed (20 pages; 47 old URLs redirect, noindex).
 
 ### From November 10 2026, evening (technique slide model)
 
@@ -837,30 +834,25 @@ Agreed in a process review. Quality gates (fact review, paraphrase check, best-o
 - [ ] **Neoclassicism open flags (David):** Kauffman *Cornelia* 1538 px (VMFA). Napoleon plate colour-corrected Nov 6 to the Malmaison photo (no action). Marat size from the museum's cm (165 × 128) rounded to the nearest quarter inch.
 - [ ] **Card dates overlap** (Rococo 1710s–1770s, Neoclassicism 1760s–1800s): deliberate.
 - [ ] **Generator:** `build-course.js` now accepts an optional settings key `retiredSlugs` (old slugs in the same lane whose URLs a course redirects). The old slug `neoclassicism-and-rococo` is retired for good; its stubs are rebuilt with every Neoclassicism build.
-- [ ] **Resubmit `sitemap.xml` in Google Search Console:** two new courses; the old combined course's URLs now redirect (noindex).
 
 ### From November 9 2026, afternoon (Fauvism and Early Expressionism Mode 2)
 
 - [ ] **Fauvism open flags (David):** Kirchner *Self-Portrait as a Soldier* plate (2400 px) from a press page, colour not checked against a museum image; *Woman with a Hat* is an 1860 px Commons file from an older SFMOMA URL, not a museum-supplied scan; Gerstl *Self-Portrait, Laughing* dated 1908 per the Belvedere (a chronology gives 1907); *Composition VII* size "about 79 × 118 in." from a Tretyakov "200 x 300" with no units; work slides run 94–146 words; *English Step Dancers* shown with full sheet and margins.
 - [ ] **Nolde, *The Last Supper* (release Jan 2027):** scheduled task "Nolde page: ready to publish" fires Jan 2 2027. Held text is in the old page model; the course-builder project rewrites it as a Mode 2 slide (Look-at bullets from the plate, two review rounds), then this project adds slide, credit and source on a branch, inserted chronologically after *Street, Dresden*.
-- [ ] **Resubmit `sitemap.xml` in Google Search Console:** Fauvism's URLs changed (21 pages; old URLs redirect, noindex).
 
 ### From November 9 2026 (Post-Impressionism Mode 2)
 
 - [ ] **Post-Impressionism open flags (David):** Van Gogh *Self-Portrait* facts from the Orsay-supplied Google Arts & Culture page (Orsay record unreachable; RF 1949 17 unverified, not on the page); *Mont Sainte-Victoire* plate is a Commons PD-Art file from an NGA 2006 exhibition page, not a museum scan; *The Starry Night* plate from Commons' 1920 px rendition of the GA&C scan; *The Talisman* source only 1606 × 2063 px; *The Sleeping Gypsy* plate now MoMA's GA&C scan (cooler, darker than the Oct file); work slides run about 95–120 words; *Divan Japonais* shows the poster's paper margin (kept).
-- [ ] **Resubmit `sitemap.xml` in Google Search Console:** Post-Impressionism's URLs changed (21 pages; old URLs redirect, noindex).
 
 ### From November 7 2026, evening (Classical Myth Mode 2)
 
 - [ ] **Classical Myth open flags (David), plate rebuild Nov 26 2026:** no scale box on the krater or the Venus de Milo (3D objects; height only, and the statue photo shows the torso only); Rubens nationality and dates and the Titian dates confirmed by the round 1 reviewer (Britannica, museum pages), not in the Mode 2 Ledger; Met page text for Moreau not re-read (429), line supported by the Met API and round 2.
 - [ ] **Count in credits meta description:** all 13 course settings files have a `creditsDescription` template with `{count}`. Not changed.
-- [ ] **Resubmit `sitemap.xml` in Google Search Console:** Classical Myth's URLs changed (21 pages; old URLs redirect, noindex).
 
 ### From November 7 2026 (Impressionism Mode 2 + title pages)
 
 - [ ] **Title pages are thin in the 12 other courses:** part overviews now show only their one-sentence summary (the works lists were removed). Add a second paragraph or a few bullets per overview in the slide editor, or as each course gets its Mode 2 rebuild. Classical Myth (Mode 2) has a home paragraph.
 - [ ] **Impressionism open flags (David):** *The Child's Bath* (toddler bare from the waist up, kept); *Summer's Day* on loan to the Hugh Lane 2026–31 while `det` says National Gallery, London; *White Frost* image is a scan of a printed reproduction; catalogue raisonné numbers unverified (not shown on pages). Ten leads open with the artist's name, nationality and dates.
-- [ ] **Resubmit `sitemap.xml` in Google Search Console:** Impressionism's URLs changed (21 pages; old URLs redirect, noindex).
 - [ ] **Slide editor on David's Macs:** MacBook Air has the clone; `edit-course` is to be switched to `source ~/kiosk/tools/study/edit-course.zsh` and a fine-grained GitHub token (kiosk, Contents read/write) made before the first send (README).
 
 ### Next session — pick up here (from September 30 2026)
