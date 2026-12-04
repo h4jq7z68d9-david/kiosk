@@ -4,6 +4,13 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Completed This Session (Dec 4 2026, work-page footnote)
+
+- **Generator (`build-course.js`):** optional work-slide `note` (plain text, `*Title*` for italics) and `noteUrl` (links the italic title), rendered just above the image credit as `p.wnote`: two points under the main text (plate: 12.9px desktop / 13.9px phone), thin 2px navy rule at left (David picked it over a tinted box and book icons). Indexed for search. A side note, not a source: not listed in `sources.js` (David). `guideCss` 21, `plateCss` 4; all courses rebuilt.
+- **Mannerism, An Allegory with Venus and Cupid:** note "Alan Fisk's *Cupid and the Silent Goddess* (2003; reissued 2022) imagines how it was made in Florence in 1544.", linking the publisher page (Page d'Or Books). The author emailed David Dec 4 2026. Independent fact review: pass on every claim (publisher page: "Florence, 1544", original edition 2003, published May 2022).
+
+-----
+
 ## Completed This Session (Dec 3 2026, originals grid)
 
 - **originals.html:** the one-column list became an image grid (3 across desktop, 2 on phones), each painting whole in the navy outline, tap for the lightbox. Each available card: title, medium · size, price, "inquire" (mailto with title, medium, size and price; was "contact"). Sold works now show: catalog paintings from `/products` with `originalAvail` false (At Gallery and market items excluded), listed after the available ones in each year, faded, with a "sold" tag and no price. Year nav, size filter, intro sentence and the At Gallery hide unchanged. Inspired by vanessalacy.com's originals collection (David).
