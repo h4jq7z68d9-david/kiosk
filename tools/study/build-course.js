@@ -75,7 +75,7 @@ const STUDY = '/study.html';
 const HOME = COURSE + '.html';
 const fill = (t) => String(t).replace(/\{name\}/g, NAME);
 const srcOf = (c) => (c && c.source) || 'Wikimedia Commons';   // a credits entry may name its own source
-const V = { tokens: 2, chrome: 33, bar: 5, guideCss: 20, guideJs: 16, search: 3, lightboxCss: 1, lightboxJs: 1, phoneAdvanceCss: 4, phoneAdvanceJs: 4, plateCss: 3, plateJs: 2 };   // bump to refresh browser caches
+const V = { tokens: 2, chrome: 33, bar: 5, guideCss: 21, guideJs: 16, search: 3, lightboxCss: 1, lightboxJs: 1, phoneAdvanceCss: 4, phoneAdvanceJs: 4, plateCss: 4, plateJs: 2 };   // bump to refresh browser caches
 
 /* ---------- load data ---------- */
 const ctx = {}; ctx.window = ctx; vm.createContext(ctx);   // data files use both window.SITE and bare SITE
@@ -200,6 +200,9 @@ const terms = (t) => (t && t.length ? '<dl class="terms">' + t.map(([a, b]) => `
 const bul = (b) => (b && b.length ? '<ul class="b">' + b.map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>' : '');
 const quote = (q) => (q ? `<blockquote><p>“${esc(q.q)}”</p><cite>${esc(q.by)}</cite></blockquote>` : '');
 const RULE = '<hr class="rule">';
+// Optional footnote on a work slide (Dec 4 2026): d.note is plain text with *Title* marking italics; d.noteUrl links the
+// italic title. Rendered just above the image credit, a little smaller than the main text.
+const noteP = (d) => d.note ? `<p class="wnote">${esc(d.note).replace(/\*([^*]+)\*/, (m, t) => d.noteUrl ? `<a href="${esc(d.noteUrl)}" target="_blank" rel="noopener"><em>${t}</em></a>` : `<em>${t}</em>`)}</p>` : '';
 const crl = (k) => { const c = C[k]; return c ? `<p class="crl">Image: <a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(srcOf(c))}</a> · ${esc(c.license)}</p>` : ''; };
 /* plate viewer: the work drawn to scale beside a person 5 ft 8 in tall (68 in), from the inches in the details line. Static SVG; plate.js toggles the card. */
 const inch = (t) => { const m = String(t).trim().match(/^(\d+)(?:\s(\d+)\/(\d+))?$/); return m ? +m[1] + (m[2] ? m[2] / m[3] : 0) : null; };
@@ -280,11 +283,11 @@ ${crl(o.img)}</div>`];   // title page: no works list (the outline has them)
     const head = `<p class="eyebrow">${esc(sec(f.hd.wk))}</p>${d.artist ? `<p class="artist">${esc(d.artist)}</p>` : ''}<h1 class="title">${esc(d.title)}</h1><p class="date">${esc(d.date)}</p>${d.det ? `<p class="det">${esc(d.det)}</p>` : ''}`;
     if (PLATE && d.lead) {   // plate label: artist, title, date, details, the scale box (or a short rule), main text, rule, history line, credit
       return ['slide', pic(d.key, d.title, cap(d)) + `<div class="notes"><p class="artist">${esc(d.artist)}</p><h1 class="title">${esc(d.title)}</h1><p class="date">${esc(d.date)}</p>${d.det ? `<p class="det">${esc(d.det)}</p>` : ''}
-${scaleRow(d)}<p class="sum">${esc(d.lead)}</p>${d.bul && d.bul.length ? RULE + bul(d.bul) : ''}${crl(d.key)}</div>`];
+${scaleRow(d)}<p class="sum">${esc(d.lead)}</p>${d.bul && d.bul.length ? RULE + bul(d.bul) : ''}${noteP(d)}${crl(d.key)}</div>`];
     }
     if (d.lead) {   // artwork-first format: lead paragraph, [Look at list + divider], bullets, then the subject
       return ['slide', pic(d.key, d.title, cap(d)) + `<div class="notes">${head}
-<p class="sum">${esc(d.lead)}</p>${look(d)}${bul(d.bul)}${d.subj ? RULE + (SUBJ ? `<p class="lab">${esc(SUBJ)}</p>` : '') + `<p class="sum">${esc(d.subj)}</p>` : ''}${terms(d.terms)}${quote(d.quote)}${tail}</div>`];
+<p class="sum">${esc(d.lead)}</p>${look(d)}${bul(d.bul)}${d.subj ? RULE + (SUBJ ? `<p class="lab">${esc(SUBJ)}</p>` : '') + `<p class="sum">${esc(d.subj)}</p>` : ''}${terms(d.terms)}${quote(d.quote)}${noteP(d)}${tail}</div>`];
     }
     return ['slide', pic(d.key, d.title, cap(d)) + `<div class="notes">${head}
 <p class="fn"><b>Made for:</b> ${esc(d.fn)}</p><p class="sum">${esc(d.sum)}</p>${RULE}${bul(d.bul)}${d.terms && d.terms.length ? RULE + terms(d.terms) : ''}${quote(d.quote)}${tail}</div>`];
@@ -346,7 +349,7 @@ function textOf(f) {
   else if (f.kind === 'sources') p.push(f.label, SRCS.intro, ...SRCS.groups.flatMap((g) => g.items.map((i) => i.html.replace(/<[^>]+>/g, ''))));
   else if (f.kind === 'topen') p.push(d.title, d.para);
   else if (f.kind === 'concept') { const e = d.ex; p.push(d.title, d.stmt, ...(PLATE ? [] : d.look), e.artist, e.title, e.date, e.line, PLATE ? '' : oneLine(d.bul)); }
-  else p.push(d.title, d.artist, d.date, d.det, d.lead, d.fn, d.stmt, d.para, d.sum, d.sub, ...(d.look || []), ...(d.bul || []), ...(d.terms || []).flat(), d.subj, d.quote && d.quote.q);
+  else p.push(d.title, d.artist, d.date, d.det, d.lead, d.fn, d.stmt, d.para, d.sum, d.sub, ...(d.look || []), ...(d.bul || []), d.note && d.note.replace(/\*/g, ''), ...(d.terms || []).flat(), d.subj, d.quote && d.quote.q);
   return p.filter(Boolean).join(' · ');
 }
 const thumb = (f) => (f.kind === 'work' ? f.d.key : f.kind === 'theme' || f.kind === 'concept' ? f.d.img : f.kind === 'topen' ? f.d.img || null : f.kind === 'overview' ? f.d.overview.img : null);

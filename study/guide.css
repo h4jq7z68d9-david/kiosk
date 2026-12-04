@@ -93,6 +93,7 @@ blockquote cite{display:block;margin-top:6px;font-family:var(--sans);font-style:
 .lb{position:fixed;inset:0;z-index:50;background:rgba(8,9,12,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
   padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));cursor:zoom-out}
 .lb[hidden]{display:none}
+.wnote{margin:14px 0 0;font-family:var(--serif);font-size:.94rem;line-height:1.5;max-width:68ch;color:var(--ink2,inherit)}.wnote a{color:inherit}
 .crl{margin:auto 0 0;padding-top:6px;font-size:.72rem;color:var(--muted)}.crl a{color:var(--muted)}
 .lb img{max-width:100%;max-height:calc(100% - 70px);object-fit:contain;box-shadow:0 8px 40px rgba(0,0,0,.6)}
 .lb .cap{color:#e8e9ec;font-family:var(--serif);font-size:1rem;text-align:center;max-width:90ch;margin:0}

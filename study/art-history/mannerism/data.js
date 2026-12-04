@@ -77,7 +77,9 @@ window.SITE = {
      "lead": "The brushstrokes are blended away, so the bodies look smooth and hard as polished marble against the ultramarine blue. The figures fill the frame with almost no space behind them.",
      "bul": [
       "It is probably the painting Vasari describes as sent to King Francis I of France, most likely a gift from Cosimo I de' Medici, who employed Bronzino as his court painter."
-     ]
+     ],
+     "note": "Alan Fisk's *Cupid and the Silent Goddess* (2003; reissued 2022) imagines how it was made in Florence in 1544.",
+     "noteUrl": "https://www.pagedor.co.uk/books/p/cupid-and-the-silent-goddess-alan-fisk"
     },
     {
      "type": "work",
