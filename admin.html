@@ -2914,7 +2914,7 @@ function renderTable() {
         <td class="dim col-hide">${p.month ? p.month.slice(0,3)+' ' : ''}${p.year}</td>
         <td class="mono col-hide">${p.width}×${p.height}</td>
         <td class="mobile-hide mono">$${c.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
-        <td class="mobile-hide mono">$${r.toLocaleString()}${p.priceOverride != null ? ' <span title="Price override active" style="color:var(--accent)">●</span>' : ''}</td>
+        <td class="mobile-hide mono">${sold ? '<span class="dim">—</span>' : `$${r.toLocaleString()}${p.priceOverride != null ? ' <span title="Price override active" style="color:var(--accent)">●</span>' : ''}`}</td>
         <td><div class="stock-cell"><button class="stock-btn" onclick="adjStock(event,'${p.id}','large',-1)">−</button><span class="stock-num ${(p.stock.large||0)===0?'zero':''}">${p.stock.large||0}</span><button class="stock-btn" onclick="adjStock(event,'${p.id}','large',1)">+</button></div></td>
         <td><div class="stock-cell"><button class="stock-btn" onclick="adjStock(event,'${p.id}','small',-1)">−</button><span class="stock-num ${(p.stock.small||0)===0?'zero':''}">${p.stock.small||0}</span><button class="stock-btn" onclick="adjStock(event,'${p.id}','small',1)">+</button></div></td>
         <td class="mobile-hide mono dim">${lgSold||'—'}</td>
@@ -2935,7 +2935,7 @@ function renderTable() {
             <div class="edit-grid-field"><div class="edit-grid-label">HEIGHT</div><input type="number" value="${p.height}" id="edit-height-${p.id}" min="1"></div>
             <div class="edit-grid-field"><div class="edit-grid-label">LARGE</div><input type="number" value="${p.stock.large||0}" id="edit-large-${p.id}" min="0"></div>
             <div class="edit-grid-field"><div class="edit-grid-label">SMALL</div><input type="number" value="${p.stock.small||0}" id="edit-small-${p.id}" min="0"></div>
-            <div class="edit-grid-field"><div class="edit-grid-label">PRICE OVERRIDE</div><input type="number" value="${p.priceOverride != null ? p.priceOverride : ''}" id="edit-override-${p.id}" min="0" placeholder="auto: $${retail(p)}"></div>
+            ${sold ? '' : `<div class="edit-grid-field"><div class="edit-grid-label">PRICE OVERRIDE</div><input type="number" value="${p.priceOverride != null ? p.priceOverride : ''}" id="edit-override-${p.id}" min="0" placeholder="auto: $${retail(p)}"></div>`}
           </div>
           <div class="edit-meta-row" onclick="event.stopPropagation()">
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--ink2)">
@@ -3740,7 +3740,9 @@ async function savePaintingEdits(id) {
   const momsHas = document.getElementById('edit-moms-' + id).checked;
   const atGallery = document.getElementById('edit-gallery-' + id).value || '';
   const galleryStockNo = document.getElementById('edit-gallerystock-' + id).value.trim();
-  const overrideRaw = document.getElementById('edit-override-' + id).value.trim();
+  // Sold originals have no override field (the sold line shows the sale price); keep whatever is stored.
+  const overrideEl = document.getElementById('edit-override-' + id);
+  const overrideRaw = overrideEl ? overrideEl.value.trim() : (p.priceOverride != null ? String(p.priceOverride) : '');
   const priceOverride = overrideRaw === '' ? null : parseFloat(overrideRaw);
   if (!title) { alert('Title is required.'); return; }
   if (!year || year < 2000) { alert('Year is required.'); return; }
