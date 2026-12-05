@@ -471,7 +471,8 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
   {
     stubs.secretValues['dna/meta'] = { appId: 'meta-app-test', appSecret: 'meta-secret-test', configId: 'cfg-test' };
     for (const [m, p] of [['GET', '/admin/instagram'], ['POST', '/admin/instagram/connect'], ['POST', '/admin/instagram/upload-url'],
-      ['POST', '/admin/instagram/queue'], ['PUT', '/admin/instagram/queue/q_1'], ['DELETE', '/admin/instagram/queue/q_1']]) {
+      ['POST', '/admin/instagram/queue'], ['PUT', '/admin/instagram/queue/q_1'], ['DELETE', '/admin/instagram/queue/q_1'],
+      ['POST', '/admin/instagram/post-now']]) {
       stubs.reset();
       const r = await handler(event(m, p, { body: {} }));
       check(r.statusCode === 401 && stubs.log.length === 0, `instagram: ${m} ${p} must be 401 without a token (got ${r.statusCode})`);
@@ -606,6 +607,15 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     global.fetch = realFetch;
 
     // not connected → nothing happens
+    stubs.reset();
+    // post now: runs once, refuses while another run holds the lock, releases the lock afterward
+    stubs.table('dna-instagram').set('postlock', { id: 'postlock', startedAt: Date.now() });
+    const pn1 = await handler(event('POST', '/admin/instagram/post-now', { token: ENV.ADMIN_TOKEN }));
+    check(pn1.statusCode === 409, `instagram: post now refuses while a post is in progress (got ${pn1.statusCode})`);
+    stubs.table('dna-instagram').set('postlock', { id: 'postlock', startedAt: Date.now() - 10 * 60 * 1000 });
+    const pn2 = await handler(event('POST', '/admin/instagram/post-now', { token: ENV.ADMIN_TOKEN }));
+    check(pn2.statusCode === 200 && JSON.parse(pn2.body).skipped === 'not connected' && !stubs.table('dna-instagram').has('postlock'),
+      `instagram: post now takes a stale lock, runs, and releases it (${pn2.statusCode} ${pn2.body})`);
     stubs.reset();
     const r4 = await handler({ task: 'instagram' });
     check(r4.skipped === 'not connected', 'instagram: no token means no post');

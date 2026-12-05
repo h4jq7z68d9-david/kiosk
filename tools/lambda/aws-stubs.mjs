@@ -40,6 +40,10 @@ class FakeClient {
         if (cmd.input.ConditionExpression === 'attribute_not_exists(id)' && t.has(Item.id)) {
           const e = new Error('conditional check failed'); e.name = 'ConditionalCheckFailedException'; throw e;
         }
+        if (cmd.input.ConditionExpression === 'attribute_not_exists(id) OR startedAt < :cut' && t.has(Item.id)
+          && !(t.get(Item.id).startedAt < cmd.input.ExpressionAttributeValues[':cut'])) {
+          const e = new Error('conditional check failed'); e.name = 'ConditionalCheckFailedException'; throw e;
+        }
         t.set(Item.id, Item); return {};
       case 'DeleteCommand': t.delete(Key?.id); return {};
       case 'ScanCommand': {

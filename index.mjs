@@ -3031,6 +3031,27 @@ async function igQueueAdd(body, cors) {
   return ok({ item }, cors);
 }
 
+// Admin "Post now" (Dec 4 2026): posts the next item right away, skipping the 12 h guard. One run at a time: a lock row
+// held for 3 minutes (longer than the Lambda timeout). A video can outlast the API gateway's 30 s limit; the run still
+// finishes, and admin watches the Posted list for the result.
+const IG_LOCK_MS = 3 * 60 * 1000;
+async function igPostNow(cors) {
+  const now = Date.now();
+  try {
+    await dynamo.send(new PutCommand({ TableName: IG_TABLE, Item: { id: 'postlock', startedAt: now },
+      ConditionExpression: 'attribute_not_exists(id) OR startedAt < :cut', ExpressionAttributeValues: { ':cut': now - IG_LOCK_MS } }));
+  } catch (e) {
+    if (e.name === 'ConditionalCheckFailedException') return err('A post is already in progress', 409, cors);
+    throw e;
+  }
+  let r;
+  try { r = await igPostNext({ force: true }); }
+  catch (e) { r = { failed: 'run', error: e.message }; }
+  finally { await igDel('postlock').catch(() => {}); }
+  console.log('Instagram (post now):', JSON.stringify(r));
+  return ok(r, cors);
+}
+
 async function igQueueUpdate(id, body, cors) {
   const it = await igGet(id);
   if (!it || !id.startsWith('q_')) return err('Not found', 404, cors);
@@ -3426,6 +3447,7 @@ export const handler = async (event) => {
       if (method === 'POST' && path === '/admin/instagram/connect')    return await igConnect(cors);
       if (method === 'POST' && path === '/admin/instagram/upload-url') return await igUploadUrl(b(), cors);
       if (method === 'POST' && path === '/admin/instagram/queue')      return await igQueueAdd(b(), cors);
+      if (method === 'POST' && path === '/admin/instagram/post-now')   return await igPostNow(cors);
       const igQueueMatch = path.match(/^\/admin\/instagram\/queue\/([^/]+)$/);
       if (igQueueMatch) {
         if (method === 'PUT')    return await igQueueUpdate(igQueueMatch[1], b(), cors);

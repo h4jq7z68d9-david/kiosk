@@ -1809,7 +1809,7 @@ function logout() {
 // ═══════════════════════════════════════════
 //  INSTAGRAM
 // ═══════════════════════════════════════════
-let igState = null, igBlobs = [], igVideo = null, igEditing = null;
+let igState = null, igBlobs = [], igVideo = null, igEditing = null, igPosting = false;
 const igMedia = (url, kind) => kind === 'video' ? `<video src="${igEsc(url)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img src="${igEsc(url)}" alt="">`;
 const igEsc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const igDate = iso => iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
@@ -1822,7 +1822,7 @@ async function igLoad() {
 function igRender() {
   const st = document.getElementById('ig-status');
   st.innerHTML = igState.connected
-    ? `<span>Connected as @${igEsc(igState.username)}</span><button class="btn-sm" onclick="igConnect()">Reconnect</button>`
+    ? `<span>Connected as @${igEsc(igState.username)}</span><button class="btn-sm" id="ig-post-now" onclick="igPostNow()"${igPosting ? ' disabled' : ''}>${igPosting ? 'Posting…' : 'Post now'}</button><button class="btn-sm" onclick="igConnect()">Reconnect</button>`
     : `<span>Not connected</span><button class="btn-primary" onclick="igConnect()">Connect Instagram</button>`;
   const q = igState.queue;
   document.getElementById('ig-queue').innerHTML = q.length ? q.map(it => `
@@ -1848,6 +1848,36 @@ function igRender() {
       </div>
       <div class="ig-row-actions">${it.permalink ? `<a class="btn-sm" href="${igEsc(it.permalink)}" target="_blank" rel="noopener" style="text-decoration:none">View</a>` : ''}</div>
     </div>`).join('') : '<div class="ig-empty">Nothing posted yet.</div>';
+}
+
+// Post the next item now (queue first, else a catalog painting). A video can take longer than the request is allowed
+// to wait; the post still goes out, so on a timeout this watches the Posted list for up to 3 minutes.
+async function igPostNow() {
+  if (igPosting || !confirm('Post the next item to Instagram now?')) return;
+  igPosting = true; igRender();
+  const before = igState.posts[0]?.id || null;
+  let msg;
+  try {
+    const r = await api('POST', '/instagram/post-now');
+    msg = r.posted ? 'Posted.' : r.skipped === 'not connected' ? 'Not connected. Reconnect, then try again.' : 'Not posted' + (r.error ? ': ' + r.error : '.');
+  } catch (e) {
+    if (/already in progress/i.test(e.message)) msg = 'A post is already in progress.';
+    else {
+      // a catalog run logs each painting that fails before trying the next, so wait for a success
+      let lastErr = null;
+      for (let i = 0; i < 18 && !msg; i++) {
+        await new Promise(res => setTimeout(res, 10000));
+        try { igState = await api('GET', '/instagram'); } catch { continue; }
+        const fresh = igState.posts.slice(0, igState.posts.findIndex(p => p.id === before) >>> 0);
+        if (fresh.some(p => !p.error)) msg = 'Posted.';
+        else if (fresh.length) lastErr = fresh[0].error;
+      }
+      msg = msg || (lastErr ? 'Not posted: ' + lastErr : 'Still working, or it did not post. Check the Posted list in a few minutes.');
+    }
+  }
+  igPosting = false;
+  await igLoad();
+  alert(msg);
 }
 
 async function igConnect() {
