@@ -181,6 +181,10 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const paintingWrites = touched('dna-paintings').filter((s) => s.name !== 'GetCommand' && s.name !== 'ScanCommand');
     check(paintingWrites.length === 0, `gallery sale: dna-paintings was written (${paintingWrites.map((s) => s.name).join(',')})`);
     check(body.galleryStock?.reduced === true && body.galleryStock.record.stockLg === 2, `gallery sale: response galleryStock = ${JSON.stringify(body.galleryStock)}`);
+    { const sc = body.sale?.stockChange;
+      check(sc && sc.where === 'Phoenix Gallery' && sc.size === 'large' && sc.from === 3 && sc.to === 2, `gallery sale: stockChange should be Phoenix Gallery large 3→2, got ${JSON.stringify(sc)}`);
+      const note = touched('dna-sales').filter((s) => s.name === 'UpdateCommand' && s.input.UpdateExpression === 'SET stockChange = :c');
+      check(note.length === 1 && note[0].input.ExpressionAttributeValues[':c'].to === 2, 'gallery sale: stockChange not written to the sale row'); }
 
     // Default gallery name applies when none is sent.
     stubs.reset();
@@ -195,7 +199,8 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const r3 = await call('POST', '/admin/paintings/p1/sales', { token: ENV.ADMIN_TOKEN, body: { type: 'large', channel: 'gallery', price: 100, pct: 50, decrementStock: true } });
     check(r3.statusCode === 200 && JSON.parse(r3.body).galleryStock.reduced === false, 'gallery sale at zero stock: expected reduced:false');
     check(touched('dna-gallery-stock').every((s) => s.name === 'ScanCommand'), 'gallery sale at zero stock: wrote to dna-gallery-stock');
-    check(touched('dna-sales').length === 1, 'gallery sale at zero stock: sale row should still be saved');
+    check(touched('dna-sales').filter((s) => s.name === 'PutCommand').length === 1, 'gallery sale at zero stock: sale row should still be saved');
+    check(JSON.parse(r3.body).sale.stockChange?.none === true, 'gallery sale at zero stock: stockChange should record none');
 
     // Contrast: a fair sale with decrementStock touches dna-paintings and leaves gallery stock alone.
     stubs.reset();
@@ -203,6 +208,8 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const upd = touched('dna-paintings').filter((s) => s.name === 'UpdateCommand');
     check(r4.statusCode === 200 && upd.length === 1 && upd[0].input.ExpressionAttributeNames['#sz'] === 'large', 'fair sale: expected one UpdateCommand on dna-paintings stock.large');
     check(touched('dna-gallery-stock').length === 0, 'fair sale: dna-gallery-stock was touched');
+    check(upd.length === 1 && upd[0].input.ReturnValues === 'UPDATED_NEW', 'fair sale: stock update should return the new count for the stock change log');
+    check(JSON.parse(r4.body).sale.stockChange?.where === 'home', 'fair sale: stockChange should record where: home');
 
     // No decrementStock flag → no stock change anywhere (the sale modal's painting PUT handles it).
     stubs.reset();

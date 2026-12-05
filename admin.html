@@ -590,7 +590,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   .sell-opts { display: flex; gap: 8px; margin-bottom: 14px; }
   .sell-opt { flex: 1; font-family: var(--font); font-size: 14px; font-weight: 500; padding: 10px 8px; border-radius: 6px; border: 1.5px solid var(--border-mid); background: none; color: var(--ink); cursor: pointer; }
   .sell-opt.active { border-color: var(--accent); background: var(--accent-pale); color: var(--accent-ink); }
-  .sell-actions { display: flex; gap: 8px; }
+  .sell-actions { display: flex; gap: 8px; margin-top: 16px; }
   .sell-actions button { flex: 1; }
   .sell-cart { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 12px; font-size: 13px; }
   .sell-cart-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
@@ -1186,6 +1186,15 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
       <button class="modal-close" onclick="closeModal('sell-modal')">×</button>
     </div>
     <div class="modal-body">
+      <div class="field"><label>Date</label><input type="date" id="sell-date"></div>
+      <div class="field-row">
+        <div class="field"><label>Source</label>
+          <select id="sell-channel" onchange="onSellChannelChange()"><option value="fair">Art fair</option><option value="online">Online</option><option value="gallery">Gallery</option></select></div>
+        <div class="field" id="sell-state-field"><label>State</label>
+          <select id="sell-state" onchange="onSellStateChange()"><option value="KS">KS</option><option value="MO">MO</option></select></div>
+        <div class="field" id="sell-pct-field" style="display:none"><label>Your % of sale</label>
+          <input type="text" inputmode="decimal" id="sell-pct" style="-webkit-appearance:none"></div>
+      </div>
       <div class="field" style="margin-bottom:10px"><input type="search" id="sell-search" placeholder="Search paintings" oninput="renderSellGrid()" autocomplete="off"></div>
       <div class="sell-grid" id="sell-grid"></div>
       <div class="sell-picked-sub" id="sell-status" style="margin-top:-6px"></div>
@@ -1195,26 +1204,17 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
         <div class="sell-opts" id="sell-sizes"></div>
         <div class="field" id="sell-price-field" style="display:none"><label>Price ($)</label>
           <input type="text" inputmode="decimal" id="sell-price" autocomplete="off" style="-webkit-appearance:none"></div>
-        <button class="btn-cancel" id="sell-add-btn" type="button" onclick="sellAdd()" style="margin-bottom:16px">Add to cart</button>
-      </div>
-      <div class="field-row">
-        <div class="field"><label>Source</label>
-          <select id="sell-channel" onchange="onSellChannelChange()"><option value="fair">Art fair</option><option value="online">Online</option><option value="gallery">Gallery</option></select></div>
-        <div class="field" id="sell-state-field"><label>State</label>
-          <select id="sell-state"><option value="KS">KS</option><option value="MO">MO</option></select></div>
-        <div class="field" id="sell-pct-field" style="display:none"><label>Your % of sale</label>
-          <input type="text" inputmode="decimal" id="sell-pct" style="-webkit-appearance:none"></div>
-      </div>
-      <div class="field"><label>Date</label><input type="date" id="sell-date"></div>
-      <div class="sell-actions">
-        <button class="btn-cancel" onclick="sellLog()">Log sale</button>
-        <button class="btn-primary" id="sell-checkout-btn" onclick="sellCheckout()">Checkout</button>
+        <button class="btn-cancel" id="sell-add-btn" type="button" onclick="sellAdd()">Add</button>
       </div>
       <div class="sell-cart">
         <div class="sell-cart-head"><span style="font-weight:600" id="sell-cart-title">Cart</span><button class="btn-sm" style="margin-left:auto" onclick="sellClearCart()">Clear cart</button></div>
         <div id="sell-lines"></div>
-        <div class="sell-taxrow"><label for="sell-rate">Sales tax %</label><input type="text" inputmode="decimal" id="sell-rate" onchange="onSellRateChange()" style="-webkit-appearance:none"></div>
+        <div class="sell-taxrow"><label for="sell-rate">Sales tax %</label><input type="text" inputmode="decimal" id="sell-rate" onchange="onSellRateChange()" style="-webkit-appearance:none"><button class="btn-sm" type="button" id="sell-rate-clear" onclick="sellClearTax()">Clear</button></div>
         <div class="sell-totals" id="sell-totals"></div>
+      </div>
+      <div class="sell-actions">
+        <button class="btn-cancel" id="sell-log-btn" onclick="sellLog()">Log sale</button>
+        <button class="btn-primary" id="sell-checkout-btn" onclick="sellCheckout()">Checkout</button>
       </div>
     </div>
   </div>
@@ -3028,6 +3028,7 @@ function renderTable() {
                 <span class="sale-channel">${chanLabel}</span>
                 ${priceHtml}
                 ${s.note ? `<span style="font-size:11px;color:var(--ink3)">${esc(s.note)}</span>` : ''}
+                ${s.stockChange ? `<span style="font-size:11px;color:${s.stockChange.error ? 'var(--red)' : 'var(--ink3)'}" title="Stock change from this sale">${esc(stockChangeLabel(s.stockChange))}</span>` : ''}
                 <button class="sale-del" onclick="openEditSaleModal('${p.id}','${s.id}')" title="Edit sale" style="color:var(--ink3);font-size:13px">✎</button>
                 <button class="sale-del" onclick="deleteSale('${p.id}','${s.id}')" title="Remove sale">×</button>
               </div>`;
@@ -4897,13 +4898,35 @@ function openSellModal() {
   document.getElementById('sell-modal').style.display = 'flex';
   sellLoadCatalog();
 }
+// Source, state and gallery % sit above the list and apply to the whole cart (David, Dec 5 2026).
+// Gallery sales carry no sales tax, so Gallery sets the tax to 0 and locks it; leaving Gallery
+// puts the default rate back.
 function onSellChannelChange() {
   const ch = document.getElementById('sell-channel').value;
-  document.getElementById('sell-state-field').style.display = ch === 'fair' ? '' : 'none';
-  document.getElementById('sell-pct-field').style.display = ch === 'gallery' ? '' : 'none';
   const gal = ch === 'gallery';
-  document.getElementById('sell-add-btn').style.opacity = gal ? '0.45' : '';
+  document.getElementById('sell-state-field').style.display = ch === 'fair' ? '' : 'none';
+  document.getElementById('sell-pct-field').style.display = gal ? '' : 'none';
   document.getElementById('sell-checkout-btn').style.opacity = gal ? '0.45' : '';
+  const rate = document.getElementById('sell-rate'), clr = document.getElementById('sell-rate-clear');
+  if (gal) { sellRate = 0; sellSet('session', SELL_K_RATE, 0); }
+  else if (onSellChannelChange._wasGal) { sellRate = null; sellSet('session', SELL_K_RATE, null); }
+  onSellChannelChange._wasGal = gal;
+  rate.value = sellCurRate(); rate.disabled = gal; clr.disabled = gal;
+  sellRetagCart();
+}
+function onSellStateChange() { sellRetagCart(); }
+function sellRetagCart() {
+  if (!sellCart.length) { renderSellCart(); return; }
+  const ch = document.getElementById('sell-channel').value;
+  const st = ch === 'fair' ? document.getElementById('sell-state').value : '';
+  sellCart.forEach(l => { l.channel = ch; l.state = st; });
+  sellSet('session', SELL_K_CART, sellCart);
+  renderSellCart();
+}
+function sellClearTax() {
+  sellRate = 0; sellSet('session', SELL_K_RATE, 0);
+  document.getElementById('sell-rate').value = 0;
+  renderSellCart();
 }
 function onSellRateChange() {
   const v = parseFloat(document.getElementById('sell-rate').value);
@@ -4963,34 +4986,66 @@ function sellCurrentLine(quiet) {
 }
 function sellResetPick() { sellPaintId = null; sellSize = null; document.getElementById('sell-price').value = ''; renderSellGrid(); renderSellPicked(); }
 
-// ── Log sale (no charge) ──
+// ── Log sale (no charge) ── logs every line in the cart (plus a finished pick not yet added),
+// then closes the window and shows what was logged and which stock count moved.
 async function sellLog() {
-  const line = sellCurrentLine(); if (!line || sellBusy) return;
-  const p = sellCurPainting();
-  if (line.size === 'original' && originalSold(p) && !confirm(`The original of "${p.title}" is already logged as sold. Log it again?`)) return;
+  if (sellBusy) return;
+  const pending = sellCurrentLine(true);
+  if (pending) { sellCart.push(pending); sellSet('session', SELL_K_CART, sellCart); sellResetPick(); renderSellCart(); }
+  if (!sellCart.length) { alert('Pick a painting and tap Add first.'); return; }
   const date = document.getElementById('sell-date').value || sellToday();
-  const saleData = { date, type: line.size, channel: line.channel, price: line.cents / 100, ...(line.state ? { state: line.state } : {}) };
-  if (line.channel === 'gallery') {
-    const pct = parseFloat(document.getElementById('sell-pct').value);
+  const gal = document.getElementById('sell-channel').value === 'gallery';
+  let pct = null;
+  if (gal) {
+    pct = parseFloat(document.getElementById('sell-pct').value);
     if (isNaN(pct) || pct <= 0 || pct > 100) { alert('Enter your gallery % (1–100).'); return; }
-    saleData.pct = pct; saleData.net = Math.round(line.cents * pct / 100) / 100;
   }
-  if (line.size !== 'original') saleData.decrementStock = true;
-  // Gallery print sales come out of the gallery's stock, not main print stock (Lambda decides by channel)
-  const galleryPrint = line.channel === 'gallery' && line.size !== 'original';
-  if (galleryPrint) saleData.galleryName = saleGalleryName();
+  for (const l of sellCart) {
+    const p = db.paintings.find(x => x.id === l.paintingId);
+    if (l.size === 'original' && p && originalSold(p) && !confirm(`The original of "${l.title}" is already logged as sold. Log it again?`)) return;
+  }
   sellBusy = true;
+  const btn = document.getElementById('sell-log-btn'); btn.disabled = true; btn.textContent = 'Logging…';
+  const done = [], failed = [];
   try {
-    const data = await api('POST', `/paintings/${p.id}/sales`, saleData);
-    (p.sales = p.sales || []).push(data.sale);
-    if (galleryPrint) gsApplySaleResult(data.galleryStock);
-    else if (line.size !== 'original' && p.stock) p.stock[line.size] = (p.stock[line.size] || 0) - 1;
-    render(); renderSellDefaults();
-    sellResetPick();
-    const gsNote = galleryPrint ? gsSaleNote(data.galleryStock, line.size) : '';
-    document.getElementById('sell-picked-sub').textContent = `Logged ${line.title} (${line.size})` + (gsNote ? ' — ' + gsNote : '');
-  } catch (e) { alert('Failed to log sale: ' + e.message); }
-  finally { sellBusy = false; }
+    for (const l of sellCart.slice()) {
+      const p = db.paintings.find(x => x.id === l.paintingId);
+      const saleData = { date, type: l.size, channel: l.channel, price: l.cents / 100, ...(l.state ? { state: l.state } : {}) };
+      if (l.channel === 'gallery') { saleData.pct = pct; saleData.net = Math.round(l.cents * pct / 100) / 100; }
+      const galleryPrint = l.channel === 'gallery' && l.size !== 'original';
+      if (l.size !== 'original') saleData.decrementStock = true;
+      if (galleryPrint) saleData.galleryName = saleGalleryName();
+      try {
+        const data = await api('POST', `/paintings/${l.paintingId}/sales`, saleData);
+        if (p) (p.sales = p.sales || []).push(data.sale);
+        if (galleryPrint) gsApplySaleResult(data.galleryStock);
+        else if (l.size !== 'original' && p?.stock) p.stock[l.size] = (p.stock[l.size] || 0) - 1;
+        done.push({ l, sc: data.sale?.stockChange });
+        sellCart.splice(sellCart.indexOf(l), 1); sellSet('session', SELL_K_CART, sellCart);
+      } catch (e) { failed.push({ l, msg: e.message }); }
+    }
+  } finally {
+    sellBusy = false; btn.disabled = false; btn.textContent = 'Log sale';
+  }
+  render(); renderSellDefaults(); renderSellCart();
+  const items = done.map(({ l, sc }) => `<li>${esc(l.title)} — ${l.size} — ${sellMoney(l.cents)}${sc ? ` <span style="color:var(--ink2)">· ${esc(stockChangeLabel(sc))}</span>` : ''}</li>`).join('');
+  if (!failed.length) {
+    closeModal('sell-modal');
+    sellEmptyCart();
+    sellBanner('ok', `<b>Logged ${done.length} sale${done.length === 1 ? '' : 's'}</b><ul>${items}</ul>`);
+  } else {
+    sellBanner('bad', `<b>${failed.length} not logged</b>` + (items ? `Logged:<ul>${items}</ul>` : '') +
+      `Still in the cart: ${failed.map(f => esc(f.l.title) + ' (' + esc(f.msg) + ')').join(', ')}`);
+  }
+}
+// One line on what a sale did to stock: "Phoenix Gallery large 2 → 1", "Home small 4 → 3"
+function stockChangeLabel(sc) {
+  if (!sc) return '';
+  const where = sc.where === 'home' ? 'Home' : sc.where;
+  if (sc.error) return `${where} ${sc.size}: stock not updated — fix by hand`;
+  if (sc.none) return `${where} had no ${sc.size} on record — nothing taken`;
+  if (sc.from == null) return `${where} ${sc.size} −1`;
+  return `${where} ${sc.size} ${sc.from} → ${sc.to}`;
 }
 
 // ── Cart ──
@@ -5000,7 +5055,6 @@ function sellNoCharge() {
   return true;
 }
 function sellAdd() {
-  if (sellNoCharge()) return;
   const line = sellCurrentLine(); if (!line) return;
   sellCart.push(line);
   sellSet('session', SELL_K_CART, sellCart);
@@ -5033,9 +5087,9 @@ function renderSellCart() {
   const t = sellTotals();
   document.getElementById('sell-cart-title').textContent = n ? `Cart · ${n}` : 'Cart';
   lines.innerHTML = n ? sellCart.map((l, i) => `
-    <div class="sell-line"><span class="lt">${esc(l.title)} <span style="color:var(--ink2)">· ${l.size}${l.channel === 'online' ? ' · online' : ''}</span></span>
+    <div class="sell-line"><span class="lt">${esc(l.title)} <span style="color:var(--ink2)">· ${l.size}${l.channel === 'online' ? ' · online' : l.channel === 'gallery' ? ' · gallery' : ''}</span></span>
       <span>${l.listCents != null && l.listCents !== l.cents ? `<span style="color:var(--ink3);text-decoration:line-through;margin-right:4px">${sellMoney(l.listCents)}</span>` : ''}${sellMoney(l.cents)}</span><button class="x" type="button" aria-label="Remove" onclick="sellRemove(${i})">×</button></div>`).join('')
-    : '<div style="color:var(--ink2);padding:4px 0">Empty — pick a painting and tap Add to cart.</div>';
+    : '<div style="color:var(--ink2);padding:4px 0">Empty — pick a painting and tap Add.</div>';
   document.getElementById('sell-totals').innerHTML = n
     ? `<span>Subtotal ${sellMoney(t.sub)} + tax ${sellMoney(t.tax)}</span><b>${sellMoney(t.tot)}</b>` : '';
   document.getElementById('sell-checkout-btn').textContent = n ? `Checkout ${sellMoney(t.tot)}` : 'Checkout';

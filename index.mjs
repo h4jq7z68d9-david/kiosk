@@ -631,16 +631,7 @@ async function registerComplete(body, cors) {
       if (e.name === 'ConditionalCheckFailedException') { already++; continue; }
       throw e;
     }
-    if (l.size !== 'original') try {
-      await dynamo.send(new UpdateCommand({
-        TableName: PAINTINGS_TABLE,
-        Key: { id: painting.id },
-        UpdateExpression: 'SET #stock.#sz = if_not_exists(#stock.#sz, :z) - :one',
-        ConditionExpression: 'attribute_exists(#stock)',
-        ExpressionAttributeNames: { '#stock': 'stock', '#sz': l.size },
-        ExpressionAttributeValues: { ':z': 0, ':one': 1 },
-      }));
-    } catch (e) { console.error('Register stock decrement failed', painting.id, e.name); }
+    if (l.size !== 'original') await noteStockChange(sale.id, await takePrintStock(painting.id, l.size, 'Register'));
     logged.push({ paintingId: painting.id, title: painting.title, size: l.size, price: l.cents / 100 });
   }
 
@@ -875,16 +866,7 @@ async function logOnlineOrder(order) {
         if (e.name === 'ConditionalCheckFailedException') { already++; continue; }
         throw e;
       }
-      try {
-        await dynamo.send(new UpdateCommand({
-          TableName: PAINTINGS_TABLE,
-          Key: { id: painting.id },
-          UpdateExpression: 'SET #stock.#sz = if_not_exists(#stock.#sz, :z) - :one',
-          ConditionExpression: 'attribute_exists(#stock)',
-          ExpressionAttributeNames: { '#stock': 'stock', '#sz': size },
-          ExpressionAttributeValues: { ':z': 0, ':one': 1 },
-        }));
-      } catch (e) { console.error('Online stock decrement failed', painting.id, e.name); }
+      await noteStockChange(sale.id, await takePrintStock(painting.id, size, 'Online'));
       logged++;
     }
   }
@@ -1207,6 +1189,39 @@ async function adminDeletePainting(id, cors) {
   return ok({ deleted: true }, cors);
 }
 
+// ── Stock change log (David, Dec 5 2026) ──
+// Every sale that takes a print out of stock records what changed on the sale row itself as
+// stockChange: { where: 'home' | <gallery name>, size, from, to } — or { where, size, none: true }
+// when there was nothing to take, or { where, size, error: true } when the write failed.
+// Admin shows it on the sale, so a count can always be traced back to the sale that moved it.
+async function takePrintStock(paintingId, size, logTag) {
+  try {
+    const r = await dynamo.send(new UpdateCommand({
+      TableName: PAINTINGS_TABLE,
+      Key: { id: paintingId },
+      UpdateExpression: 'SET #stock.#sz = if_not_exists(#stock.#sz, :z) - :one',
+      ConditionExpression: 'attribute_exists(#stock)',
+      ExpressionAttributeNames: { '#stock': 'stock', '#sz': size },
+      ExpressionAttributeValues: { ':z': 0, ':one': 1 },
+      ReturnValues: 'UPDATED_NEW',
+    }));
+    const to = Number(r?.Attributes?.stock?.[size]);
+    return Number.isFinite(to) ? { where: 'home', size, from: to + 1, to } : { where: 'home', size };
+  } catch (e) {
+    console.error(`${logTag} stock decrement failed`, paintingId, e.name);
+    return { where: 'home', size, error: true };
+  }
+}
+async function noteStockChange(saleId, change) {
+  if (!change) return;
+  try {
+    await dynamo.send(new UpdateCommand({
+      TableName: SALES_TABLE, Key: { id: saleId },
+      UpdateExpression: 'SET stockChange = :c', ExpressionAttributeValues: { ':c': change },
+    }));
+  } catch (e) { console.error('Stock change note failed', saleId, e.name); }
+}
+
 async function adminAddSale(paintingId, body, cors) {
   const { date, type, channel, price, pct, net, state } = body;
   if (!type || !channel || price == null) return err('Missing required fields', 400, cors);
@@ -1229,19 +1244,16 @@ async function adminAddSale(paintingId, body, cors) {
     let gs;
     try { gs = await reduceGalleryStock(paintingId, galleryName, type); }
     catch (e) { console.error('Gallery stock decrement failed', paintingId, galleryName, e.name, e.message); gs = { reduced: false, record: null, error: true }; }
+    const field = type === 'large' ? 'stockLg' : 'stockSm';
+    item.stockChange = gs.error ? { where: galleryName, size: type, error: true }
+      : !gs.reduced ? { where: galleryName, size: type, none: true }
+      : { where: galleryName, size: type, from: Number(gs.record[field]) + 1, to: Number(gs.record[field]) };
+    await noteStockChange(id, item.stockChange);
     return ok({ sale: item, galleryStock: { galleryName, ...gs } }, cors);
   }
   if (body.decrementStock === true && isPrint) {
-    try {
-      await dynamo.send(new UpdateCommand({
-        TableName: PAINTINGS_TABLE,
-        Key: { id: paintingId },
-        UpdateExpression: 'SET #stock.#sz = if_not_exists(#stock.#sz, :z) - :one',
-        ConditionExpression: 'attribute_exists(#stock)',
-        ExpressionAttributeNames: { '#stock': 'stock', '#sz': type },
-        ExpressionAttributeValues: { ':z': 0, ':one': 1 },
-      }));
-    } catch (e) { console.error('Sale stock decrement failed', paintingId, e.name); }
+    item.stockChange = await takePrintStock(paintingId, type, 'Sale');
+    await noteStockChange(id, item.stockChange);
   }
   return ok({ sale: item }, cors);
 }
@@ -1258,6 +1270,7 @@ async function adminUpdateSale(paintingId, saleId, body, cors) {
   if (prev?.syncedAt)  item.syncedAt  = prev.syncedAt;
   if (prev?.etsyReceipt) item.etsyReceipt = prev.etsyReceipt;   // Etsy sync fields
   if (prev?.etsyFees != null) item.etsyFees = prev.etsyFees;
+  if (prev?.stockChange) item.stockChange = prev.stockChange;   // stock change log
   if (state) item.state = state;
   if (channel === 'gallery') {
     item.pct = Number(pct);
@@ -2814,16 +2827,7 @@ async function logEtsyReceipt(receipt, idx, listingMap, origMap = {}) {
         if (e.name === 'ConditionalCheckFailedException') { already++; continue; }
         throw e;
       }
-      if (size !== 'original') try {
-        await dynamo.send(new UpdateCommand({
-          TableName: PAINTINGS_TABLE,
-          Key: { id: painting.id },
-          UpdateExpression: 'SET #stock.#sz = if_not_exists(#stock.#sz, :z) - :one',
-          ConditionExpression: 'attribute_exists(#stock)',
-          ExpressionAttributeNames: { '#stock': 'stock', '#sz': size },
-          ExpressionAttributeValues: { ':z': 0, ':one': 1 },
-        }));
-      } catch (e) { console.error('Etsy stock decrement failed', painting.id, e.name); }
+      if (size !== 'original') await noteStockChange(sale.id, await takePrintStock(painting.id, size, 'Etsy'));
       logged++;
       saleIds.push({ id: sale.id, cents: unitCents });
     }
