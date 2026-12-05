@@ -340,7 +340,7 @@ Sends and receives from Apple Mail on all devices.
 ## Favicon
 
 - Since Dec 4 2026: a square crop of *Yellow Umbrella* (the café, David's pick), cut from the print TIFF. Sizes: `favicon32.png`, `favicon96.png` (tab), `favicon180.png` and root `apple-touch-icon.png` (home screen), `favicon512.png`. The homepage and shop link all four with `?v=2`; other pages keep their 96/180 tags (same file names).
-- Admin keeps its own icon (`admin-icon.png`, 512). On David's iPhone, bookmarking the homepage showed the admin icon even after clearing Safari data; the 512 public icon is the attempted fix (unconfirmed).
+- Admin uses the same café icon since Dec 5 2026 (`admin-icon.png` 512, `admin-icon-192.png`, `admin-favicon96.png`, all `?v=2` in admin.html, the manifest and the SW precache). Reason: Safari on David's iPhone kept showing the old admin icon for homepage bookmarks even after clearing history (Chrome was correct), so both now match.
 - Both files in repo root, deployed to S3 via GitHub Actions
 - Tags added to all HTML files
 
