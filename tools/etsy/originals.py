@@ -5,7 +5,7 @@ Usage: python3 originals.py <originals.json> <out.json> [when_made]
 Each entry: { name, payload (for the `original` task), video (for the `video` task), image (Square scan URL) }.
 Price, quantity and box size are NOT set here: the `original` task takes them from the live site data.
 David's choices (Dec 3 2026): signed originals with a certificate of authenticity; sold works never listed; scan as the only photo for now, the painting's print video reused, At Gallery
-originals left out, same price as the site. Subject tags reuse listings.py META minus print-specific ones.
+originals left out, same price as the site (Dec 5 2026: site price + $200, set by the `original` task; large originals now included). Subject tags reuse listings.py META minus print-specific ones.
 """
 import ast
 import json
@@ -21,7 +21,9 @@ META = ast.literal_eval(_src[_start:_src.index('\n}\n', _start) + 2])
 SRC, OUT = sys.argv[1], sys.argv[2]
 WHEN_MADE = sys.argv[3] if len(sys.argv) > 3 else '2020_2026'
 TAXONOMY = {'Oil': 112, 'Acrylic': 106}   # Art & Collectibles > Painting > Oil / Acrylic (Etsy, Dec 3 2026)
-SHIPPING_PROFILE = 118161763517   # David's existing "Calculated Shipping" profile
+SHIPPING_PROFILE = 118161763517   # David's existing "Calculated Shipping" profile (small and medium boxes)
+LARGE_PROFILE = 322596723724      # "Original Paintings - Free US Shipping", fixed $0, US only (Dec 5 2026)
+SECTION = 61838096                # shop section "Original Paintings"
 READINESS = 1406482144457         # ready to ship, 1-3 days
 BOX_FITS = [(26, 22), (34, 28), (45, 35)]  # must match ETSY_ORIG_BOXES in index.mjs
 
@@ -51,10 +53,9 @@ for o in json.load(open(SRC))['originals']:
     if not fits(o['width'], o['height']):
         skipped.append((name, 'no standard box')); continue
     a, b = max(o['width'], o['height']), min(o['width'], o['height'])
-    if not (a + 5 <= 34 and b + 5 <= 28):
-        # David, Dec 3 2026: large originals stay off Etsy (the calculated USPS profile refuses the large box,
-        # Etsy has no real local pickup); they sell from the site through "contact the artist".
-        skipped.append((name, 'large: kept off Etsy')); continue
+    # Large originals (45 x 35 box): Etsy's calculated USPS profile refuses the box, so they use a fixed $0 US-only
+    # profile and David buys the label per sale (UPS Ground). The $200 Etsy markup covers it (David, Dec 5 2026).
+    large = not (a + 5 <= 34 and b + 5 <= 28)
     medium = o.get('medium') or 'Oil on Canvas'
     word = medium.split(' on ')[0].split()[0].capitalize()   # Oil / Acrylic
     w, h = o['width'], o['height']
@@ -64,14 +65,15 @@ for o in json.load(open(SRC))['originals']:
                "• Certificate of authenticity included",
                (f"• {w} × {h} in canvas, 1.5\" deep, framed" if 'canvas' in medium.lower() or ' on ' not in medium.lower() else f"• {w} × {h} in, framed"),
                "• One of a kind, packed and shipped by the artist from Kansas",
-               "• Shipping calculated at checkout"]
+               ("• Free shipping in the US" if large else "• Shipping calculated at checkout")]
     main = clean_desc(o.get('desc'))
     desc = (main + "\n\n" if main else '') + "\n".join(bullets)
     subj = [t for t in META.get(name, ('', []))[1] if 'print' not in t]
     tags = subj + ['original painting', f'{word.lower()} painting', 'framed wall art', 'one of a kind art', 'midwest art', 'kansas artist']
     tags = [t for t in dict.fromkeys(tags) if len(t) <= 20 and re.fullmatch(r"[a-z0-9 \-']+", t)][:13]
     listing = {'title': title, 'description': desc, 'who_made': 'i_did',
-               'shipping_profile_id': SHIPPING_PROFILE, 'readiness_state_id': READINESS,
+               'shipping_profile_id': LARGE_PROFILE if large else SHIPPING_PROFILE, 'readiness_state_id': READINESS,
+               'shop_section_id': SECTION,
                'tags': tags, 'is_supply': False, 'should_auto_renew': True}
     listing['taxonomy_id'] = TAXONOMY.get(word, 105)   # 105 = Painting
     y = int(o['year']) if str(o.get('year') or '').isdigit() else 2026
