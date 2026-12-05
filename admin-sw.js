@@ -5,9 +5,9 @@ const CACHE = 'dna-admin-v91';
 const SHELL = [
   '/admin.html',
   '/admin.webmanifest',
-  '/admin-icon.png',
-  '/admin-icon-192.png',
-  '/admin-favicon96.png',
+  '/admin-icon.png?v=2',
+  '/admin-icon-192.png?v=2',
+  '/admin-favicon96.png?v=2',
   'https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap',
 ];
 
