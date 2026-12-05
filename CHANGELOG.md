@@ -4,6 +4,16 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Completed This Session (Dec 4 2026, Instagram fixes)
+
+- **First scheduled post failed:** Meta answered "API access blocked" for every attempt (11:00). David reconnected from admin; a manual `{task:'instagram'}` run posted Umbrella, Reverie as a Reel. The tagging check still returns #10 (expected under Unified Login).
+- **Reels in 9:16:** `tools/etsy/reels.py` makes `reel-videos/<slug>.mp4` from `etsy-videos/` (1080 x 1920, silent AAC track; portrait and square center-cropped, the 8 landscape paintings whole on a blurred, enlarged copy, both David's picks). Catalog Reels use them; the deploy syncs `reel-videos/*.mp4`. Etsy videos unchanged.
+- **Failure email:** a scheduled run that posts nothing (failed, or not connected) emails `NOTIFY_EMAIL` with Meta's error and the reconnect step.
+- **Admin Post now:** `POST /admin/instagram/post-now` posts the next item at once (skips the 12 h guard), one run at a time via a `postlock` row; admin watches the Posted list when a video outlasts the request.
+- Lambda tests 624 pass; check and smoke pass.
+
+-----
+
 ## Completed This Session (Dec 4 2026, work-page footnote)
 
 - **Generator (`build-course.js`):** optional work-slide `note` (plain text, `*Title*` for italics) and `noteUrl` (links the italic title), rendered just above the image credit as `p.wnote`: two points under the main text (plate: 12.9px desktop / 13.9px phone), thin 2px navy rule at left (David picked it over a tinted box and book icons). Indexed for search. A side note, not a source: not listed in `sources.js` (David). `guideCss` 21, `plateCss` 4; all courses rebuilt.
