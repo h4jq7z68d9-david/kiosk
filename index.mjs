@@ -3226,6 +3226,7 @@ async function igPostNext({ force = false } = {}) {
   // Catalog posts alternate: after an image, the painting's video as a Reel (an image if the video fails).
   const lastCat = items.filter(i => i.id.startsWith('post_') && i.source === 'catalog' && !i.error).sort((a, b) => b.id.localeCompare(a.id))[0];
   const wantVideo = !!lastCat && (lastCat.kind || 'image') === 'image';
+  let lastErr = null;
   for (const p of pool.slice(0, IG_MAX_ATTEMPTS)) {
     const caption = igCatalogCaption(p, items.find(i => i.id === `tags_${p.id}`)?.tags || IG_TAGS[p.id]);
     try {
@@ -3240,9 +3241,21 @@ async function igPostNext({ force = false } = {}) {
     } catch (e) {
       // e.g. a painting outside Instagram's 4:5 to 1.91:1 shape; skipped for IG_REPEAT_DAYS, then tried again
       await log({ source: 'catalog', squareId: p.id, title: p.title, imgUrl: p.img || p.rawImg, caption, error: e.message, skip: true });
+      lastErr = e.message;
     }
   }
-  return { failed: 'catalog', tried: Math.min(pool.length, IG_MAX_ATTEMPTS) };
+  return { failed: 'catalog', tried: Math.min(pool.length, IG_MAX_ATTEMPTS), error: lastErr };
+}
+
+// A scheduled post that didn't go out emails David (Dec 4 2026: Meta dropped the connection without warning).
+async function igFailureEmail(r) {
+  if (!r || !(r.failed || r.skipped === 'not connected') || !NOTIFY_EMAIL) return;
+  const what = r.skipped === 'not connected' ? 'Instagram is not connected, so nothing was posted.'
+    : r.failed === 'upload' ? `Your uploaded post failed (attempt ${r.attempts}); it will be tried again at the next scheduled time.`
+    : 'Today\'s Instagram post did not go out.';
+  const body = [what, '', r.error ? `Meta said: ${r.error}` : '', '',
+    'If Meta says access is blocked or the token is invalid, reconnect: davidnicholsonart.com/admin.html, Instagram tab, Connect.'].filter((l, i, a) => l || a[i - 1]).join('\n');
+  try { await sendEmail({ to: NOTIFY_EMAIL, subject: 'Instagram post failed', body }); } catch (e) { console.error('Instagram failure email:', e.message); }
 }
 
 // ── Router ──
@@ -3266,8 +3279,11 @@ export const handler = async (event) => {
   // EventBridge Scheduler (twice a week) → post one Instagram item
   if (event && event.task === 'instagram-check') return await igCheck();
   if (event && event.task === 'instagram') {
-    const r = await igPostNext({ force: event.force === true }); // force: a manual test run from the Lambda console skips the 12 h guard
+    let r;
+    try { r = await igPostNext({ force: event.force === true }); } // force: a manual test run from the Lambda console skips the 12 h guard
+    catch (e) { r = { failed: 'run', error: e.message }; }
     console.log('Instagram:', JSON.stringify(r));
+    await igFailureEmail(r);
     return r;
   }
   const method = event.requestContext?.http?.method || event.httpMethod || 'GET';

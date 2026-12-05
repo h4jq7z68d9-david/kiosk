@@ -594,9 +594,11 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     };
     carouselBodies.length = 0;
     const rcv = await handler({ task: 'instagram' });
+    const mailBefore = sends((x) => x.name === 'SendEmailCommand').length;
     https.request = realReq;
     check(rcv.posted === 'catalog' && rcv.kind === 'video' && carouselBodies.some(b => b.get('video_url') === 'https://davidnicholsonart.com/reel-videos/johnson-drive-601-am.mp4'),
       `instagram: catalog alternates to the painting video ${JSON.stringify(rcv)}`);
+    check(sends((x) => x.name === 'SendEmailCommand').length === mailBefore, 'instagram: a successful post sends no email');
 
     // eligibility check reads the account and catalogs
     const chk = await handler({ task: 'instagram-check' });
@@ -607,6 +609,8 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     stubs.reset();
     const r4 = await handler({ task: 'instagram' });
     check(r4.skipped === 'not connected', 'instagram: no token means no post');
+    check(sends((x) => x.name === 'SendEmailCommand' && /Instagram post failed/.test(JSON.stringify(x.input))).length === 1,
+      'instagram: a run that posts nothing emails David');
   }
 
   // ── 9. Etsy originals (Dec 3 2026): draft at site price with box size, sync ends/relists/reprices, original sale logs as type original ──
