@@ -333,6 +333,9 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     stubs.table('dna-etsy').set(`task_${ts}`, { id: `task_${ts}`, action: 'property', payload: JSON.stringify({ listingId: 123, propertyId: 200, values: ['Blue'] }), createdAt: Date.now() });
     const pr = await get('/admin/etsy/task', { state: ts });
     check(pr.statusCode === 502 && /not one of our listings/.test(pr.body), `etsy property: a listing we did not create must be refused (got ${pr.statusCode})`);
+    stubs.table('dna-etsy').set(`task_${ts}`, { id: `task_${ts}`, action: 'sections', payload: JSON.stringify({ titles: ['x'.repeat(25)] }), createdAt: Date.now() });
+    const sc = await get('/admin/etsy/task', { state: ts });
+    check(sc.statusCode === 502 && /at most 24/.test(sc.body), `etsy sections: a title over Etsy's 24-character limit must be refused before calling Etsy (got ${sc.statusCode})`);
     stubs.table('dna-etsy').delete('tokens');
     check(fetched === 0, 'etsy: refused requests must not call Etsy');
     const tablesHit = new Set(sends((s) => s.input?.TableName).map((s) => s.input.TableName));

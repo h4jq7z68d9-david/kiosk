@@ -2408,7 +2408,8 @@ const ETSY_TASKS = {
   // Change fields on an existing listing. payload: { listingId, fields: { should_auto_renew, item_weight, ... } }
   async update(p) {
     const ALLOWED = ['should_auto_renew', 'item_weight', 'item_weight_unit', 'item_length', 'item_width', 'item_height',
-      'item_dimensions_unit', 'title', 'description', 'tags', 'shipping_profile_id', 'taxonomy_id', 'when_made', 'who_made'];
+      'item_dimensions_unit', 'title', 'description', 'tags', 'shipping_profile_id', 'taxonomy_id', 'when_made', 'who_made',
+      'shop_section_id'];
     if (!p?.listingId || !p?.fields || typeof p.fields !== 'object') throw new Error('update: missing listingId or fields');
     const fields = Object.fromEntries(Object.entries(p.fields).filter(([k]) => ALLOWED.includes(k)));
     if (!Object.keys(fields).length) throw new Error('update: no allowed fields');
@@ -2418,6 +2419,21 @@ const ETSY_TASKS = {
     });
     return { listingId: r.listing_id, state: r.state, changed: Object.keys(fields),
       should_auto_renew: r.should_auto_renew, item_weight: r.item_weight, item_weight_unit: r.item_weight_unit };
+  },
+  // Shop sections (Dec 5 2026: "Prints" and "Original Paintings"). payload: { titles: [..] } → each title's section id,
+  // creating any that don't exist yet. Empty sections stay hidden on the shop page.
+  async sections(p) {
+    const titles = Array.isArray(p?.titles) ? p.titles.map((t) => String(t).trim()).filter(Boolean) : [];
+    if (!titles.length || titles.some((t) => t.length > 24)) throw new Error('sections: titles (each at most 24 characters) required');
+    const shopId = await etsyShopId();
+    const have = (await etsyApi(`/shops/${shopId}/sections`)).results || [];
+    const out = {};
+    for (const t of titles) {
+      let sec = have.find((x) => x.title === t);
+      if (!sec) sec = await etsyApi(`/shops/${shopId}/sections`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ title: t }).toString() });
+      out[t] = { id: sec.shop_section_id, created: !have.includes(sec) };
+    }
+    return out;
   },
   // Read-only: a category's full subtree and its attributes (properties). payload: { nodeId }
   async taxonomy(p) {
