@@ -638,7 +638,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const realFetch = global.fetch, realReq = https.request;
     const calls = [];
     let receipts = [];
-    const etsyState = { 6001: { state: 'active', price: 60000 }, 6002: { state: 'active', price: 80000 }, 6003: { state: 'inactive', price: 50000 }, 6004: { state: 'draft', price: 70000 } };
+    const etsyState = { 6001: { state: 'active', price: 80000 }, 6002: { state: 'active', price: 80000 }, 6003: { state: 'inactive', price: 50000 }, 6004: { state: 'draft', price: 70000 } };
     const attrs = (avail, w, h) => ({ a: { name: 'Original Available', boolean_value: avail }, b: { name: 'Width', string_value: String(w) }, c: { name: 'Height', string_value: String(h) } });
     const items = [
       { id: 'SQA', item_data: { name: 'Apparition', variations: [] }, custom_attribute_values: attrs(true, 20, 24) },   // rate 1.25 → $600
@@ -682,9 +682,9 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     // draft: price and box come from the site data, not the payload
     const d1 = await runTask('original', { squareItemId: 'SQA', listing: { title: 'Apparition', price: 1, quantity: 9, readiness_state_id: 42 } });
     const sent = JSON.parse(calls.find((c) => c.m === 'POST').body);
-    check(d1.statusCode === 200 && sent.price === 600 && sent.quantity === 1 && sent.item_length === 34 && sent.item_width === 28 && sent.item_weight === 10 && sent.item_dimensions_unit === 'in',
-      `etsy original: draft must use site price, qty 1 and the medium box (got ${d1.statusCode} ${JSON.stringify(sent)})`);
-    check(et.get('orig_SQA')?.listingId === 6100 && et.get('orig_SQA')?.price === 600, 'etsy original: map row orig_SQA missing');
+    check(d1.statusCode === 200 && sent.price === 800 && sent.quantity === 1 && sent.item_length === 34 && sent.item_width === 28 && sent.item_weight === 10 && sent.item_dimensions_unit === 'in',
+      `etsy original: draft must use site price + $200, qty 1 and the medium box (got ${d1.statusCode} ${JSON.stringify(sent)})`);
+    check(et.get('orig_SQA')?.listingId === 6100 && et.get('orig_SQA')?.price === 800, 'etsy original: map row orig_SQA missing');
     const d2 = await runTask('original', { squareItemId: 'SQA', listing: {} });
     check(JSON.parse(d2.body).result?.skipped === true, 'etsy original: a second draft for the same painting must be skipped');
     const d3 = await runTask('original', { squareItemId: 'SQB', listing: {} });
@@ -708,8 +708,8 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const prices = calls.filter((c) => c.m === 'PUT').map((c) => [c.u.split('/').slice(-2)[0], JSON.parse(c.body).products[0].offerings[0]]);
     check(JSON.stringify(patches.sort()) === JSON.stringify([['6002', 'inactive'], ['6003', 'active']]),
       `etsy originals: expected At Gallery ended and returned painting relisted, got ${JSON.stringify(patches)}`);
-    check(prices.length === 1 && prices[0][0] === '6003' && prices[0][1].price === 550 && prices[0][1].quantity === 1,
-      `etsy originals: only the relisted one needed a new price ($550): ${JSON.stringify(prices)}`);
+    check(prices.length === 1 && prices[0][0] === '6003' && prices[0][1].price === 750 && prices[0][1].quantity === 1,
+      `etsy originals: only the relisted one needed a new price ($550 site + $200): ${JSON.stringify(prices)}`);
     check(et.get('orig_SQB').endedBySync === true && et.get('orig_SQC').endedBySync === false, 'etsy originals: endedBySync flags not kept');
     check(!patches.some(([id]) => id === '6004'), 'etsy originals: a draft must never be published or ended');
     // the site gets an Etsy link only for listings the sync saw live, never for At Gallery
@@ -720,7 +720,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(et.get('orig_SQD').state === 'draft' && et.get('orig_SQB').state === 'inactive', 'etsy originals: sync must record each listing state');
     // an original sold in admin ends its active listing
     stubs.table('dna-sales').set('s1', { id: 's1', paintingId: 'pA', type: 'original', price: 600 });
-    etsyState[6002].state = 'inactive'; etsyState[6003].state = 'active'; etsyState[6003].price = 55000;
+    etsyState[6002].state = 'inactive'; etsyState[6003].state = 'active'; etsyState[6003].price = 75000;
     calls.length = 0;
     await handler({ task: 'recurring' });
     const p2 = calls.filter((c) => c.m === 'PATCH').map((c) => c.u.split('/').pop() + ':' + JSON.parse(c.body).state);

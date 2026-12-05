@@ -2471,6 +2471,27 @@ const ETSY_TASKS = {
     }
     return out;
   },
+  // Find or create a fixed-price, US-only shipping profile by title (Dec 5 2026: originals ship free in the US; David
+  // buys the cheapest label per sale, usually UPS Ground). payload: { title, cost (dollars, default 0), minDays, maxDays,
+  // minProcessing, maxProcessing, postalCode }. Returns { id, created }.
+  async shipprofile(p) {
+    const title = String(p?.title || '').trim();
+    if (!title || title.length > 100) throw new Error('shipprofile: title required');
+    const shopId = await etsyShopId();
+    const have = ((await etsyApi(`/shops/${shopId}/shipping-profiles`)).results || []).find((x) => x.title === title);
+    if (have) return { id: have.shipping_profile_id, created: false };
+    const cost = Number(p.cost ?? 0);
+    const body = new URLSearchParams({
+      title, origin_country_iso: 'US', destination_country_iso: 'US',
+      primary_cost: cost.toFixed(2), secondary_cost: cost.toFixed(2),
+      min_processing_time: String(p.minProcessing ?? 3), max_processing_time: String(p.maxProcessing ?? 5),
+      processing_time_unit: 'business_days',
+      origin_postal_code: String(p.postalCode || '66205'),
+      shipping_carrier_id: '0', min_delivery_days: String(p.minDays ?? 2), max_delivery_days: String(p.maxDays ?? 7),
+    });
+    const r = await etsyApi(`/shops/${shopId}/shipping-profiles`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() });
+    return { id: r.shipping_profile_id, created: true };
+  },
   // Read-only: a category's full subtree and its attributes (properties). payload: { nodeId }
   async taxonomy(p) {
     const nodeId = Number(p?.nodeId);
@@ -2556,7 +2577,7 @@ const ETSY_TASKS = {
   // Create one draft listing for an ORIGINAL painting (Dec 3 2026). payload: { squareItemId, listing: {...createDraftListing
   // fields: title, description, tags, taxonomy_id, shipping_profile_id, readiness_state_id, who_made, when_made, materials...} }
   // Price, quantity (1), package size and weight are set here from the live originals data, never from the payload,
-  // so the Etsy price is the site price. Refused for an original that is not available, is at a gallery, already
+  // so the Etsy price is the site price + ETSY_ORIG_MARKUP. Refused for an original that is not available, is at a gallery, already
   // has a listing, or does not fit a standard box. Map row: orig_<squareItemId>.
   async original(p) {
     if (!p?.squareItemId || !p?.listing) throw new Error('original: missing squareItemId or listing');
@@ -2572,15 +2593,15 @@ const ETSY_TASKS = {
     const created = await etsyApi(`/shops/${shopId}/listings`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        ...p.listing, type: 'physical', quantity: 1, price: o.price,
+        ...p.listing, type: 'physical', quantity: 1, price: o.price + ETSY_ORIG_MARKUP,
         item_weight: box.lb, item_weight_unit: 'lb', item_length: box.l, item_width: box.w, item_height: box.h, item_dimensions_unit: 'in',
       }),
     });
     await dynamo.send(new PutCommand({ TableName: ETSY_TABLE, Item: {
       id: `orig_${p.squareItemId}`, listingId: created.listing_id, createdAt: new Date().toISOString(),
-      price: o.price, readinessStateId: p.listing.readiness_state_id ?? null,
+      price: o.price + ETSY_ORIG_MARKUP, readinessStateId: p.listing.readiness_state_id ?? null,
     } }));
-    return { listingId: created.listing_id, url: created.url, state: created.state, price: o.price, box };
+    return { listingId: created.listing_id, url: created.url, state: created.state, price: o.price + ETSY_ORIG_MARKUP, box };
   },
   // Read-only: what the originals sync would do right now, without doing it.
   async originalsync() { return await syncEtsyOriginals({ dryRun: true }); },
@@ -2659,13 +2680,16 @@ async function etsyCallback(q) {
 const ETSY_LOG_SINCE = Date.parse('2026-11-29T00:00:00Z') / 1000;   // shop opened with no sales; don't move earlier
 
 // ── Etsy originals (Dec 3 2026) ──
+// Etsy price = site price + ETSY_ORIG_MARKUP (David, Dec 5 2026): covers shipping, since originals ship free in
+// the US on Etsy (fixed $0 profile, labels bought per sale).
+const ETSY_ORIG_MARKUP = 200;
 // Standard boxes for framed originals (frame adds ~1" a side, 1.5" deep; 1.5-2" padding). A painting fits a box when
 // its long side + 5 and short side + 5 fit the box's length and width. Sizes and weights are estimates (David, Dec 3
 // 2026: canvases 1.5" deep, all framed in light wood); correct them here once a packed box is weighed.
 const ETSY_ORIG_BOXES = [
   { l: 26, w: 22, h: 6, lb: 7 },
   { l: 34, w: 28, h: 6, lb: 10 },
-  { l: 45, w: 35, h: 6, lb: 15 },
+  { l: 45, w: 35, h: 6, lb: 17 },   // 30 x 40 framed weighs 13.75 lb (David, Dec 5 2026) + box
 ];
 function etsyOrigBox(width, height) {
   if (!width || !height) return null;
@@ -2726,8 +2750,9 @@ async function syncEtsyOriginals({ dryRun = false } = {}) {
     let act = null;
     if (!available && l.state === 'active') act = { do: 'deactivate' };
     else if (available && l.state === 'inactive' && r.endedBySync) act = { do: 'reactivate' };
-    if (available && (l.state === 'active' || l.state === 'draft' || act?.do === 'reactivate') && o.price && etsyCents !== o.price * 100) {
-      act = { ...(act || {}), price: o.price };
+    const etsyPrice = o?.price ? o.price + ETSY_ORIG_MARKUP : null;
+    if (available && (l.state === 'active' || l.state === 'draft' || act?.do === 'reactivate') && etsyPrice && etsyCents !== etsyPrice * 100) {
+      act = { ...(act || {}), price: etsyPrice };
     }
     if (!act) {
       if (stateChanged && !dryRun) await dynamo.send(new PutCommand({ TableName: ETSY_TABLE, Item: { ...r, syncedAt: new Date().toISOString() } }));
