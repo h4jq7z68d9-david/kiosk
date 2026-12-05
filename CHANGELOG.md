@@ -4,6 +4,12 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Completed This Session (Dec 5 2026, online sale alert)
+
+- **"Got it" is shared across devices (David):** the new-online-sale alert's dismissed mark moved from per-device `localStorage` to `__config__.onlineSeen` in the paintings table. `PUT /admin/online-seen` (`adminSetOnlineSeen`) is a conditional `UpdateCommand` on that one field that never moves it backwards; `/admin/paintings` and `GET /admin/config` return it. admin.html takes the later of the shared and local marks, saves both on "Got it", and re-checks `/admin/config` on `visibilitychange` so an open device clears without a reload.
+
+-----
+
 ## Completed This Session (Dec 4 2026, site icon)
 
 - New site icon: square crop of *Yellow Umbrella* (David chose the café crop over Umbrella, Lime, Sunflower and others), from `For Printing/2025/Yellow Umbrella.tiff`; 32/96/180/512 sizes and root `apple-touch-icon.png`; icon tags added to `shop.html` (it had none).
