@@ -4,6 +4,16 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Completed This Session (Dec 5 2026, Etsy originals: markup, free US shipping, large originals)
+
+- **Etsy original price = site price + $200 (David):** `ETSY_ORIG_MARKUP` in index.mjs; the `original` draft task and `syncEtsyOriginals` both use it, so the existing 26 original drafts are repriced on the next sync. TurningArt originals stay at site + $100 (entered by hand).
+- **Large originals now on Etsy (reverses the Dec 3 decision):** new Etsy shipping profile **"Original Paintings - Free US Shipping"** (id 322596723724; fixed $0, US only, from 66205), made by the new `shipprofile` task. David buys the label per sale; UPS Ground via a discounted label is about $62–90 for a 30 x 40 in a 45 x 35 x 5 box (USPS Ground Advantage oversized is $113–266; a box past ~46 x 36 x 6 hits UPS Large Package pricing, ~$312). `originals.py` sends large originals to that profile with a "Free shipping in the US" bullet and sets `shop_section_id`. 45 x 35 box weight 15 → 17 lb (30 x 40 framed weighs 13.75 lb).
+- **Drafts created:** Blue Goose (4633204645, $1,100: framed photo, scan, frame-corner photo, video; photos in `etsy-photos/`), plus Beer Drinker, Evening Walkers, Yellow Umbrella, Umbrella Reverie, Side Street Suburbs ($1,100) and U.S. 380, A Walk in Blue and Green ($1,000), each with the scan and video. All unpublished: David reviews; framed photos still to come for the seven.
+- **Master record:** `iCloud Art Business/Paintings/Catalog/Painting Catalog.json` (private, kept out of this public repo because it holds buyers): one entry per Square painting (51), original status and sale, file locations, listing IDs, plus a size table (frame = canvas + 1 in, 2.25 in deep; weight measured only for 30 x 40, others estimated by area; standard box per size).
+- **TurningArt:** profile updated (website, bio from the official statement/bio, 8 exhibitions, CV link); Blue Goose submitted as piece 185796 (open edition, original $1,000, digital, all four partner platforms). TurningArt JPEGs (sRGB, full resolution) being written to `For Web/TurningArt/` from the For Printing TIFFs; square paintings skipped (TurningArt crops to 3:4).
+
+-----
+
 ## Completed This Session (Dec 5 2026, + Sale window and stock change log)
 
 - **+ Sale window layout (David):** Date, then Source / State / Gallery %, then search and the painting list, the picked painting and **Add** (was "Add to cart"), the cart, sales tax with a new **Clear** button, then Log sale and Checkout. Source and State apply to the whole cart (`sellRetagCart`). Gallery sets tax to 0 and locks it; leaving Gallery restores the default rate. Gallery items can now be added to the cart.
