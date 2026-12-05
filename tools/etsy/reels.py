@@ -1,0 +1,31 @@
+"""Instagram Reel copies of the Etsy painting videos (David, Dec 4 2026).
+
+etsy-videos/<slug>.mp4 -> reel-videos/<slug>.mp4: center-cropped to 9:16, 1080 x 1920, with a silent
+AAC track. The Etsy videos are left as they are. Run after video.py whenever a painting video is added
+or remade:  python3 tools/etsy/reels.py [slug ...]   (no slugs = every video missing or older than its source)
+"""
+import os, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SRC, DST = os.path.join(ROOT, 'etsy-videos'), os.path.join(ROOT, 'reel-videos')
+
+def make(src, out):
+    # crop the widest 9:16 window from the middle (ih*9/16 wide), then scale to 1080x1920
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', src, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo',
+                    '-vf', 'crop=trunc(ih*9/16/2)*2:ih,scale=1080:1920:flags=lanczos,setsar=1',
+                    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p', '-profile:v', 'high',
+                    '-c:a', 'aac', '-b:a', '64k', '-shortest', '-movflags', '+faststart', out], check=True)
+
+def main(slugs):
+    os.makedirs(DST, exist_ok=True)
+    names = [s + '.mp4' for s in slugs] or sorted(f for f in os.listdir(SRC) if f.endswith('.mp4'))
+    made = 0
+    for n in names:
+        src, out = os.path.join(SRC, n), os.path.join(DST, n)
+        if not slugs and os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(src):
+            continue
+        make(src, out); made += 1
+    print(f'{made} reel video(s) written to reel-videos/')
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

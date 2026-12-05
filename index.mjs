@@ -3142,9 +3142,10 @@ async function igPublishVideo(token, igUserId, videoUrl, caption) {
   return { mediaId: m.id, permalink };
 }
 
-// The painting's pan-and-zoom video made for Etsy (etsy-videos/<slug>.mp4; slug as tools/etsy/video.py names them).
+// The painting's pan-and-zoom video, as its 9:16 Reel copy with a silent track (reel-videos/<slug>.mp4, made from
+// etsy-videos/ by tools/etsy/reels.py; slug as tools/etsy/video.py names them).
 const igVideoSlug = (t) => String(t || '').toLowerCase().replace(/[:,']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const igVideoUrl = (p) => `https://davidnicholsonart.com/etsy-videos/${igVideoSlug(p.title)}.mp4`;
+const igVideoUrl = (p) => `https://davidnicholsonart.com/reel-videos/${igVideoSlug(p.title)}.mp4`;
 
 // One-time check (Lambda console: { task: 'instagram-check' }): can the API tag shop products on posts?
 async function igCheck() {

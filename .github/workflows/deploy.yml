@@ -59,6 +59,7 @@ jobs:
             --include "*.png" \
             --include "*.jpg" \
             --include "etsy-videos/*.mp4" \
+            --include "reel-videos/*.mp4" \
             --include "*.xml" \
             --include "*.txt" \
             --include "*.js" \

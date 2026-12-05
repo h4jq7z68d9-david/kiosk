@@ -595,7 +595,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     carouselBodies.length = 0;
     const rcv = await handler({ task: 'instagram' });
     https.request = realReq;
-    check(rcv.posted === 'catalog' && rcv.kind === 'video' && carouselBodies.some(b => b.get('video_url') === 'https://davidnicholsonart.com/etsy-videos/johnson-drive-601-am.mp4'),
+    check(rcv.posted === 'catalog' && rcv.kind === 'video' && carouselBodies.some(b => b.get('video_url') === 'https://davidnicholsonart.com/reel-videos/johnson-drive-601-am.mp4'),
       `instagram: catalog alternates to the painting video ${JSON.stringify(rcv)}`);
 
     // eligibility check reads the account and catalogs
