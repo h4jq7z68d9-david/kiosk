@@ -4,6 +4,15 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Completed This Session (Dec 5 2026, + Sale window and stock change log)
+
+- **+ Sale window layout (David):** Date, then Source / State / Gallery %, then search and the painting list, the picked painting and **Add** (was "Add to cart"), the cart, sales tax with a new **Clear** button, then Log sale and Checkout. Source and State apply to the whole cart (`sellRetagCart`). Gallery sets tax to 0 and locks it; leaving Gallery restores the default rate. Gallery items can now be added to the cart.
+- **Log sale logs the whole cart:** `sellLog` posts every cart line (plus a finished pick not yet added), then closes the window and shows the `#sell-return` banner listing each sale and its stock change. Failed lines stay in the cart. Previously it logged only the picked line and left the window open with a small gray note, which read as a failed sale.
+- **Stock change log:** `takePrintStock` (UpdateCommand with `ReturnValues: UPDATED_NEW`) and `noteStockChange` in index.mjs write `stockChange: { where: 'home' | gallery name, size, from, to }` (or `none` / `error`) onto the sale row for admin Log sale, gallery sales, Square register checkout, online order sync and Etsy sync. `adminUpdateSale` keeps it on edit. Admin shows it on each sale row (`stockChangeLabel`). Lambda tests added (630 pass).
+- **Phoenix Sunflower No. 1 (Dec 5 gallery sale):** gallery stock shows 1 large after the sale; no prior count was recorded and the server logged no error, so David went with the assumption that it was 2 → 1. No data changed.
+
+-----
+
 ## Completed This Session (Dec 5 2026, online sale alert)
 
 - **"Got it" is shared across devices (David):** the new-online-sale alert's dismissed mark moved from per-device `localStorage` to `__config__.onlineSeen` in the paintings table. `PUT /admin/online-seen` (`adminSetOnlineSeen`) is a conditional `UpdateCommand` on that one field that never moves it backwards; `/admin/paintings` and `GET /admin/config` return it. admin.html takes the later of the shared and local marks, saves both on "Got it", and re-checks `/admin/config` on `visibilitychange` so an open device clears without a reload.
