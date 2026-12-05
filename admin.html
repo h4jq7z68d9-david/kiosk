@@ -2433,6 +2433,7 @@ async function init() {
     db.printCostSmall = data.printCostSmall ?? 5;
     db.printCostLarge = data.printCostLarge ?? 12;
     db.irsRates = data.irsRates || {};
+    db.onlineSeen = data.onlineSeen || '';
     if (!db.paintings.some(p => p.title === 'Unknown')) {
       try {
         const up = await api('POST', '/paintings', { title: 'Unknown', year: new Date().getFullYear(), width: 1, height: 1, stock: { large: 0, small: 0 } });
@@ -2645,15 +2646,21 @@ async function runReport() {
 
 // ── New online sale alert ──
 // The Lambda logs paid gallery orders from Square on every /paintings load and stamps each row with
-// syncedAt. Show any rows newer than what this device last dismissed (per device: phone and desktop
-// each show it once).
+// syncedAt. Show any rows newer than the last "Got it". Since Dec 5 2026 that mark is shared: it lives on
+// __config__.onlineSeen (PUT /admin/online-seen), so one tap clears the alert on every device. localStorage
+// keeps a local copy so the alert stays gone on this device even if the save fails.
 const ONLINE_SEEN_KEY = 'dna-online-seen';
 let onlineAlertKey = '';
+function onlineSeenMark() {
+  let local = '';
+  try { local = localStorage.getItem(ONLINE_SEEN_KEY) || ''; } catch {}
+  const shared = db.onlineSeen || '';
+  return shared > local ? shared : local;
+}
 function renderOnlineAlert() {
   const el = document.getElementById('online-alert');
   if (!el) return;
-  let seen = '';
-  try { seen = localStorage.getItem(ONLINE_SEEN_KEY) || ''; } catch {}
+  const seen = onlineSeenMark();
   const fresh = [];
   for (const p of (db.paintings || [])) for (const s of (p.sales || [])) {
     if ((s.channel === 'online' || s.channel === 'etsy') && s.syncedAt && s.syncedAt > seen) fresh.push({ s, title: p.title });
@@ -2680,7 +2687,23 @@ function dismissOnlineAlert() {
   try { if (newest) localStorage.setItem(ONLINE_SEEN_KEY, newest); } catch {}
   document.getElementById('online-alert').style.display = 'none';
   onlineAlertKey = '';
+  if (newest) {
+    if (newest > (db.onlineSeen || '')) db.onlineSeen = newest;
+    api('PUT', '/online-seen', { seen: newest })
+      .then(r => { if (r && r.onlineSeen) db.onlineSeen = r.onlineSeen; })
+      .catch(e => console.error('Online alert: shared "Got it" not saved:', e));
+  }
 }
+// A device left open (phone home-screen app, desktop tab) picks up a "Got it" from another device when it
+// comes back to the front, without a full reload.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !sessionToken) return;
+  const el = document.getElementById('online-alert');
+  if (!el || el.style.display !== 'block') return;
+  api('GET', '/config').then(c => {
+    if (c && c.onlineSeen && c.onlineSeen > (db.onlineSeen || '')) { db.onlineSeen = c.onlineSeen; renderOnlineAlert(); }
+  }).catch(() => {});
+});
 
 function render() {
   renderOnlineAlert();

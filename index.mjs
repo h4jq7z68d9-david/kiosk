@@ -846,7 +846,7 @@ async function logOnlineOrder(order) {
   const idx = await regPaintingIndex();
   const date = new Date(paidAt).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
   const shipState = String(ship.shipment_details?.recipient?.address?.administrative_district_level_1 || '').toUpperCase().slice(0, 3);
-  const syncedAt = new Date().toISOString();   // admin.html shows a "new online sale" alert for rows newer than the device last dismissed
+  const syncedAt = new Date().toISOString();   // admin.html shows a "new online sale" alert for rows newer than the last "Got it" (__config__.onlineSeen)
   let logged = 0, already = 0, n = 0;
   const unmatched = [];
   for (const li of lineItems) {
@@ -1116,7 +1116,8 @@ async function adminGetPaintings(cors) {
   const printCostSmall = configRes.Item?.printCostSmall ?? 5;
   const printCostLarge = configRes.Item?.printCostLarge ?? 12;
   const irsRates = configRes.Item?.irsRates || {};
-  return ok({ paintings, rate, printCostSmall, printCostLarge, irsRates }, cors);
+  const onlineSeen = configRes.Item?.onlineSeen || '';
+  return ok({ paintings, rate, printCostSmall, printCostLarge, irsRates, onlineSeen }, cors);
 }
 
 async function adminAddPainting(body, cors) {
@@ -1278,7 +1279,29 @@ async function adminGetConfig(cors) {
     printCostSmall: res.Item?.printCostSmall ?? 5,
     printCostLarge: res.Item?.printCostLarge ?? 12,
     irsRates: res.Item?.irsRates || {},
+    onlineSeen: res.Item?.onlineSeen || '',
   }, cors);
+}
+
+// "Got it" on the new-online-sale alert, shared across devices (David, Dec 5 2026). Stores the newest
+// syncedAt David has dismissed on __config__.onlineSeen. UpdateCommand touches only that field, and the
+// condition keeps it from ever moving backwards (a stale device dismissing an older batch).
+async function adminSetOnlineSeen(body, cors) {
+  const seen = String(body?.seen || '');
+  if (!/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(seen)) return err('Invalid seen', 400, cors);
+  try {
+    await dynamo.send(new UpdateCommand({
+      TableName: PAINTINGS_TABLE,
+      Key: { id: '__config__' },
+      UpdateExpression: 'SET onlineSeen = :s',
+      ConditionExpression: 'attribute_not_exists(onlineSeen) OR onlineSeen < :s',
+      ExpressionAttributeValues: { ':s': seen },
+    }));
+  } catch (e) {
+    if (e.name !== 'ConditionalCheckFailedException') throw e;
+  }
+  const res = await dynamo.send(new GetCommand({ TableName: PAINTINGS_TABLE, Key: { id: '__config__' } }));
+  return ok({ onlineSeen: res.Item?.onlineSeen || '' }, cors);
 }
 
 // IRS mileage rates by year, set in admin Settings: { "2026": 0.70, ... }
@@ -3377,6 +3400,7 @@ export const handler = async (event) => {
       // Config
       if (method === 'GET' && path === '/admin/config')  return await adminGetConfig(cors);
       if (method === 'PUT' && path === '/admin/config')  return await adminUpdateConfig(b(), cors);
+      if (method === 'PUT' && path === '/admin/online-seen') return await adminSetOnlineSeen(b(), cors);
       if (method === 'GET' && path === '/admin/print-prices') return await adminGetPrintPrices(cors);
       if (method === 'PUT' && path === '/admin/print-prices') return await adminSetPrintPrice(b(), cors);
 
