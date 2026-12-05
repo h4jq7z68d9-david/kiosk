@@ -4,6 +4,13 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Completed This Session (Dec 4 2026, site icon)
+
+- New site icon: square crop of *Yellow Umbrella* (David chose the café crop over Umbrella, Lime, Sunflower and others), from `For Printing/2025/Yellow Umbrella.tiff`; 32/96/180/512 sizes and root `apple-touch-icon.png`; icon tags added to `shop.html` (it had none).
+- Open: David to check whether a homepage bookmark on his iPhone still shows the admin icon.
+
+-----
+
 ## Completed This Session (Dec 4 2026, Instagram fixes)
 
 - **First scheduled post failed:** Meta answered "API access blocked" for every attempt (11:00). David reconnected from admin; a manual `{task:'instagram'}` run posted Umbrella, Reverie as a Reel. The tagging check still returns #10 (expected under Unified Login).
