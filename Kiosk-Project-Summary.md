@@ -4,7 +4,7 @@
 
 **Where things live (one home per rule; David, Dec 6 2026).** When a rule changes, change it only in its home and tell David in one line which file was touched.
 - How Claude works in general (ask first, 2–3 directions, change only what's asked, confidence tags, writing style): David's claude.ai profile preferences. David edits these; Claude drafts the text.
-- Procedure (how to build, check, install, push): the skills. `dna-kiosk-conventions` for the site, `study-site-builder` plus a course builder for courses, `dna-voice-and-marketing` for any copy (descriptions, captions, statement, bio, ads).
+- Procedure (how to build, check, install, push): the skills. `dna-kiosk-conventions` for the site, `study-site-builder` plus a course builder for courses, `dna-voice-and-marketing` for any copy (descriptions, captions, statement, bio, ads), `dna-catalog-and-sales` for Square, Etsy, inventory, pricing and listings.
 - Current state (what's live, what's pending): this file. History: `CHANGELOG.md`.
 - Facts about David and his decisions: Claude's memory.
 - Project instructions: purpose and "read Start here" only.
@@ -147,6 +147,8 @@ https://david-nicholson-art.square.site/product/{slug}/{ITEM_ID}
 ```
 
 Slug = item name lowercased, non-alphanumeric replaced with hyphens. Lambda generates this automatically. (As of June 10 2026 the kiosk no longer routes visitors to this URL — QR/email point to davidnicholsonart.com; the Square store remains the commerce backend and `/products` still returns this `url` field.)
+
+Rules for pricing, tax, gallery and fair sales, new prints, Etsy and originals: the `dna-catalog-and-sales` skill. This section keeps only IDs and how the integration is wired.
 
 **Originals:** Excluded from API/kiosk by detecting single “Default Title” variation.
 
@@ -443,6 +445,11 @@ Voice, captions, hashtags, ads and spending rules: the `dna-voice-and-marketing`
 ### From December 5 2026 (originals, print cards)
 
 - [ ] **Claude: originals feed should re-check Etsy itself** (at most every 10 min) so a newly published Etsy original shows "buy on etsy" without waiting for an admin load. Touches index.mjs: branch, checks, David says push.
+- [ ] **Claude: Etsy attributes on future original drafts.** The `original` task doesn't set them yet; add them in code (values in `dna-catalog-and-sales`). Branch; push when David says.
+- [ ] **Large original drafts (7)** need David's framed photos before publishing; original drafts stay unpublished until he reviews them.
+- [ ] **SSD (ArtStorage):** when the copy-then-evict to `/Volumes/ArtStorage/Art Business` is done, verify file counts, then run the TurningArt JPEG conversion with `sips` on the Mac (full-res sRGB, skip squares, to `For Web/TurningArt`).
+- [ ] **David: weigh a framed 22x28** to refine the weight table.
+- [ ] **Later:** fill the master-record tags; drop-folder automation on the SSD; a Mac home-folder space audit.
 - [ ] **New prints:** fill Square Alt Text (literal) and a visible line only if David has one (no studio-note tool, David Dec 5).
 
 - [ ] **Steering cleanup (in progress, layout approved by David Dec 6 2026):** one home per rule, as in "Where things live" at the top. Done Dec 6: map added, Fable/Opus line removed, finished Pending items moved to CHANGELOG, project memory de-duplicated. Also done: style rules moved into `dna-kiosk-conventions`, Key Principles removed, page reference moved to `docs/site-pages.md`. Still to do: new five-line project instructions and any missing profile lines (David pastes); course handoff docs deleted once each course is live; confidence tags on voice calls still open.
