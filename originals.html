@@ -262,8 +262,8 @@ footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 64px 20
 #toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
 <link rel="stylesheet" href="/site-tokens.css?v=2">
-<link rel="stylesheet" href="/site-card.css?v=1">
-<script src="/art-card.js?v=4"></script>
+<link rel="stylesheet" href="/site-card.css?v=2">
+<script src="/art-card.js?v=5"></script>
 <link rel="stylesheet" href="/site-bar.css?v=5">
 <link rel="stylesheet" href="/site-chrome.css?v=33">
 <link rel="icon" type="image/png" sizes="96x96" href="favicon96.png">
@@ -420,7 +420,10 @@ function fillDelivery(p, info) {
   info.appendChild(foot);
 }
 
-ArtCard.init({ mediaKind: 'original', fillInfo: fillOriginalInfo });
+// Guard: if art-card.js has not loaded (e.g. mid-deploy) the grid still draws; taps just do nothing.
+if (window.ArtCard) ArtCard.init({ mediaKind: 'original', fillInfo: fillOriginalInfo });
+
+function openCard(i) { if (window.ArtCard) ArtCard.open(shown, i); }
 
 function contact() {
   window.location = 'mai' + 'lto:' + 'david@' + 'davidnicholsonart.com';
@@ -518,7 +521,7 @@ function renderList() {
 
       const media = document.createElement('div');
       media.className = 'card-media';
-      media.onclick = () => ArtCard.open(shown, i);
+      media.onclick = () => openCard(i);
       if (p.img) {
         const img = document.createElement('img');
         img.referrerPolicy = 'no-referrer';
@@ -537,7 +540,7 @@ function renderList() {
       const title = document.createElement('div');
       title.className = 'painting-title';
       title.style.cursor = 'pointer';
-      title.onclick = () => ArtCard.open(shown, i);
+      title.onclick = () => openCard(i);
       title.textContent = p.title;
       card.appendChild(title);
 
@@ -615,7 +618,7 @@ async function loadOriginals() {
     if (viewId) {
       history.replaceState(null, '', '/originals.html');
       const i = shown.findIndex(p => p.id === viewId);
-      if (i !== -1) ArtCard.open(shown, i);
+      if (i !== -1) openCard(i);
     }
   } catch {
     document.getElementById('list-wrap').innerHTML =

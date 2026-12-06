@@ -43,7 +43,7 @@
         '<button class="ac-edge" type="button" data-nav="1" aria-label="next painting">›</button>' +
       '</div>';
     document.body.appendChild(ov);
-    const full = el('div'); full.id = 'ac-full'; full.innerHTML = '<img alt="">';
+    const full = el('div'); full.id = 'ac-full'; full.innerHTML = '';
     document.body.appendChild(full);
 
     ov.addEventListener('click', e => {
@@ -51,13 +51,13 @@
       if (nav) { step(parseInt(nav.dataset.nav, 10)); return; }
       if (e.target.closest('.ac-close') || e.target === ov) close();
     });
-    full.addEventListener('click', () => full.classList.remove('on'));
+    full.addEventListener('click', () => { full.classList.remove('on'); full.innerHTML = ''; });
     // Swipe left/right on the card's image or the full view: next/previous picture of this painting (Dec 5 2026)
     onSwipe(ov.querySelector('.ac-main'), d => goMedia(d, false));
     onSwipe(full, d => goMedia(d, true));
     document.addEventListener('keydown', e => {
       if (!ov.classList.contains('on')) return;
-      if (full.classList.contains('on')) { if (e.key === 'Escape') full.classList.remove('on'); return; }
+      if (full.classList.contains('on')) { if (e.key === 'Escape') { full.classList.remove('on'); full.innerHTML = ''; } return; }
       if (e.key === 'Escape') close();
       else if (e.key === 'ArrowLeft' && !isTyping(e)) step(-1);
       else if (e.key === 'ArrowRight' && !isTyping(e)) step(1);
@@ -78,20 +78,33 @@
     target.addEventListener('click', e => { if (moved) { e.stopImmediatePropagation(); e.preventDefault(); moved = false; } }, true);
   }
 
-  // Step through this painting's media. In the full view only pictures are shown, so videos are skipped there.
-  function goMedia(d, picturesOnly) {
+  // Step through this painting's media (pictures and video), on the card or in the full view.
+  function goMedia(d, inFull) {
     const p = list[idx];
     if (!p || curMedia.length < 2) return;
-    let pos = curPos;
-    for (let n = 0; n < curMedia.length; n++) {
-      pos = (pos + d + curMedia.length) % curMedia.length;
-      if (!picturesOnly || curMedia[pos].type !== 'video') break;
-    }
-    showMedia(curMedia[pos], p);
-    if (picturesOnly) {
-      const fi = document.querySelector('#ac-full img');
-      fi.src = curMedia[pos].full || curMedia[pos].src;
-      fi.alt = curMedia[pos].alt || '';
+    const m = curMedia[(curPos + d + curMedia.length) % curMedia.length];
+    showMedia(m, p);
+    if (inFull) fillFull(m, p);
+  }
+
+  // Video: silent, looping, no browser controls (Safari's controls take over swipes); a tap pauses or resumes.
+  function makeVideo(m, p) {
+    const v = el('video');
+    v.src = m.src; v.playsInline = true; v.autoplay = true; v.muted = true; v.loop = true;
+    v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+    v.setAttribute('aria-label', 'video of ' + p.title + ' (tap to pause)');
+    v.addEventListener('click', e => { e.stopPropagation(); if (v.paused) v.play(); else v.pause(); });
+    return v;
+  }
+
+  // Full view shows whatever the card shows; tapping outside a video closes it.
+  function fillFull(m, p) {
+    const full = document.getElementById('ac-full');
+    full.innerHTML = '';
+    if (m.type === 'video') full.appendChild(makeVideo(m, p));
+    else {
+      const im = el('img'); im.referrerPolicy = 'no-referrer'; im.alt = m.alt || ''; im.src = m.full || m.src;
+      full.appendChild(im);
     }
   }
 
@@ -103,20 +116,15 @@
     const at = curMedia.indexOf(m);
     if (at !== -1) curPos = at;
     if (m.type === 'video') {
-      const v = el('video');
-      v.src = m.src; v.controls = true; v.playsInline = true; v.autoplay = true; v.muted = true; v.loop = true;
-      v.setAttribute('aria-label', 'video of ' + p.title);
-      main.appendChild(v);
+      main.appendChild(makeVideo(m, p));
     } else {
       const img = el('img');
       img.referrerPolicy = 'no-referrer';
       img.alt = m.alt || '';
       img.src = m.src;
       img.onclick = () => {
-        const full = document.getElementById('ac-full');
-        full.querySelector('img').src = m.full || m.src;
-        full.querySelector('img').alt = img.alt;
-        full.classList.add('on');
+        fillFull(m, p);
+        document.getElementById('ac-full').classList.add('on');
       };
       main.appendChild(img);
     }
