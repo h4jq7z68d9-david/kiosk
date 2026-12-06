@@ -174,8 +174,8 @@
     footEl.appendChild(b);
   }
 
-  // "Acrylic on Canvas" → "Acrylic on canvas"
-  function medium(m) { m = String(m || '').trim(); return m ? m.charAt(0).toUpperCase() + m.slice(1).toLowerCase() : ''; }
+  // "Acrylic on Canvas" → "acrylic on canvas" (the site is lowercase, David Dec 5 2026)
+  function medium(m) { return String(m || '').trim().toLowerCase(); }
 
   window.ArtCard = {
     init(o) { opts = o || {}; },
