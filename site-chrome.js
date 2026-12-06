@@ -272,7 +272,7 @@
       var wb = document.createElement('div');
       wb.className = 'menu-wheel';
       /* a real link (search engines follow it; Ctrl/Cmd-click opens the page), but a plain click opens the pop-up */
-      wb.innerHTML = '<a class="wheel-bubble" href="/study/color-wheel.html" aria-haspopup="dialog"><img src="/color-wheel-mark-96.png" alt="" width="20" height="20">color wheel</a>';
+      wb.innerHTML = '<a class="wheel-bubble" href="/study/color-wheel.html" aria-haspopup="dialog">color wheel</a>';
       panel.appendChild(wb);
       wb.querySelector('a').addEventListener('click', function (e) { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); setMenu(false); wheel.show(); });
     }
