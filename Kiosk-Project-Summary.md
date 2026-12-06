@@ -442,13 +442,22 @@ Voice, captions, hashtags, ads and spending rules: the `dna-voice-and-marketing`
 
 ## Pending — In Order of Priority
 
+### Photo and weigh batch (David, Dec 6 2026: in a couple of weeks, done together)
+
+David photographs prints and framed originals and weighs packages in one go; the Etsy and code steps follow from it.
+
+- [ ] **Claude: Etsy attributes on future original drafts.** The `original` task doesn't set them yet; add them in code (values in `dna-catalog-and-sales`). Branch; push when David says.
+- [ ] **Large original drafts (7)** need David's framed photos before publishing; original drafts stay unpublished until he reviews them.
+- [ ] **David: weigh a framed 22x28** to refine the weight table.
+- [ ] **David: photograph each print** (one plain, unedited photo per painting, named for the painting). Etsy requires one per listing; drafts can wait for them. Claude attaches them with the `image` task.
+- [ ] **David: weigh one packed 12x16** to replace the 1 lb 4 oz / 18x14x2 estimate on listings (calculated shipping).
+- [ ] **David: photograph at least one framed original on a wall** so originals get true-scale mockups like the prints (Dec 3 2026).
+- [ ] **David: weigh one packed medium box** to correct the estimated box weights in `ETSY_ORIG_BOXES`.
+
 ### From December 5 2026 (originals, print cards)
 
 - [ ] **Claude: originals feed should re-check Etsy itself** (at most every 10 min) so a newly published Etsy original shows "buy on etsy" without waiting for an admin load. Touches index.mjs: branch, checks, David says push.
-- [ ] **Claude: Etsy attributes on future original drafts.** The `original` task doesn't set them yet; add them in code (values in `dna-catalog-and-sales`). Branch; push when David says.
-- [ ] **Large original drafts (7)** need David's framed photos before publishing; original drafts stay unpublished until he reviews them.
 - [ ] **SSD (ArtStorage):** when the copy-then-evict to `/Volumes/ArtStorage/Art Business` is done, verify file counts, then run the TurningArt JPEG conversion with `sips` on the Mac (full-res sRGB, skip squares, to `For Web/TurningArt`).
-- [ ] **David: weigh a framed 22x28** to refine the weight table.
 - [ ] **Later:** fill the master-record tags; drop-folder automation on the SSD; a Mac home-folder space audit.
 - [ ] **New prints:** fill Square Alt Text (literal) and a visible line only if David has one (no studio-note tool, David Dec 5).
 
@@ -465,15 +474,11 @@ Voice, captions, hashtags, ads and spending rules: the `dna-voice-and-marketing`
 - [ ] **David: check one of the 8 retried video uploads** for a duplicate video.
 - [ ] **David: delete `For Printing/_to_delete/`** in iCloud (temporary 4000 px JPEGs used for the videos).
 - [ ] **Square text to check (David):** *Apparition*'s SEO text calls it "Dirt Road"; (prints are signed and dated, confirmed by David Nov 29).
-- [ ] **David: photograph each print** (one plain, unedited photo per painting, named for the painting). Etsy requires one per listing; drafts can wait for them. Claude attaches them with the `image` task.
-- [ ] **David: weigh one packed 12x16** to replace the 1 lb 4 oz / 18x14x2 estimate on listings (calculated shipping).
 - [ ] **Claude: after the first Etsy sale**, compare the recorded fees (`feeLines` on the `sync_etsy_<receiptId>` marker) with Etsy's order page.
 - [ ] **Claude: after the Tue Dec 8 11:00 run,** check the log and that the Reel shows in the Reels tab.
 - [ ] **Cross-post to the Facebook Page and Threads (David, Dec 4 2026):** API posts don't use the app's cross-post setting. Facebook Page: add Page posting permission to the DNA Posting login and reconnect once; each post also goes to the David Nicholson Art Page (videos as Facebook Reels). Threads: add the Threads use case and its own Connect in admin (separate sign-in; token refreshed about every 60 days by the scheduled run). One run posts to all three; a Facebook or Threads failure never blocks Instagram and the failure email names the platform; the Posted list shows all three. David adds the use cases (Claude gives steps) and signs in once for each. About one session.
 - [ ] **Instagram product tags — tabled, keep an eye on it (David, Dec 1 2026):** `{task:'instagram-check'}` returned "(#10) Application does not have permission" for `shopping_product_tag_eligibility` and `available_catalogs`: Unified Login configurations cannot request the shopping/catalog permissions. One app cannot hold both Unified and Facebook Login setups. Route if revisited: a throwaway Meta app on the Facebook Login setup to run the eligibility check first (the shop checks out on davidnicholsonart.com, which Meta's Aug 2023 change may block); only if eligible, move DNA Posting to Facebook Login and rebuild the connect step. Watch Meta's Unified Login changelog for shopping permissions.
 - [ ] **Originals on Etsy (David, Dec 3 2026):** live Dec 3 2026: `original` draft task (site price, qty 1, box size/weight from `ETSY_ORIG_BOXES`, map row `orig_<squareId>`), `originalsync` dry-run task, and the sync that runs with the Etsy order sync (ends a listing when the original is sold in admin, toggled off, or At Gallery; relists when it is back; keeps the price in step). Payloads: `tools/etsy/originals.py` (34 ready; Fast Eddy skipped, no standard box). Photos: the scan only, plus the painting's print video (David). Dec 3 2026: 26 drafts created (taxonomy Painting > Oil 112 / Acrylic 106; when_made by year), each with the Square scan and the print video. **Large originals (Dec 5 2026, reverses Dec 3):** Etsy refused the 45 x 35 x 6 box on the calculated USPS profile, so the 8 large originals use the fixed $0 US-only profile "Original Paintings - Free US Shipping" (322596723724); drafts created Dec 5. **Etsy price = site + $200** (`ETSY_ORIG_MARKUP`) for every original. Fast Eddy has no standard box. **Drafts stay unpublished until wall-photo mockups are added (David, Dec 3 2026):** David photographs a framed original on a wall, Claude places each painting at true scale and adds the mockup to its draft, then David reviews and publishes.
-- [ ] **David: photograph at least one framed original on a wall** so originals get true-scale mockups like the prints (Dec 3 2026).
-- [ ] **David: weigh one packed medium box** to correct the estimated box weights in `ETSY_ORIG_BOXES`.
 - [ ] **Later (Claude):** originals on Etsy, Saatchi details, sold-original alert. (Pinterest automation dropped by David, Dec 1 2026.)
 - [ ] **Study courses as ebooks (David, Dec 1 2026; low priority):** export the art history and technique courses to EPUB for Apple Books. Plan: a script that builds the book from the course data (text, images, credits, sources) in a reflowing layout (not a copy of the plate viewer), plus cover, title page, contents, and credits/sources at the back. Check image licences before selling (public domain fine; CC BY / BY-SA diagrams need credit as their licences require). Apple Books publishes directly; ISBN not required (Likely). One book with all the courses (David). Open decision: free or paid.
 - [ ] **GA4 key events (David, Dec 1 2026):** GA shows 0 key events and $0 revenue for the last year (checkout happens on Square). Send a GA event on Buy / checkout clicks (and on the return from Square checkout, if one exists) and mark it a key event, so traffic sources can be compared by sales, not just visits. Also: tag the Instagram bio link with `utm_source=instagram&utm_medium=bio`.
