@@ -434,17 +434,9 @@ All tables: PAY_PER_REQUEST, us-east-1.
 
 -----
 
-## Marketing and Social (David, Dec 1 2026)
+## Marketing and Social
 
-Claude does the marketing legwork (Instagram, analytics, ads) under these rules:
-
-- **Goal:** sales of prints and originals. Followers and traffic matter only as a route to sales.
-- **Spending:** every spend needs David's yes first (launching a campaign, raising a budget, adding a payment method). Budgets: Google Ads about $60/month today; Meta no more than about $60/month. Ad accounts carry a hard spending limit that David sets.
-- **Voice:** plain captions, the work and its title, no hype, nothing that reads like AI. No site plug in catalog captions.
-- **What counts as working:** sales by source, once GA tracks sales (Pending); until then, visits and engagement.
-- **Show announcements:** yes, whenever there is a show; David drops the announcement into the Instagram queue. No separate automated reminder or tracking, since shows are few.
-- **Not automated at current volume:** thank-you emails (a handwritten note goes in each package). Revisit if online sales grow.
-- **Dropped:** Pinterest (manual pins brought about 5 visits in a year; no plans for ads there).
+Voice, captions, hashtags, ads and spending rules: the `dna-voice-and-marketing` skill (moved there Dec 6 2026).
 
 ## Pending — In Order of Priority
 

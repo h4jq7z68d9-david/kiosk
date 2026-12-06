@@ -17,13 +17,7 @@ All are currently single-file with no framework. **This is how they were first b
 
 ### Artist Style & Bio
 
-**Style label:** "Regionalist Pop" — David's chosen term for use at art fairs and in conversation. Regionalist subject matter (everyday Midwestern places and people, vernacular scenes) combined with Pop Art's visual language and color confidence. Work is representational but not realistic — forms are distilled and simplified, color is observed then intensified.
-
-**About statement (index.html + meta descriptions):**
-> david nicholson is a kansas-based regionalist pop painter working from observation, using distilled, simplified compositions and color to express and reinterpret
-
-**Meta description (og:description + twitter:description):**
-> Kansas-based regionalist pop painter working from observation. Prints available online and at art fairs across the KC area.
+Statement, bio, the live about line, the search/share description and the "Regionalist Pop" label: the `dna-voice-and-marketing` skill (moved there Dec 6 2026).
 
 -----
 
