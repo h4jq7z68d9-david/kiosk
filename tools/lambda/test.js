@@ -636,7 +636,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
   // ── 8b. Facebook Page and Threads cross-posting (Dec 6 2026) ──
   {
     stubs.reset();
-    stubs.secretValues['dna/meta'] = { appId: 'meta-app-test', appSecret: 'meta-secret-test', configId: 'cfg-test', threadsAppId: 'th-app', threadsAppSecret: 'th-secret', fbPageId: 'PG1', fbPageToken: 'page-token', fbPageName: 'David Nicholson Art' };
+    stubs.secretValues['dna/meta'] = { appId: 'meta-app-test', appSecret: 'meta-secret-test', configId: 'cfg-test', threadsAppId: 'th-app', threadsAppSecret: 'th-secret' };
     const ig = stubs.table('dna-instagram');
     const A = { token: ENV.ADMIN_TOKEN };
     const realFetch = global.fetch;
@@ -681,6 +681,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     await handler(event('POST', '/admin/instagram/connect', A));
     const st = [...ig.keys()].find(k => k.startsWith('pending_')).slice(8);
     await handler(event('GET', '/admin/instagram/callback', { query: { state: st, code: 'c' } }));
+    check(ig.get('tokens')?.fbPageId === 'PG1' && ig.get('tokens')?.fbPageToken === 'page-token', 'facebook: the Page comes with the Instagram login');
     // Threads connect and callback
     const tc = JSON.parse((await handler(event('POST', '/admin/threads/connect', A))).body);
     check(/^https:\/\/threads\.com\/oauth\/authorize\?/.test(tc.url) && /client_id=th-app/.test(tc.url) && /threads_content_publish/.test(tc.url), `threads: connect url ${tc.url}`);
