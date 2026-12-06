@@ -23,7 +23,7 @@ Style rules that apply to every visible change (David, Oct 2026): left-aligned b
 |URL                                                 |Purpose                                                                                      |
 |----------------------------------------------------|---------------------------------------------------------------------------------------------|
 |<https://davidnicholsonart.com>                     |Main entry point / homepage (index.html) — primary public site                               |
-|<https://davidnicholsonart.com/gallery.html>        |Public print gallery with cart + checkout                                                    |
+|<https://davidnicholsonart.com/gallery.html>        |Public print gallery with cart + checkout. **Dec 5 2026:** card text is the Square description (a short line in David's words, often blank); image alt, print-page share text and `feed.xml` use the Square custom attribute **Alt Text** (`alt` on `/products`). Fill Alt Text for every new print in Square|
 |<https://davidnicholsonart.com/shop.html>           |LEGACY — archived dark-theme gallery; noindexed, banner links to gallery.html. Do not update.|
 |<https://davidnicholsonart.com/originals.html>|Originals (Dec 3 2026): image grid; available works show price, then stacked "local delivery" (opens a card; its "contact the artist" emails David, who replies with a Square purchase link) and "buy on etsy" (only while the Etsy listing is live, from `etsyUrl` on `/originals`); sold works (Square `Original Available` off, not At Gallery) shown faded with a "sold" tag; At Gallery originals hidden|
 |<https://davidnicholsonart.com/shipping.html>       |Shipping & returns info                                                                      |
@@ -693,6 +693,12 @@ Claude does the marketing legwork (Instagram, analytics, ads) under these rules:
 - **Dropped:** Pinterest (manual pins brought about 5 visits in a year; no plans for ads there).
 
 ## Pending — In Order of Priority
+
+### From December 5 2026 (originals, print cards)
+
+- [ ] **Claude: originals feed should re-check Etsy itself** (at most every 10 min) so a newly published Etsy original shows "buy on etsy" without waiting for an admin load. Touches index.mjs: branch, checks, David says push.
+- [ ] **Shared card redesign for prints and originals (David picked direction 3):** one card on gallery.html and originals.html; media strip inside the card (painting, framed or wall photo, video from `etsy-videos/`) that never jumps to another painting; arrows on the card's edges move between paintings; no Etsy button on prints. Next step: mockups of Fast Eddy (print) and Blue Goose (original) for David's approval before building.
+- [ ] **New prints:** fill Square Alt Text (literal) and a visible line only if David has one (no studio-note tool, David Dec 5).
 
 - [ ] **FIRST next session — streamline the steering (David, Dec 1 2026 voice call):** review where the working rules live and remove duplicates. Recommendations to work through with David:
   - Each rule in one place: general "how Claude works" rules in David's claude.ai profile preferences (David edits these; Claude cannot), project-specific procedure (skills to load, push/install rules, course pipeline) in the project instructions or this doc. David runs everything the way he runs this project; for now the work stays in this project.

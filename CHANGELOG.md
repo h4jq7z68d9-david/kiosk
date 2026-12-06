@@ -4,6 +4,16 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Completed This Session (Dec 5 2026, Blue Goose Etsy link, print descriptions, Alt Text)
+
+- **Blue Goose "buy on etsy" (fixed):** the listing was published on Etsy after the 4:23 pm sync, which had stored `state: draft`; `orig_QSTD7GD3DI4ATSS2F46OCM3T` in dna-etsy set to `active` by hand, and the button now shows. Root cause: `syncEtsyOriginals` only runs on admin load (inside the 8 s cap), so a listing published on Etsy shows on the site only after the next admin load (see Pending).
+- **Print descriptions rewritten with David (project doc `claude/print-descriptions-draft.md`):** the visible description is now only what the picture can't say (place, when, why, what caught his eye) in David's words; blank when there's nothing. 19 of 51 have a line, 32 are blank. Researched eight artists' sites first (facts only, series boilerplate, literal, or personal story; literal text only in alt).
+- **New Square custom attribute "Alt Text"** (STRING, items, key `alt_text`, definition WM2O3RAEM3KK3ES66L523ISY): a literal description of each painting, written for all 51 and checked against each image. `buildProductList` returns it as `alt`; gallery image alt, `prints/*.html` meta/OG description (`generate-prints.js`) and `feed.xml` read `alt` first, then the description. Square descriptions (`description_html`) updated for all 51; all verified from the live `/products` feed.
+- **Not changed:** Etsy listing descriptions (David: leave as is); Square Online's `ecom_seo_data.page_description` still holds the older SEO text (only used by the Square Online store).
+- **Deploy order note:** the workflow builds `prints/*.html` before the Lambda deploy, so a change to `/products` fields only reaches the print pages on the following deploy.
+
+-----
+
 ## Completed This Session (Dec 5 2026, Etsy originals: markup, free US shipping, large originals)
 
 - **Etsy original price = site price + $200 (David):** `ETSY_ORIG_MARKUP` in index.mjs; the `original` draft task and `syncEtsyOriginals` both use it, so the existing 26 original drafts are repriced on the next sync. TurningArt originals stay at site + $100 (entered by hand).
