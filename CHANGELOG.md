@@ -4,6 +4,91 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Moved from Pending (Dec 6 2026, steering cleanup)
+
+Finished items taken out of the steering doc's Pending list, grouped by their old heading.
+
+### From December 5 2026 (originals, print cards)
+
+- [x] **Shared card redesign for prints and originals** (live Dec 5 2026; see CHANGELOG).
+- [x] **New card on the iPhone:** David checked; previous/next painting taps work (Dec 5 2026).
+- [x] **Swiping on the card on the iPhone:** David checked, smooth (Dec 5 2026).
+- [x] **Study carousel on iPhone:** confirmed working by David on a real iPhone (Nov 27 2026).
+- [x] **Admin date filters on phones:** David checked; works as is (Nov 27 2026).
+- [x] **Admin home-screen icon re-added and Oct 31 receipt re-attached** (David, Nov 27 2026).
+- [x] **Gallery on phones (≤600px):** David decided phones stay centred (Nov 27 2026).
+
+### From November 29 2026 (Etsy connect)
+
+- [x] **Etsy Seller App connected** (Nov 29 2026). Plan and order of work: the Claude Doc "Handover - Etsy and Instagram Automation (Nov 25 2026)".
+- [x] **Square feed check, Etsy AI-photo rules, Kansas tax** (Nov 29): Merchant Center and Pinterest read the Lambda `feed.xml` (built live from Square); Facebook/Instagram use Square's own Meta link; Etsy collects Kansas tax as marketplace facilitator.
+- [x] **All 51 Etsy drafts created** (Nov 29 2026): mockup crop, door mockup, scan; auto-renew; 20 oz.
+- [x] **Drafts published** by David (Nov 29 2026). Each still needs his real print photo before Etsy's early-2027 enforcement; Claude attaches photos with the `image` task.
+- [x] **Etsy videos on all 51 drafts** (Nov 29 2026).
+- [x] **`dna-kiosk` Lambda raised to 512 MB / 30 s** by David (Nov 29 2026).
+- [x] **Etsy orders into the admin sales log, with fees** (Nov 29 2026; see CHANGELOG).
+- [x] **Titles, Giclée category, attributes on all 51 listings** (Nov 29 2026).
+- [x] **Square-to-Etsy for new items (Dec 1 2026, David):** no runner; Claude does the Etsy steps in the same session whenever a print is added to Square with Claude.
+- [x] **Instagram first scheduled run (Fri Dec 4 2026):** failed with "API access blocked" (Meta dropped the connection); David reconnected from admin and a manual run posted the Umbrella, Reverie Reel. It plays but did not show in the Reels tab, so catalog Reels moved to 9:16 copies (`reel-videos/`), with a failure email and admin Post now (branch `instagram-reel-videos`).
+
+### From November 25 2026 (technique courses on the plate viewer)
+
+- [x] **Technique courses on the plate viewer pushed to main Nov 25 2026.** Note for later sessions: `smoke.js` cannot launch Chromium in the Mac sandbox (run it on a cloud copy of the built site), and pushes go from a cloud clone because the Mac sandbox has no GitHub credentials.
+- [x] **Captions:** every technique slide image now has a two-line caption (`cap` on all 48 slides, Nov 25 2026); full citations stay on the credits page.
+- [x] **iCloud bundles match the repo** (Nov 27 2026): every course's `Public Study Site/` (Neoclassicism and Rococo: the two `Public Study Site - Mode 2 - …` folders; Japonisme: new `Public Study Site/`) now holds the repo's data, credits, sources, redirects, settings and `img/`. Replaced or unused files moved to `unused/superseded-2026-11-27/`, nothing deleted. Re-sync after any course push.
+
+### From November 24 2026 (High Renaissance thinning pilot + plate viewer)
+
+- [x] **High Renaissance thinning pilot and plate viewer pushed to main Nov 24 2026** (a6946f5, deploy green). Nine dropped pages and the moved pages redirect through stubs.
+- [x] **Plate viewer rollout complete Nov 27 2026:** every art history course is on the plate viewer at 7 works (Japonisme, Post-Impressionism, and Fauvism and Early Expressionism were the last three).
+
+### From November 19 2026 (image rights; public courses move here)
+
+- [x] **David: Search Console → Image Metadata → Validate fix** (done Nov 27 2026) (creator/copyrightNotice/license warnings on high-and-low-key and theme-local pages; fix live Nov 19).
+- [x] **Gutenberg re-check, Composition plates** (Nov 27 2026): Gutenberg is back; the plate pages carry only the eBook's general licence line, no rights statement for the images, so `licenseUrl` and `copyrightNotice` stay null (same rule as the 52 below). 10 Gutenberg plates remain after thinning. The Brooklyn Hiroshige entry already points at a working record.
+- [x] **Skill text** (Nov 27 2026): ownership text was already in all three course skills; the Fable/Opus split (study-site-builder, dna-kiosk-conventions) and the Chrome lecture-search line (art-history-course-builder) proposed to David as skill updates.
+- [x] **Project instructions** updated by David: this project runs the public courses end to end (confirmed Nov 27 2026).
+
+### Process and tooling backlog (David, Nov 6 2026) — not started
+
+- [x] **`tools/site/check.js`** (built Nov 6 2026) — static check over every `*.html` and every built course: each image and local link resolves; `<title>`, canonical and `og:*` unique and present; JSON-LD parses; every `sitemap.xml` URL exists and every page is in the sitemap; no `?v=` string older than the current `V` in `build-course.js` / `site-chrome` version; banned phrases ("Week N", "Free study guide", authorship lines); every `work` slide with `look` has 2 to 5 bullets (3 to 5 until Nov 18 2026); every image key has a credits entry; course images ≤ 1600 px long edge. Run after every build; fail loudly. Site-wide from the start, not study-only.
+- [x] **`tools/site/smoke.js`** (built Nov 6 2026) — headless Chromium (GA blocked) at 1440 and 390 px over index, gallery, originals, shipping, study.html, show pages and one page per course: 0 console errors, no sideways scroll, site menu opens, Prev/Next pinned on phones in courses, hero fits on index; writes the two screenshots David reviews. Same script every time; its output is the report.
+- [x] **Shared chrome for the main pages** (built Nov 6 2026, branch `shared-chrome`) — the 10 main pages (index, gallery, originals, shipping, varied-readings, five show pages; shop excluded as legacy) now draw their bar from `site-bar.js` and take their tokens from `site-tokens.css` + `site-bar.css`; the inline `:root` and every `nav`/`.nav-*` rule is gone from each page. Index keeps its own look via `<nav data-chrome-nav data-ig="pill" data-cart="off">` (the pill + hidden note live in `site-bar.js`/`.css`). Gallery's cart click opens the cart in place through an `openCart()` hook. Page-specific styles stay inline. A bar/tokens bump still means updating `?v=` on these 10 pages + `study.html` by hand; `check.js` fails on a stale one.
+- [x] **Course registry** (built Nov 6 2026, branch `course-registry`) — `tools/study/courses.json` (lane, order, name, label, dates, card image + text per course) is the one place a course is listed. `node tools/study/build-registry.js` writes the `STUDY` array into `site-chrome.js` (between `/* STUDY:START */` … `/* STUDY:END */`) and the cards + JSON-LD into `study.html` (between `<!-- COURSES:START -->` … `<!-- COURSES:END -->`); technique "N parts" (was "course · N parts" until Nov 10 2026) is counted from the data. When `site-chrome.js` changes it bumps `V.chrome` in `build-course.js` and the `?v=` in every `.html` in the repo itself (a named list missed `study/color-wheel.html`), then says to rebuild every course. `--check` (run by `check.js`) fails on a stale output, a settings file missing from the registry, a registry slug with no settings file, or a missing card image. Installing a course is now: add one registry entry → run the script → rebuild courses. **`study-site-builder` §9 still describes the two hand edits — David to update the skill.**
+- [x] **`tools/study/install-course.js <slug>`** (built Nov 6 2026, branch `install-tooling`) — §9.1–9.8 as one command: `--bundle <folder> --lane art-history|technique --name --label --card-img [--dates] [--after <slug> | --first] [--force] [--trailer …]`. Branch `install-<slug>` → copy bundle + settings → resize images (python3 + Pillow, ≤1600 px, q85) → build the course → add the registry entry and run `build-registry.js` → rebuild every course → `check.js <slug>` → `smoke.js <slug>` → commit on the branch. Stops at the first failed step; never pushes. Held works, retired pages and handoff-approved generator changes (§9.3) are done by hand before running it. Placement in the lane: last by default, `--after <slug>` or `--first` for date order. `--force` (re-install) clears the previous install folder and course home page first, so dropped works/pages/images do not survive, and updates the registry entry from any registry flags passed (Nov 6 2026).
+- [x] **Split this document** (Nov 6 2026) — `Kiosk-Project-Summary.md` is current state only (Start here, What's Live, infrastructure, Pending, setup notes, contacts); every "Completed This Session" and "Previously Completed" block moved, unchanged, to `CHANGELOG.md`, newest first. New session blocks go at the top of `CHANGELOG.md`.
+- [x] **Lambda route tests** (built Nov 6 2026) — `tools/lambda/test.js` runs the real `index.mjs` handler with every `@aws-sdk/*` import swapped for an in-memory stub (`tools/lambda/hooks.mjs` + `aws-stubs.mjs`) and `https.request` replaced by a fake Square; no SDK, credentials or network. Asserts: no token → 401 on all 38 `/admin/*` + 19 `/admin/jill/*` route patterns with no table touched; `JILL_TOKEN` rejected on every `/admin/*` route and `ADMIN_TOKEN` on every `/admin/jill/*` route; `/checkout` and `/cart` send exactly `SQUARE_LOC` and never `LHXVQB0QCW9R1` even when the client injects it (and the id must not appear in `index.mjs`); a gallery print sale writes one conditional decrement to `dna-gallery-stock` and nothing to `dna-paintings` (fair sale: the reverse; zero stock: `reduced:false`, never negative). 262 assertions; `check.js` runs it and fails on any failure.
+- [x] **Service-worker bump automated** (Nov 6 2026) — `deploy.yml` stamps the cache name from a content hash; no manual bump. `check.js` verifies the step exists and `node --check`s `index.mjs` and `admin-sw.js`.
+- [x] **Gated pages in `smoke.js`** (Nov 6 2026) — admin, Jill's page, kiosk and booth are loaded logged-out at 1440/390: 0 console errors, no sideways scroll, gate present.
+- [x] Deploy gate (built Nov 6 2026, branch `deploy-gate`) — `deploy.yml` runs `node tools/site/check.js` before anything is generated or uploaded, when the push changed `study/`, `tools/study/`, `tools/site/`, `tools/lambda/`, `index.mjs`, `site-*.js/.css`, a top-level `.html`, or the workflow itself (decided by `git diff --name-only` against `github.event.before`; a push with no usable base runs it). Other pushes (admin-sw.js, images, docs) skip it. A failed check fails the deploy with nothing uploaded.
+
+### From November 11 2026, later afternoon (Composition Mode 2; course switcher)
+
+- [x] **Course switcher** — replaced (Nov 11 2026, evening) by "study home" + divider at the top of the phone page dropdown and the breadcrumb moved above the search box on iPad/desktop. Check on a real iPhone: iOS may show "study home" in normal weight, and the divider needs iOS 17+.
+
+### From November 10 2026, evening (technique slide model)
+
+- [x] **Slide editor support for `topen` / `concept` slides** (Nov 10 2026, text fields only). Image swaps (img, alt, credit, example image + thumbnail) deferred by David until needed.
+- [x] **Technique rebuilds** — all five technique courses are on the `topen`/`concept` slide model (Color Theory Nov 10; Pigments and Materials, Value and Light, Oil vs Acrylic and Composition Nov 11 2026). Fixture test: `node tools/study/test-technique-slides.js`.
+
+### Next session — pick up here (from September 30 2026)
+
+- [x] **Record ship-to state on online sales** — done (`shipState` on auto-logged online rows).
+- [x] **Admin tax estimate overcounted online sales** — resolved by removing the estimate entirely (September 30 2026). Reports now shows only tax actually collected; Kansas-destination online orders are identifiable via the Sales CSV "Ship To" column.
+- [x] **Keep the cart until payment is confirmed** — done September 30 2026 (evening); see "Completed This Session (September 30 2026)" in `CHANGELOG.md`.
+- [x] **Auto-log online sales** — built September 30 2026 (evening).
+- [x] **Re-price the stored cart** — built September 30 2026 (evening).
+- [x] **Add one size dropdown** — done September 30 2026 (evening). Decision: list is generated from whatever sizes exist in Square; David corrects wrong Width/Height values in Square himself (33 × 37 Fast Eddy is correct; the others below are his to check).
+- [x] **gallery.html modal link** — resolved October 2 2026: link hidden when the painting is at a gallery (`atGallery` added to `/products`).
+- [x] **Study generator generalized + one layout** — done and deployed Oct 27 2026; see that session above.
+- [x] **Delete the 114 unused images** in `study/art-history/classical-myth/img/` — done Oct 30 2026 (22 MB; the deploy's `--delete` sync removed them from S3). Full set still in git history and on `archive-classical-myth-full-2026-10-27`. S3 bucket was ~379 MB before (receipts 173 MB, `past/` 51 MB, study courses 146 MB).
+
+### Ongoing
+
+- [x] **Admin panel mobile/UX overhaul** — closed Nov 6 2026 (David): the UI was improved incrementally over October; no functionality changes are needed. Not a to-do.
+
+-----
+
 ## Completed This Session (Dec 5 2026, shared painting card; gallery grid like originals)
 
 - **Shared card (`site-card.css`, `art-card.js`) on gallery.html and originals.html (David picked it from mockups):** one painting per card; media strip under the image (the painting, then the wall mockup for prints or `etsy-photos/<slug>-framed*.jpg` for originals, then `etsy-videos/<slug>.mp4`), found by file name with a HEAD check and never moving to another painting; arrows on the card's edges (phone: "previous painting / next painting" under it) and the arrow keys move between paintings; tap the image for a full view. Lowercase everywhere, including the medium ("acrylic on canvas") and the card notes.
