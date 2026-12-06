@@ -453,7 +453,7 @@ Claude does the marketing legwork (Instagram, analytics, ads) under these rules:
 - [ ] **Claude: originals feed should re-check Etsy itself** (at most every 10 min) so a newly published Etsy original shows "buy on etsy" without waiting for an admin load. Touches index.mjs: branch, checks, David says push.
 - [ ] **New prints:** fill Square Alt Text (literal) and a visible line only if David has one (no studio-note tool, David Dec 5).
 
-- [ ] **Steering cleanup (in progress, layout approved by David Dec 6 2026):** one home per rule, as in "Where things live" at the top. Done Dec 6: map added, Fable/Opus line removed, finished Pending items moved to CHANGELOG, project memory de-duplicated. Still to do: skill edits (push rule and style rules into `dna-kiosk-conventions`, course skills point to it), then remove the style paragraph from Start here; new five-line project instructions and any missing profile lines (David pastes); course handoff docs deleted once each course is live; confidence tags on voice calls still open.
+- [ ] **Steering cleanup (in progress, layout approved by David Dec 6 2026):** one home per rule, as in "Where things live" at the top. Done Dec 6: map added, Fable/Opus line removed, finished Pending items moved to CHANGELOG, project memory de-duplicated. Also done: style rules moved into `dna-kiosk-conventions`, Key Principles removed, page reference moved to `docs/site-pages.md`. Still to do: new five-line project instructions and any missing profile lines (David pastes); course handoff docs deleted once each course is live; confidence tags on voice calls still open.
 
 
 ### From December 2 2026 (AWS notice)
