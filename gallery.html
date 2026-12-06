@@ -787,7 +787,7 @@ async function loadProducts() {
         name:  v.name,
         price: v.price_money ? (v.price_money.amount / 100).toFixed(0) : v.price || '',
       })),
-    }));
+    })).filter(p => p.year); // the grid shows only paintings with a year; keep the card's arrows on the same list (drops Square "Market Item" quick-charge items)
     buildNav();
     renderGrid();
     refreshCartFromCatalog();
