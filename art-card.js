@@ -112,18 +112,24 @@
 
   function showMedia(m, p) {
     const main = document.querySelector('#ac-overlay .ac-main');
-    main.innerHTML = '';
     const at = curMedia.indexOf(m);
     if (at !== -1) curPos = at;
-    if (m.type === 'video') {
+    const cur = main.firstElementChild;
+    // Same kind as what's showing: swap in place (no rebuild, no reload flicker). Pictures are preloaded in loadMedia.
+    if (m.type !== 'video' && cur && cur.tagName === 'IMG') {
+      cur.src = m.src; cur.alt = m.alt || ''; cur._m = m;
+    } else if (m.type === 'video') {
+      main.innerHTML = '';
       main.appendChild(makeVideo(m, p));
     } else {
+      main.innerHTML = '';
       const img = el('img');
       img.referrerPolicy = 'no-referrer';
       img.alt = m.alt || '';
       img.src = m.src;
-      img.onclick = () => {
-        fillFull(m, p);
+      img._m = m;
+      img.onclick = () => {                       // reads img._m: the picture now showing, after in-place swaps
+        fillFull(img._m, p);
         document.getElementById('ac-full').classList.add('on');
       };
       main.appendChild(img);
@@ -147,6 +153,7 @@
   async function loadMedia(p, token) {
     const thumbs = document.querySelector('#ac-overlay .ac-thumbs');
     thumbs.innerHTML = '';
+    document.querySelector('#ac-overlay .ac-main').innerHTML = '';
     const first = { type: 'img', src: p.img, alt: p.alt || p.title, label: 'the painting' };
     curMedia = p.img ? [first] : [];
     curPos = 0;
@@ -162,6 +169,7 @@
     const media = extra.filter((m, i) => found[i]);
     if (!media.length) return;                     // just the painting: no strip
     curMedia = (p.img ? [first] : []).concat(media);
+    media.forEach(m => { if (m.type !== 'video') { const pre = new Image(); pre.src = m.src; } });   // preload for smooth swipes
     const b = p.img ? addThumb(first, p) : null;
     if (b) b.classList.add('on');
     media.forEach(m => addThumb(m, p));
