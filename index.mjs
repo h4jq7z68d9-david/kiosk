@@ -3365,7 +3365,7 @@ async function thConnect(cors) {
   const state = b64url(randomBytes(24));
   await igPut({ id: `thpending_${state}`, createdAt: Date.now() });
   const qs = new URLSearchParams({ client_id: keys.appId, redirect_uri: TH_REDIRECT, scope: 'threads_basic,threads_content_publish', response_type: 'code', state });
-  return ok({ url: `https://threads.net/oauth/authorize?${qs}` }, cors);
+  return ok({ url: `https://threads.com/oauth/authorize?${qs}` }, cors);
 }
 
 async function thCallback(q) {

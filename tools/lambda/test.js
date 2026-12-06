@@ -684,7 +684,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(ig.get('tokens')?.fbPageId === 'PG1' && ig.get('tokens')?.fbPageToken === 'page-token', 'facebook: the Page comes with the Instagram login');
     // Threads connect and callback
     const tc = JSON.parse((await handler(event('POST', '/admin/threads/connect', A))).body);
-    check(/^https:\/\/threads\.net\/oauth\/authorize\?/.test(tc.url) && /client_id=th-app/.test(tc.url) && /threads_content_publish/.test(tc.url), `threads: connect url ${tc.url}`);
+    check(/^https:\/\/threads\.com\/oauth\/authorize\?/.test(tc.url) && /client_id=th-app/.test(tc.url) && /threads_content_publish/.test(tc.url), `threads: connect url ${tc.url}`);
     const bad = await handler(event('GET', '/admin/threads/callback', { query: { state: 'y'.repeat(30), code: 'c' } }));
     check(bad.statusCode === 400 && !ig.has('threads'), 'threads: callback with unknown state must do nothing');
     const tst = [...ig.keys()].find(k => k.startsWith('thpending_')).slice(10);
