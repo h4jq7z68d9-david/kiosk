@@ -208,7 +208,7 @@ a { color: inherit; text-decoration: none; }
 .card-media {
   aspect-ratio: 1 / 1;
   display: flex; align-items: flex-end; justify-content: flex-start;
-  cursor: zoom-in; margin-bottom: 14px;
+  cursor: pointer; margin-bottom: 14px;
 }
 .card-media img {
   max-width: 100%; max-height: 100%;
@@ -224,15 +224,6 @@ a { color: inherit; text-decoration: none; }
 .painting-meta  { font-size: 13px; font-weight: 300; color: var(--ink2); letter-spacing: 0.02em; line-height: 1.5; }
 .card-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; }
 .painting-price { font-size: 15px; font-weight: 500; color: var(--ink); letter-spacing: 0.01em; }
-.painting-contact {
-  font-size: 12px; font-weight: 400; letter-spacing: 0.1em; text-transform: lowercase;
-  color: var(--accent-ink); cursor: pointer;
-  border: 1px solid var(--accent); border-radius: 4px; padding: 9px 0; line-height: 1;
-  width: 170px; max-width: 100%; text-align: center;
-}
-.painting-contact:hover { background: var(--surface); }
-.painting-etsy { background: var(--accent); color: #fff; }
-.painting-etsy:hover { background: var(--accent-hi); }
 .sold-tag {
   font-size: 11px; font-weight: 500; letter-spacing: 0.12em; text-transform: lowercase;
   color: var(--ink2); border: 1px solid var(--border-mid, var(--border)); border-radius: 3px; padding: 3px 8px;
@@ -249,74 +240,6 @@ a { color: inherit; text-decoration: none; }
 .skel-card .skel-img { aspect-ratio: 1/1; margin-bottom: 14px; }
 .skel-line { height: 14px; border-radius: 3px; margin-bottom: 8px; }
 
-/* LOCAL DELIVERY CARD (Dec 3 2026) */
-#ld-overlay {
-  position: fixed; inset: 0; z-index: 210;
-  background: rgba(0,0,0,0.55);
-  display: none; align-items: center; justify-content: center; padding: 20px;
-}
-#ld-overlay.on { display: flex; }
-.ld-card {
-  position: relative; background: #fff; border-radius: 6px;
-  width: 100%; max-width: 400px; padding: 28px 26px 24px;
-  box-shadow: 0 12px 40px rgba(0,0,0,0.25);
-}
-.ld-close {
-  position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%;
-  border: none; background: transparent; color: var(--ink2); font-size: 16px; cursor: pointer;
-}
-.ld-close:hover { background: var(--surface); }
-.ld-head { font-size: 12px; font-weight: 500; letter-spacing: 0.12em; text-transform: lowercase; color: var(--ink2); margin-bottom: 14px; }
-.ld-work { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
-.ld-work img { width: 64px; height: 64px; object-fit: contain; outline: 2px solid var(--accent); background: var(--surface); flex: none; }
-.ld-title { font-size: 16px; color: var(--ink); line-height: 1.3; }
-.ld-meta { font-size: 13px; font-weight: 300; color: var(--ink2); margin-top: 2px; }
-.ld-text { font-size: 14px; font-weight: 300; color: var(--ink); line-height: 1.6; margin-bottom: 20px; }
-.ld-btn {
-  display: block; text-align: center; font-size: 12px; letter-spacing: 0.1em; text-transform: lowercase;
-  background: var(--accent); color: #fff; border-radius: 4px; padding: 12px 0;
-}
-.ld-btn:hover { background: var(--accent-hi); }
-
-/* LIGHTBOX */
-#lb-overlay {
-  position: fixed; inset: 0; z-index: 200;
-  background: rgba(0,0,0,0.92);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  cursor: zoom-out;
-}
-#lb-overlay.on { display: flex; }
-#lb-img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  border-radius: 3px;
-  pointer-events: none;
-  cursor: default;
-}
-.lb-close {
-  position: absolute; top: 16px; right: 16px;
-  width: 36px; height: 36px; border-radius: 50%;
-  background: rgba(255,255,255,0.12); border: none;
-  color: #fff; font-size: 16px; cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  z-index: 2;
-}
-.lb-close:hover { background: rgba(255,255,255,0.22); }
-.lb-nav {
-  position: absolute; top: 50%; transform: translateY(-50%);
-  background: rgba(255,255,255,0.12); border: none; border-radius: 50%;
-  width: 48px; height: 48px; cursor: pointer; z-index: 2;
-  display: flex; align-items: center; justify-content: center;
-  color: #fff; font-size: 24px; transition: background 0.15s;
-}
-.lb-nav:hover { background: rgba(255,255,255,0.22); }
-.lb-prev { left: 16px; }
-.lb-next { right: 16px; }
-
 /* FOOTER */
 footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 64px 20px 48px; }
 .f-inner { max-width: 1200px; margin: 0 auto; }
@@ -332,6 +255,8 @@ footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 64px 20
 #toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
 <link rel="stylesheet" href="/site-tokens.css?v=2">
+<link rel="stylesheet" href="/art-card.css?v=1">
+<script src="/art-card.js?v=1"></script>
 <link rel="stylesheet" href="/site-bar.css?v=5">
 <link rel="stylesheet" href="/site-chrome.css?v=33">
 <link rel="icon" type="image/png" sizes="96x96" href="favicon96.png">
@@ -372,24 +297,6 @@ footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 64px 20
   </div>
 </div>
 
-<!-- LIGHTBOX -->
-<div id="ld-overlay" role="dialog" aria-modal="true" aria-labelledby="ld-head" onclick="if (event.target === this) closeLD()">
-  <div class="ld-card">
-    <button class="ld-close" type="button" aria-label="close" onclick="closeLD()">✕</button>
-    <div class="ld-head" id="ld-head">local delivery</div>
-    <div class="ld-work"><img id="ld-img" alt=""><div><div class="ld-title" id="ld-title"></div><div class="ld-meta" id="ld-meta"></div></div></div>
-    <p class="ld-text">In or near the Kansas City area? Email me to begin the process. I'll send a Square purchase link and we can arrange delivery.</p>
-    <a class="ld-btn" id="ld-mail" href="#">contact the artist</a>
-  </div>
-</div>
-
-<div id="lb-overlay" onclick="lbBgClick(event)">
-  <button class="lb-close" onclick="event.stopPropagation();closeLB()">✕</button>
-  <button class="lb-nav lb-prev" onclick="event.stopPropagation();lbNav(-1)">‹</button>
-  <img id="lb-img" src="" alt="" referrerpolicy="no-referrer">
-  <button class="lb-nav lb-next" onclick="event.stopPropagation();lbNav(1)">›</button>
-</div>
-
 <div id="toast"></div>
 
 <footer>
@@ -409,9 +316,9 @@ footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 64px 20
 const LAMBDA = 'https://doqg3wcta7.execute-api.us-east-1.amazonaws.com';
 
 let originals = [];
-let shown = [];      // originals matching the size filter — list + lightbox use this
+let shown = [];      // originals matching the size filter — list + card arrows use this
+let printIds = new Set();  // Square items that are also sold as prints (gallery.html)
 let sizeKey = '';    // '' = all sizes
-let lbIdx = 0;
 
 // Orientation-agnostic size key: 28 × 22 and 22 × 28 are the same canvas
 function sizeOf(p) {
@@ -446,78 +353,71 @@ function setSize(k) {
   renderList();
 }
 
-// ── Contact ──
-// Local delivery card (Dec 3 2026): explains the process, then emails David with title, size and price.
-function openLD(p) {
-  const dims = (p.width && p.height) ? p.width + ' × ' + p.height + ' in' : '';
+// ── Painting card (art-card.js, shared with gallery.html; Dec 5 2026) ──
+// Buying happens only in the card: price, local delivery, buy on etsy. Every original is sold framed.
+function dimsOf(p) { return (p.width && p.height) ? p.width + ' × ' + p.height + ' in' : ''; }
+
+function fillOriginalInfo(p, info) {
+  const el = ArtCard.el;
+  info.appendChild(el('div', 'ac-title', p.title));
+  const dims = dimsOf(p);
+  const facts = [[ArtCard.medium(p.medium), p.year].filter(Boolean).join(', '), dims ? dims + ', framed' : ''].filter(Boolean).join(' · ');
+  if (facts) info.appendChild(el('div', 'ac-facts', facts));
+  if (p.desc) info.appendChild(el('div', 'ac-line', p.desc));
+
+  if (p.sold) {
+    info.appendChild(el('div', 'ac-sold', 'sold'));
+  } else {
+    if (p.price) info.appendChild(el('div', 'ac-price', '$' + p.price.toLocaleString()));
+    info.appendChild(el('div', 'ac-note', 'Original painting, signed. Frame included.'));
+    const ld = el('button', 'ac-btn', 'local delivery');
+    ld.type = 'button';
+    ld.onclick = () => fillDelivery(p, info);
+    info.appendChild(ld);
+    if (p.etsyUrl) {
+      const etsy = el('a', 'ac-btn2', 'buy on etsy');
+      etsy.href = p.etsyUrl; etsy.target = '_blank'; etsy.rel = 'noopener';
+      info.appendChild(etsy);
+    }
+  }
+
+  const foot = el('div', 'ac-foot');
+  if (printIds.has(p.id)) {
+    const a = el('a', null, 'prints of this painting');
+    a.href = '/gallery.html?view=' + encodeURIComponent(p.id);
+    foot.appendChild(a);
+  }
+  ArtCard.shareLink(p, 'https://davidnicholsonart.com/originals.html?view=' + encodeURIComponent(p.id), foot);
+  info.appendChild(foot);
+}
+
+// Local delivery (Dec 3 2026 text): replaces the card's right side; emails David with title, size and price.
+function fillDelivery(p, info) {
+  const el = ArtCard.el;
+  info.innerHTML = '';
+  const dims = dimsOf(p);
   const price = p.price ? '$' + p.price.toLocaleString() : '';
-  document.getElementById('ld-title').textContent = p.title;
-  document.getElementById('ld-meta').textContent = [dims, price].filter(Boolean).join('  ·  ');
-  const img = document.getElementById('ld-img');
-  if (p.img) { img.src = p.img; img.style.display = ''; } else img.style.display = 'none';
+  info.appendChild(el('div', 'ac-title', 'local delivery'));
+  info.appendChild(el('div', 'ac-facts', [p.title, dims, price].filter(Boolean).join(' · ')));
+  info.appendChild(el('div', 'ac-text', "In or near the Kansas City area? Email me to begin the process. I'll send a Square purchase link and we can arrange delivery."));
+  const mail = el('a', 'ac-btn', 'contact the artist');
   const subject = encodeURIComponent(p.title + ' - Local Delivery');
   const body = encodeURIComponent([p.title, dims, price].filter(Boolean).join('\n'));
-  document.getElementById('ld-mail').href = 'mai' + 'lto:david@davidnicholsonart.com?subject=' + subject + '&body=' + body;
-  document.getElementById('ld-overlay').classList.add('on');
-  document.body.style.overflow = 'hidden';
+  mail.href = 'mai' + 'lto:david@davidnicholsonart.com?subject=' + subject + '&body=' + body;
+  info.appendChild(mail);
+  const foot = el('div', 'ac-foot');
+  const back = el('button', null, 'back');
+  back.type = 'button';
+  back.onclick = () => ArtCard.rerender();
+  foot.appendChild(back);
+  info.appendChild(foot);
 }
-function closeLD() {
-  document.getElementById('ld-overlay').classList.remove('on');
-  document.body.style.overflow = '';
-}
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('ld-overlay').classList.contains('on')) closeLD(); });
+
+ArtCard.init({ mediaKind: 'original', fillInfo: fillOriginalInfo });
 
 function contact() {
   window.location = 'mai' + 'lto:' + 'david@' + 'davidnicholsonart.com';
 }
-
-// ── Lightbox ──
-function openLB(idx) {
-  lbIdx = idx;
-  const p = shown[idx];
-  if (!p?.img) return;
-  document.getElementById('lb-img').src = p.img;
-  document.getElementById('lb-img').alt = p.title;
-  document.getElementById('lb-overlay').classList.add('on');
-  document.body.style.overflow = 'hidden';
-}
-function closeLB() {
-  document.getElementById('lb-overlay').classList.remove('on');
-  document.body.style.overflow = '';
-}
-function lbBgClick(e) {
-  if (e.target === document.getElementById('lb-overlay')) closeLB();
-}
-function lbNav(dir) {
-  lbIdx = (lbIdx + dir + shown.length) % shown.length;
-  const p = shown[lbIdx];
-  document.getElementById('lb-img').src = p.img || '';
-  document.getElementById('lb-img').alt = p.title;
-}
-
-document.addEventListener('keydown', e => {
-  if (!document.getElementById('lb-overlay').classList.contains('on')) return;
-  if (e.key === 'Escape') closeLB();
-  if (e.key === 'ArrowLeft')  lbNav(-1);
-  if (e.key === 'ArrowRight') lbNav(1);
-});
-
-let lbSwipeX = 0;
-document.getElementById('lb-overlay').addEventListener('touchstart', e => {
-  lbSwipeX = e.touches[0].clientX;
-}, { passive: true });
-// Not passive: a tap that closes the lightbox must cancel the browser's follow-up click,
-// or that click lands on whatever sits under the finger (the cart icon under ✕).
-document.getElementById('lb-overlay').addEventListener('touchend', e => {
-  const dx = e.changedTouches[0].clientX - lbSwipeX;
-  if (Math.abs(dx) > 50) { e.preventDefault(); lbNav(dx < 0 ? 1 : -1); return; }
-  if (Math.abs(dx) < 8) {
-    e.preventDefault();
-    const btn = e.target.closest('.lb-nav');
-    if (btn) { lbNav(btn.classList.contains('lb-prev') ? -1 : 1); return; }
-    closeLB();
-  }
-}, { passive: false });
 
 // ── Render ──
 
@@ -611,11 +511,11 @@ function renderList() {
 
       const media = document.createElement('div');
       media.className = 'card-media';
-      media.onclick = () => { if (p.img) openLB(i); };
+      media.onclick = () => ArtCard.open(shown, i);
       if (p.img) {
         const img = document.createElement('img');
         img.referrerPolicy = 'no-referrer';
-        img.alt = p.title;
+        img.alt = p.alt || p.title;
         img.loading = 'lazy';
         img.onload = () => img.classList.add('loaded');
         img.src = p.img;
@@ -629,6 +529,8 @@ function renderList() {
 
       const title = document.createElement('div');
       title.className = 'painting-title';
+      title.style.cursor = 'pointer';
+      title.onclick = () => ArtCard.open(shown, i);
       title.textContent = p.title;
       card.appendChild(title);
 
@@ -653,21 +555,6 @@ function renderList() {
           price.className = 'painting-price';
           price.textContent = '$' + p.price.toLocaleString();
           foot.appendChild(price);
-        }
-        const contact = document.createElement('a');
-        contact.className = 'painting-contact';
-        contact.textContent = 'local delivery';
-        contact.href = '#';
-        contact.onclick = (e) => { e.preventDefault(); openLD(p); };
-        foot.appendChild(contact);
-        if (p.etsyUrl) {
-          const etsy = document.createElement('a');
-          etsy.className = 'painting-contact painting-etsy';
-          etsy.textContent = 'buy on etsy';
-          etsy.href = p.etsyUrl;
-          etsy.target = '_blank';
-          etsy.rel = 'noopener';
-          foot.appendChild(etsy);
         }
       }
       card.appendChild(foot);
@@ -702,8 +589,10 @@ async function loadOriginals() {
         const pd = await rp.json();
         const have = new Set(originals.map(p => p.id));
         (pd.products || []).forEach(p => {
-          if (p.originalAvail || p.atGallery || have.has(p.id) || !p.width || !p.height || /market item/i.test(p.title)) return;
-          originals.push({ id: p.id, title: p.title, img: p.img, year: p.year, width: p.width, height: p.height, sold: true });
+          if (/market item/i.test(p.title)) return;
+          if ((p.variations || []).length) printIds.add(p.id);
+          if (p.originalAvail || p.atGallery || have.has(p.id) || !p.width || !p.height) return;
+          originals.push({ id: p.id, title: p.title, img: p.img, year: p.year, width: p.width, height: p.height, medium: p.medium, desc: p.desc, alt: p.alt, sold: true });
         });
       }
     } catch (e) {}
@@ -714,6 +603,13 @@ async function loadOriginals() {
     }
     buildSizeFilter();
     renderList();
+    // ?view=<square id> opens that painting's card (links from the print card and share links)
+    const viewId = new URLSearchParams(location.search).get('view');
+    if (viewId) {
+      history.replaceState(null, '', '/originals.html');
+      const i = shown.findIndex(p => p.id === viewId);
+      if (i !== -1) ArtCard.open(shown, i);
+    }
   } catch {
     document.getElementById('list-wrap').innerHTML =
       '<p style="color:var(--ink3);padding:40px 0;font-size:14px;">Could not load paintings — please try again.</p>';

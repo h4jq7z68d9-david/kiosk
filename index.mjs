@@ -378,6 +378,7 @@ async function buildOriginals() {
     const width  = parseFloat(getAttr(obj, 'Width')) || null;
     const height = parseFloat(getAttr(obj, 'Height')) || null;
     const medium = getAttr(obj, 'Medium') || null;
+    const alt    = getAttr(obj, 'Alt Text') || null;   // literal image description (Dec 5 2026)
 
     const override = overrideBySquareId[obj.id] ?? overrideByTitle[normT(item.name)] ?? null;
     let price = null;
@@ -393,6 +394,7 @@ async function buildOriginals() {
       id:     obj.id,
       title:  item.name,
       desc:   item.description || '',
+      alt,
       img,
       rawImg,
       year,

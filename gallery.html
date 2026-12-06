@@ -193,58 +193,18 @@ a { color: inherit; text-decoration: none; }
 .reveal { animation: reveal 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) { .reveal { animation: none; } }
 
-/* GRID — masonry columns */
+/* GRID — same layout as available originals (Dec 5 2026): square cells, painting sits bottom-left, title only */
 .grid-wrap { flex: 1; min-width: 0; padding: 32px 24px 80px; }
-.grid {
-  display: flex;
-  gap: 28px;
-  align-items: flex-start;
-}
-.masonry-col {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-  min-width: 0;
-}
-
-@media (max-width: 700px) {
-  .grid-wrap { padding: 20px 14px 60px; }
-  .grid { gap: 16px; }
-  .masonry-col { gap: 16px; }
-}
-
-/* CARDS — natural proportions, keyline only */
-.card {
-  width: 100%;
-  position: relative;
-  cursor: pointer;
-  background: none;
-  border: none;
-  border-radius: 0;
-  padding: 0;
-  transition: transform 0.22s ease, filter 0.22s ease;
-}
-.card:hover {
-  transform: translateY(-3px);
-  filter: drop-shadow(0 6px 18px rgba(0,0,0,0.18));
-  opacity: 1;
-}
-.card img {
-  width: 100%;
-  height: auto;
-  display: block;
-  opacity: 0;
-  transition: opacity 0.35s;
-  border: 2px solid var(--accent);
-  border-radius: 0;
-}
-.card img.loaded { opacity: 1; }
-
-/* WALL — each year's paintings hung at true relative size; positions set by layoutWalls() */
-.wall { position: relative; width: 100%; }
-.wall .card { position: absolute; }
-.wall .card:hover { z-index: 2; }
+.painting-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px 40px; }
+@media (max-width: 1000px) { .painting-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 28px; } }
+@media (max-width: 700px)  { .grid-wrap { padding: 20px 14px 60px; } }
+@media (max-width: 500px)  { .painting-grid { gap: 32px 16px; } }
+.card { display: flex; flex-direction: column; min-width: 0; cursor: pointer; }
+.card-media { aspect-ratio: 1 / 1; display: flex; align-items: flex-end; justify-content: flex-start; margin-bottom: 14px; }
+.card-media img { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; outline: 2px solid var(--accent); outline-offset: 0; opacity: 0; transition: opacity 0.3s; }
+.card-media img.loaded { opacity: 1; }
+.painting-title { font-size: 16px; font-weight: 400; color: var(--ink); letter-spacing: 0.01em; line-height: 1.3; }
+@media (max-width: 500px) { .painting-title { font-size: 14px; } }
 
 @media (max-width: 600px) {
   .year-heading { gap: 14px; }
@@ -253,78 +213,6 @@ a { color: inherit; text-decoration: none; }
 /* Skeleton */
 .skel { width: 100%; aspect-ratio: 4/5; border-radius: 3px; background: var(--surface); animation: sk 1.6s ease-in-out infinite; }
 @keyframes sk { 0%,100%{opacity:0.4} 50% {opacity:0.7} }
-
-/* DETAIL MODAL — desktop */
-#detail-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.78); visibility: hidden; opacity: 0; transition: opacity 0.28s, visibility 0s linear 0.28s; display: flex; align-items: center; justify-content: center; padding: 24px; }
-#detail-overlay.on { visibility: visible; opacity: 1; transition: opacity 0.28s, visibility 0s; }
-#detail-sheet { position: relative; background: #ffffff; border-radius: 18px; width: 92%; max-width: 1100px; max-height: 92vh; display: flex; flex-direction: row; overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,0.6), 0 4px 16px rgba(0,0,0,0.3); }
-
-/* MOBILE — bottom sheet */
-@media (max-width: 680px) {
-  #detail-overlay { padding: 0; align-items: flex-end; }
-  #detail-sheet { flex-direction: column; max-height: 94dvh; max-width: 100%; border-radius: 20px 20px 0 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
-  #detail-sheet::before { content: ''; display: block; width: 36px; height: 4px; background: rgba(0,0,0,0.15); border-radius: 2px; margin: 10px auto 0; flex-shrink: 0; }
-  .modal-img-pane { flex: none; width: 100%; height: 56vw; min-height: 220px; max-height: 52vh; cursor: zoom-in; }
-  .modal-img-pane img { width: 100%; height: 100%; object-fit: contain; padding: 16px; max-height: none; }
-  .modal-info-pane { width: 100%; border-left: none; border-top: 1px solid rgba(0,0,0,0.07); overflow-y: visible; }
-  .modal-info-inner { padding: 24px 20px 40px; }
-  .buy-section { margin-top: 20px; }
-  .img-nav { display: flex; }
-}
-
-.modal-close { position: absolute; top: 14px; right: 14px; z-index: 20; width: 30px; height: 30px; border-radius: 50%; background: rgba(0,0,0,0.08); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #697480; transition: background 0.15s; }
-.modal-close:active { background: rgba(0,0,0,0.15); }
-.modal-img-pane { flex: 1.1; min-width: 0; background: var(--surface); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; cursor: zoom-in; }
-.modal-img-pane img { width: 100%; height: 100%; object-fit: contain; display: block; padding: 32px; max-height: 92vh; }
-.img-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.12); border: none; border-radius: 50%; width: 44px; height: 44px; cursor: pointer; z-index: 10; display: flex; align-items: center; justify-content: center; color: #2b3640; font-size: 20px; transition: background 0.15s; }
-.img-nav:active { background: rgba(0,0,0,0.22); }
-.img-nav-prev { left: 10px; }
-.img-nav-next { right: 10px; }
-.modal-info-pane { width: 380px; flex-shrink: 0; display: flex; flex-direction: column; border-left: 1px solid rgba(0,0,0,0.06); overflow-y: auto; }
-.modal-info-pane::-webkit-scrollbar { width: 0; }
-.modal-info-inner { padding: 32px 28px 36px; display: flex; flex-direction: column; gap: 16px; flex: 1; }
-.d-title { font-family: var(--font); font-size: 22px; font-weight: 500; color: #2b3640; line-height: 1.2; letter-spacing: 0.01em; }
-.d-desc { font-family: var(--font); font-size: 14px; font-weight: 300; color: #697480; line-height: 1.7; }
-
-/* VARIANT SELECTOR */
-.variant-label { font-size: 11px; font-weight: 500; letter-spacing: 0.12em; text-transform: lowercase; color: #697480; }
-/* Size boxes — smallest first, nothing chosen until the buyer taps one */
-.variant-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
-.variant-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; min-height: 132px; padding: 14px 14px 12px; background: #ffffff; border: 1.5px solid rgba(0,0,0,0.14); border-radius: 10px; font-family: var(--font); color: #2b3640; text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s, color 0.15s; }
-.variant-btn:hover { border-color: #2b3640; }
-.variant-btn.selected { background: #2b3640; border-color: #2b3640; color: #f1f3f5; }
-.variant-word { font-size: 12px; font-weight: 500; letter-spacing: 0.12em; text-transform: lowercase; color: #697480; }
-.variant-size { font-size: 21px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.15; }
-.variant-sub { font-size: 12px; font-weight: 300; color: #586470; line-height: 1.4; }
-.variant-btn.selected .variant-word, .variant-btn.selected .variant-sub { color: #f1f3f5; opacity: 0.78; }
-.variant-price { font-size: 17px; font-weight: 400; margin-top: auto; padding-top: 8px; font-variant-numeric: tabular-nums; }
-
-/* SHARE ROW */
-.share-row { display: flex; gap: 10px; align-items: center; }
-.original-avail-link { display: block; text-align: right; font-size: 12px; font-weight: 500; color: var(--accent-ink); letter-spacing: 0.04em; text-decoration: none; margin-top: 2px; }
-.original-avail-link:hover { text-decoration: underline; }
-#original-avail-row:not(:empty) { padding-bottom: 16px; border-bottom: 1px solid rgba(0,0,0,0.08); margin-bottom: 4px; }
-.share-label { font-size: 11px; font-weight: 500; letter-spacing: 0.10em; text-transform: lowercase; color: #697480; margin-right: 2px; }
-.share-btn { display: flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 8px; border: 1.5px solid rgba(0,0,0,0.12); background: transparent; font-family: var(--font); font-size: 12px; font-weight: 400; letter-spacing: 0.14em; text-transform: lowercase; color: #4a4744; cursor: pointer; text-decoration: none; transition: all 0.15s; white-space: nowrap; }
-.share-btn:hover { border-color: #2b3640; color: #2b3640; }
-.share-btn svg { flex-shrink: 0; }
-
-/* BUY SECTION */
-.buy-section { margin-top: auto; padding-top: 20px; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid rgba(0,0,0,0.08); }
-.btn-add { display: block; width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 16px; text-align: center; font-family: var(--font); font-size: 15px; font-weight: 500; letter-spacing: 0.02em; cursor: pointer; transition: opacity 0.15s; }
-.btn-add:hover { opacity: 0.85; }
-.btn-add.waiting { background: var(--surface); color: var(--ink3); cursor: default; }
-.btn-add.waiting:hover { opacity: 1; }
-
-/* FULLSCREEN */
-#fs-overlay { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.97); display: none; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
-#fs-overlay.on { display: flex; }
-#fs-overlay img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; pointer-events: none; }
-.fs-close { position: absolute; top: 16px; right: 16px; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.12); border: none; color: #fff; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 2; }
-.fs-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.12); border: none; border-radius: 50%; width: 48px; height: 48px; cursor: pointer; z-index: 2; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 24px; transition: background 0.15s; }
-.fs-nav:hover { background: rgba(255,255,255,0.22); }
-.fs-nav-prev { left: 16px; }
-.fs-nav-next { right: 16px; }
 
 /* CART MODAL */
 #cart-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,0.88); backdrop-filter: blur(6px); visibility: hidden; opacity: 0; transition: opacity 0.25s, visibility 0s linear 0.25s; display: flex; align-items: center; justify-content: center; padding: 24px; }
@@ -371,6 +259,8 @@ footer { border-top: 1px solid var(--border); padding: 64px 20px 48px; }
 #toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
 <link rel="stylesheet" href="/site-tokens.css?v=2">
+<link rel="stylesheet" href="/art-card.css?v=1">
+<script src="/art-card.js?v=1"></script>
 <link rel="stylesheet" href="/site-bar.css?v=5">
 <link rel="stylesheet" href="/site-chrome.css?v=33">
 <link rel="icon" type="image/png" sizes="96x96" href="favicon96.png">
@@ -397,48 +287,11 @@ footer { border-top: 1px solid var(--border); padding: 64px 20px 48px; }
   <div id="grid">
     <div class="year-section">
       <div class="year-heading"><div class="year-heading-label" style="opacity:0.2; font-size:22px;">····</div></div>
-      <div class="grid">
-        <div class="masonry-col"><div class="skel"></div><div class="skel" style="aspect-ratio:3/4"></div></div>
-        <div class="masonry-col"><div class="skel" style="aspect-ratio:3/2"></div><div class="skel"></div></div>
-        <div class="masonry-col"><div class="skel"></div><div class="skel" style="aspect-ratio:1/1"></div></div>
-      </div>
+      <div class="painting-grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
     </div>
   </div>
 </div>
 
-</div>
-
-<!-- DETAIL MODAL -->
-<div id="detail-overlay" onclick="overlayClick(event)">
-  <div id="detail-sheet">
-    <button class="modal-close" onclick="closeDetail()">✕</button>
-    <div class="modal-img-pane" id="modal-img-pane" onclick="openFS()">
-      <button class="img-nav img-nav-prev" id="nav-prev" onclick="event.stopPropagation();slideNav(-1)" ontouchend="event.stopPropagation()">‹</button>
-      <img id="d-img" src="" alt="">
-      <button class="img-nav img-nav-next" id="nav-next" onclick="event.stopPropagation();slideNav(1)" ontouchend="event.stopPropagation()">›</button>
-    </div>
-    <div class="modal-info-pane">
-      <div class="modal-info-inner">
-        <div class="d-title" id="d-title"></div>
-        <div class="d-desc"  id="d-desc"></div>
-        <div class="variant-label" id="variant-label" style="display:none">size</div>
-        <div class="variant-btns" id="d-variants"></div>
-        <div style="font-size:12px;color:#697480;letter-spacing:0.03em;">Giclée prints are signed and dated, matted and ready to frame.</div>
-        <div class="share-row" id="share-row"></div>
-        <div class="buy-section" id="buy-section">
-          <div id="original-avail-row"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- FULLSCREEN -->
-<div id="fs-overlay" onclick="fsBgClick(event)">
-  <button class="fs-close" onclick="event.stopPropagation();closeFS()">✕</button>
-  <button class="fs-nav fs-nav-prev" onclick="event.stopPropagation();fsNav(-1)">‹</button>
-  <img id="fs-img" src="" alt="">
-  <button class="fs-nav fs-nav-next" onclick="event.stopPropagation();fsNav(1)">›</button>
 </div>
 
 <!-- CART MODAL -->
@@ -465,7 +318,6 @@ footer { border-top: 1px solid var(--border); padding: 64px 20px 48px; }
 const LAMBDA = 'https://doqg3wcta7.execute-api.us-east-1.amazonaws.com';
 
 let products = [];
-let curIdx = 0;
 let curVariationId = null;
 let curVariationPrice = 0;
 let cart = [];
@@ -512,171 +364,12 @@ function buildNav() {
 // largest leads, then centred rows that mix large and small.
 const WALL_FALLBACK = { w: 18, h: 24 };   // when Square has no Width / Height
 
-function wallDims(p) {
-  const w = parseFloat(p.width), h = parseFloat(p.height);
-  return (w > 0 && h > 0) ? { w, h } : WALL_FALLBACK;
-}
-
-function wallParams(W) {
-  // Phones: W / 56 is about the largest scale at which a 30"-wide and a 22"-wide painting still share a row.
-  if (window.innerWidth <= 600) return { rows: true, scale: W / 56, gap: 14 };
-  // Wide screens: W / 102 is about the largest scale at which 30" + 36" + 30" still fit across;
-  // any bigger and the clusters turn into tall stacks (≈11.6px per inch at 1280 wide).
-  const scale = Math.min(W / 102, 13);
-  return { rows: false, scale, gap: Math.round(Math.max(14, Math.min(28, scale * 2.8))) };
-}
-
-// Pixel sizes for one year's paintings, largest first (title breaks ties).
-function wallSizes(list, scale, W) {
-  return list.map(e => {
-    const d = wallDims(e.p);
-    const w = Math.min(Math.round(d.w * scale), W);
-    return { card: e.card, title: e.p.title || '', area: d.w * d.h, w, h: Math.round(w * d.h / d.w) };
-  }).sort((a, b) => (b.area - a.area) || a.title.localeCompare(b.title));
-}
-
-// Largest in the centre; each next painting takes the free spot nearest the centre.
-function wallCluster(items, W, gap) {
-  const EPS = 1e-6;
-  const placed = [];
-  const hit = (a, b) => !(a.x + a.w + gap <= b.x + EPS || b.x + b.w + gap <= a.x + EPS ||
-                          a.y + a.h + gap <= b.y + EPS || b.y + b.h + gap <= a.y + EPS);
-  items.forEach((it, n) => {
-    const w = it.w, h = it.h;
-    if (!n) { placed.push({ it, x: (W - w) / 2, y: -h / 2, w, h }); return; }
-    const xs = new Set(), ys = new Set();
-    placed.forEach(r => {
-      [r.x - gap - w, r.x + r.w + gap, r.x, r.x + r.w - w, r.x + (r.w - w) / 2].forEach(v => xs.add(v));
-      [r.y - gap - h, r.y + r.h + gap, r.y, r.y + r.h - h, r.y + (r.h - h) / 2].forEach(v => ys.add(v));
-    });
-    let best = null;
-    xs.forEach(x => {
-      if (x < 0 || x + w > W) return;
-      ys.forEach(y => {
-        const c = { x, y, w, h };
-        if (placed.some(r => hit(c, r))) return;
-        const dx = x + w / 2 - W / 2, dy = (y + h / 2) * 1.3;
-        const score = dx * dx + dy * dy;
-        if (!best || score < best.score) best = { score, x, y };
-      });
-    });
-    if (!best) best = { x: (W - w) / 2, y: Math.max(...placed.map(r => r.y + r.h)) + gap };
-    placed.push({ it, x: best.x, y: best.y, w, h });
-  });
-  const top = Math.min(...placed.map(r => r.y));
-  // Centre the whole group in the width, not just the largest painting — a lone small
-  // piece at one edge otherwise leaves the year looking lopsided.
-  const left = Math.min(...placed.map(r => r.x)), right = Math.max(...placed.map(r => r.x + r.w));
-  const shift = (W - (left + right)) / 2;
-  placed.forEach(r => { r.x = Math.round(r.x + shift); r.y = Math.round(r.y - top); });
-  return placed;
-}
-
-// Phones: largest alone on the first row, then rows of up to three that pair the
-// next-largest painting with the smallest ones that still fit beside it.
-function wallRows(items, W, gap) {
-  const rows = [[items[0]]];
-  const pool = items.slice(1);
-  while (pool.length) {
-    const row = [pool.shift()];
-    let used = row[0].w;
-    for (const c of pool.slice().sort((a, b) => a.area - b.area)) {
-      if (row.length >= 3) break;
-      if (used + gap + c.w <= W) { row.push(c); pool.splice(pool.indexOf(c), 1); used += gap + c.w; }
-    }
-    if (rows.length % 2 === 0) row.reverse();
-    rows.push(row);
-  }
-  const placed = [];
-  let y = 0;
-  rows.forEach(row => {
-    const tw = row.reduce((s, it) => s + it.w, 0) + gap * (row.length - 1);
-    const rh = Math.max(...row.map(it => it.h));
-    let x = (W - tw) / 2;
-    row.forEach(it => {
-      placed.push({ it, x: Math.round(x), y: Math.round(y + (rh - it.h) / 2), w: it.w, h: it.h });
-      x += it.w + gap;
-    });
-    y += rh + gap;
-  });
-  return placed;
-}
-
-// Wide screens (Nov 11 2026): keep the cluster's order, but hang it from the left —
-// read the cluster row by row, left to right, pack rows from the left edge (up to
-// four per row, 40px apart), then float each piece up to 40px under whatever hangs
-// directly above it, so the first row's tops line up and later rows rise into gaps.
-const WALL_ROW_GAP = 40, WALL_ROW_MAX = 4;
-function wallLeftRows(items, W, gap) {
-  const cl = wallCluster(items, W, gap).sort((a, b) => (a.y + a.h / 2) - (b.y + b.h / 2) || a.x - b.x);
-  const bands = [];
-  cl.forEach(r => {
-    const cy = r.y + r.h / 2;
-    const b = bands.find(b => Math.abs(b.cy - cy) < Math.max(b.h, r.h) / 2);
-    if (b) b.items.push(r); else bands.push({ cy, h: r.h, items: [r] });
-  });
-  const seq = bands.flatMap(b => b.items.sort((a, c) => a.x - c.x));
-  const placed = [];
-  let row = [], x = 0;
-  const flush = () => {
-    row.forEach(r => {
-      let y = 0;
-      placed.forEach(q => { if (r.x < q.x + q.w && q.x < r.x + r.w) y = Math.max(y, q.y + q.h + WALL_ROW_GAP); });
-      placed.push({ it: r.it, x: Math.round(r.x), y: Math.round(y), w: r.w, h: r.h });
-    });
-    row = []; x = 0;
-  };
-  seq.forEach(r => {
-    if (row.length && (x + r.w > W || row.length >= WALL_ROW_MAX)) flush();
-    row.push({ it: r.it, x, w: r.w, h: r.h });
-    x += r.w + WALL_ROW_GAP;
-  });
-  if (row.length) flush();
-  return placed;
-}
-
-let wallW = 0;
-function layoutWalls() {
-  const grid = document.getElementById('grid');
-  const W = grid.clientWidth;
-  if (!W) return;
-  wallW = W;
-  const { rows, scale, gap } = wallParams(W);
-  grid.querySelectorAll('.wall').forEach(wall => {
-    if (!wall._items || !wall._items.length) return;
-    const items = wallSizes(wall._items, scale, W);
-    const placed = rows ? wallRows(items, W, gap) : wallLeftRows(items, W, gap);
-    let H = 0;
-    placed.forEach(r => {
-      const s = r.it.card.style;
-      s.left = r.x + 'px'; s.top = r.y + 'px'; s.width = r.w + 'px';
-      H = Math.max(H, r.y + r.h);
-    });
-    wall.style.height = H + 'px';
-  });
-}
-
-// Re-hang when the available width changes (rotation, window resize, a scrollbar appearing).
-let wallTimer = null;
-function scheduleWallLayout() {
-  clearTimeout(wallTimer);
-  wallTimer = setTimeout(() => {
-    const W = document.getElementById('grid').clientWidth;
-    if (W && W !== wallW) layoutWalls();
-  }, 150);
-}
-if ('ResizeObserver' in window) new ResizeObserver(scheduleWallLayout).observe(document.getElementById('grid'));
-else window.addEventListener('resize', scheduleWallLayout);
-
 function renderGrid() {
   const wrap = document.getElementById('grid');
   wrap.innerHTML = '';
 
   const years = [...new Set(products.map(p => p.year).filter(Boolean))]
     .sort((a, b) => parseInt(b) - parseInt(a));
-
-  // Products with no year go at end under their own section
-  const noYear = products.map((p, i) => ({ p, i })).filter(({ p }) => !p.year);
 
   let revealIdx = 0;
   years.forEach(y => {
@@ -685,7 +378,6 @@ function renderGrid() {
       .filter(({ p }) => p.year === y);
     if (!yearProducts.length) return;
 
-    // Section wrapper with anchor
     const section = document.createElement('div');
     section.className = 'year-section reveal';
     section.style.animationDelay = (Math.min(revealIdx, 5) * 0.07) + 's';
@@ -698,19 +390,17 @@ function renderGrid() {
     heading.innerHTML = '<div class="year-heading-label">' + y + '</div>';
     section.appendChild(heading);
 
-    // Wall — cards are positioned by layoutWalls() once every section is in the page
+    // Same grid as available originals (Dec 5 2026): image, then the title only
     const grid = document.createElement('div');
-    grid.className = 'wall';
-    grid._items = [];
+    grid.className = 'painting-grid';
     yearProducts.forEach(({ p, i }) => {
       const card = document.createElement('div');
       card.className = 'card';
+      const media = document.createElement('div');
+      media.className = 'card-media';
       if (p.img) {
         const img = document.createElement('img');
         img.alt = p.alt || p.desc || p.title;
-        // Reserve the painting's shape before the image arrives; the real proportions take over on load.
-        const d = wallDims(p);
-        img.style.aspectRatio = 'auto ' + d.w + ' / ' + d.h;
         img.referrerPolicy = 'no-referrer';
         img.loading = 'lazy';
         img.decoding = 'async';
@@ -725,16 +415,19 @@ function renderGrid() {
           }
         };
         img.src = p.img;
-        card.appendChild(img);
+        media.appendChild(img);
       }
+      card.appendChild(media);
+      const title = document.createElement('div');
+      title.className = 'painting-title';
+      title.textContent = p.title;
+      card.appendChild(title);
       card.onclick = () => openDetail(i);
       grid.appendChild(card);
-      grid._items.push({ p, card });
     });
     section.appendChild(grid);
     wrap.appendChild(section);
   });
-  layoutWalls();
 }
 
 // Scroll spy — highlight sidebar/mobile link for visible section
@@ -755,125 +448,76 @@ function initScrollSpy() {
   headings.forEach(h => observer.observe(h));
 }
 
-function openDetail(idx) {
-  curIdx = idx;
-  curVariationId = null;
-  curVariationPrice = 0;
-  const p = products[idx];
-  populateDetail(p);
-  // Share buttons
-  function toSlug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/, ''); }
-  const printUrl = encodeURIComponent('https://davidnicholsonart.com/prints/' + toSlug(p.title) + '.html');
-  const imgUrl   = encodeURIComponent(p.img || '');
-  const desc     = encodeURIComponent(p.title + ' — Fine art giclée print by David Nicholson.');
-  const fbUrl    = 'https://www.facebook.com/sharer/sharer.php?u=' + printUrl;
-  const pinUrl   = 'https://pinterest.com/pin/create/button/?url=' + printUrl + '&media=' + imgUrl + '&description=' + desc;
-  document.getElementById('share-row').innerHTML =
-    '<span class="share-label">share</span>' +
-    '<a class="share-btn" href="' + pinUrl + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">' +
-      '<svg width="14" height="14" viewBox="0 0 24 24" fill="#e60023"><path d="M12 0C5.373 0 0 5.373 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.138.893 2.738a.36.36 0 0 1 .083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.632-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z"/></svg>' +
-      'pinterest' +
-    '</a>' +
-    '<a class="share-btn" href="' + fbUrl + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">' +
-      '<svg width="14" height="14" viewBox="0 0 24 24" fill="#1877f2"><path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.235 2.686.235v2.97h-1.514c-1.491 0-1.956.93-1.956 1.886v2.254h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/></svg>' +
-      'facebook' +
-    '</a>';
+// ── Painting card (art-card.js, shared with originals.html) ──
+function openDetail(idx) { ArtCard.open(products, idx); }
+function closeDetail() { ArtCard.close(); }
 
-  renderOriginalRow(p);
-
-  document.getElementById('detail-overlay').classList.add('on');
-  document.getElementById('detail-sheet').scrollTop = 0;
-  if (p && p.id) {
-    pintrk('track', 'pagevisit', { product_id: p.id, click_id: getEpik() });
-  }
-}
-
-function populateDetail(p) {
-  document.getElementById('d-img').referrerPolicy = 'no-referrer';
-  document.getElementById('d-img').src = p.img || '';
-  document.getElementById('d-img').alt = p.alt || p.desc || p.title;
-  document.getElementById('d-title').textContent = p.title;
-  document.getElementById('d-desc').textContent  = p.desc || '';
-
-  const vWrap   = document.getElementById('d-variants');
-  const vLabel  = document.getElementById('variant-label');
-  vWrap.innerHTML = '';
-  curVariationId = null;
-  curVariationPrice = 0;
-
-  if (p.variations && p.variations.length > 0) {
-    vLabel.style.display = 'block';
-    // Smallest first; nothing is chosen until the buyer taps a box.
-    const sorted = [...p.variations].sort((a, b) => (parseInt(a.price) || 0) - (parseInt(b.price) || 0));
-    const words = SIZE_WORDS[sorted.length] || [];
-    sorted.forEach((v, i) => {
-      const info = parseVariationName(v.name);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'variant-btn';
-      const add = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; btn.appendChild(s); };
-      if (words[i]) add('variant-word', words[i]);
-      add('variant-size', info ? info.print : v.name);
-      if (info) add('variant-sub', 'matted to ' + info.mat + (info.note ? ', ' + info.note : ''));
-      if (v.price) add('variant-price', '$' + v.price);
-      btn.onclick = () => selectVariant(v, btn);
-      vWrap.appendChild(btn);
-      // A print with only one size has nothing to choose — select it.
-      if (sorted.length === 1) selectVariant(v, btn);
-    });
-  } else {
-    vLabel.style.display = 'none';
-  }
-
-  renderAddButton();
-}
-
-// "9 x 12 Matted to 12 x 16 (Bottom Weighted)" → print size, mat size, note.
-// Any other name (e.g. "Regular") returns null and is shown as written.
-const SIZE_WORDS = { 2: ['small', 'large'], 3: ['small', 'medium', 'large'] };
+// "9 x 12 Matted to 12 x 16 (Bottom Weighted)" → print size, mat size. Any other name is shown as written.
 function parseVariationName(name) {
   const m = /^(\d+)\s*x\s*(\d+)\s+matted to\s+(\d+)\s*x\s*(\d+)(?:\s*\((.+)\))?$/i.exec(name || '');
   if (!m) return null;
-  return { print: m[1] + ' \u00d7 ' + m[2] + ' in', mat: m[3] + ' \u00d7 ' + m[4] + ' in', note: m[5] ? m[5].toLowerCase() : '' };
+  return { print: m[1] + ' × ' + m[2] + ' in', mat: m[3] + ' × ' + m[4] };
 }
 
-function selectVariant(v, btn) {
-  curVariationId = v.id;
-  curVariationPrice = parseInt(v.price) || 0;
-  document.querySelectorAll('.variant-btn').forEach(b => b.classList.remove('selected'));
-  btn.classList.add('selected');
-  renderAddButton();
+// print page file name, as generate-prints.js writes it
+function printSlug(t) { return t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+
+function fillPrintInfo(p, info) {
+  const el = ArtCard.el;
+  info.appendChild(el('div', 'ac-title', p.title));
+  const facts = [ArtCard.medium(p.medium), p.year].filter(Boolean).join(', ');
+  if (facts) info.appendChild(el('div', 'ac-facts', facts));
+  if (p.desc) info.appendChild(el('div', 'ac-line', p.desc));
+
+  curVariationId = null;
+  curVariationPrice = 0;
+  const sorted = [...(p.variations || [])].sort((a, b) => (parseInt(a.price) || 0) - (parseInt(b.price) || 0));
+  if (sorted.length) {
+    const rows = el('div', 'ac-rows');
+    sorted.forEach((v, i) => {
+      const info2 = parseVariationName(v.name);
+      const row = el('button', 'ac-row');
+      row.type = 'button';
+      row.appendChild(el('span', 'ac-dot'));
+      const sz = el('span', 'ac-sz', info2 ? info2.print : v.name);
+      if (info2) sz.appendChild(el('span', 'ac-sub', ' · matted to ' + info2.mat));
+      row.appendChild(sz);
+      if (v.price) row.appendChild(el('span', 'ac-pr', '$' + v.price));
+      row.onclick = () => {
+        curVariationId = v.id;
+        curVariationPrice = parseInt(v.price) || 0;
+        rows.querySelectorAll('.ac-row').forEach(r => r.classList.toggle('on', r === row));
+      };
+      rows.appendChild(row);
+      if (i === 0) row.onclick();                  // smallest size chosen to start
+    });
+    info.appendChild(rows);
+  }
+  info.appendChild(el('div', 'ac-note', 'Giclée print, signed and dated, matted and ready to frame.'));
+  const add = el('button', 'ac-btn', 'add to cart');
+  add.type = 'button';
+  add.onclick = addToCart;
+  info.appendChild(add);
+
+  const foot = el('div', 'ac-foot');
+  if (p.originalAvail && !p.atGallery) {
+    const w = parseFloat(p.width), h = parseFloat(p.height);
+    const a = el('a', null, 'the original' + ((w > 0 && h > 0) ? ', ' + w + ' × ' + h + ' in' : ''));
+    a.href = '/originals.html?view=' + encodeURIComponent(p.id);
+    foot.appendChild(a);
+  }
+  ArtCard.shareLink(p, 'https://davidnicholsonart.com/prints/' + printSlug(p.title) + '.html', foot);
+  info.appendChild(foot);
 }
 
-// Link to the original when it can still be bought (not sold, not out at a gallery).
-// The original's size leads the link when Square has it: 18 × 24" original available →
-function renderOriginalRow(p) {
-  const origRow = document.getElementById('original-avail-row');
-  if (!origRow) return;
-  origRow.innerHTML = '';
-  if (!(p.originalAvail && !p.atGallery)) return;
-  const w = parseFloat(p.width), h = parseFloat(p.height);
-  const a = document.createElement('a');
-  a.className = 'original-avail-link';
-  a.href = '/originals.html';
-  // attribute, not a property: renderAddButton() re-creates this row from its outerHTML
-  a.setAttribute('onclick', 'event.stopPropagation()');
-  a.textContent = ((w > 0 && h > 0) ? w + ' × ' + h + '" ' : '') + 'original available →';
-  origRow.appendChild(a);
-}
-
-function renderAddButton() {
-  const buy = document.getElementById('buy-section');
-  const origRow = document.getElementById('original-avail-row');
-  const origHtml = origRow ? origRow.outerHTML : '';
-  const label = curVariationId
-    ? 'add to cart' + (curVariationPrice ? ' \u00b7 $' + curVariationPrice : '')
-    : 'choose a size';
-  buy.innerHTML = origHtml + '<button class="btn-add' + (curVariationId ? '' : ' waiting') + '" onclick="addToCart()">' + label + '</button>';
-}
+ArtCard.init({
+  mediaKind: 'print',
+  fillInfo: fillPrintInfo,
+  onOpen: p => { if (p && p.id) pintrk('track', 'pagevisit', { product_id: p.id, click_id: getEpik() }); },
+});
 
 function addToCart() {
-  const p = products[curIdx];
+  const p = ArtCard.current();
   if (!p) return;
   if (!curVariationId) { toast('choose a size first'); return; }
   const variation = p.variations.find(v => v.id === curVariationId);
@@ -1012,62 +656,6 @@ async function checkout() {
   }
 }
 
-function slideNav(dir) {
-  const nextIdx = (curIdx + dir + products.length) % products.length;
-  curIdx = nextIdx;
-  populateDetail(products[curIdx]);
-  renderOriginalRow(products[curIdx]);   // otherwise the row keeps the first-opened painting's link
-  document.getElementById('detail-sheet').scrollTop = 0;
-}
-
-function closeDetail() { document.getElementById('detail-overlay').classList.remove('on'); }
-function overlayClick(e) { if (e.target === document.getElementById('detail-overlay')) closeDetail(); }
-
-function openFS() {
-  const p = products[curIdx];
-  if (!p?.img) return;
-  document.getElementById('fs-img').src = p.img;
-  document.getElementById('fs-img').referrerPolicy = 'no-referrer';
-  document.getElementById('fs-overlay').classList.add('on');
-}
-function closeFS() {
-  document.getElementById('fs-overlay').classList.remove('on');
-  document.getElementById('detail-overlay').classList.add('on');
-}
-function fsBgClick(e) {
-  if (e.target === document.getElementById('fs-overlay')) closeFS();
-}
-function fsNav(dir) {
-  const nextIdx = (curIdx + dir + products.length) % products.length;
-  curIdx = nextIdx;
-  const p = products[curIdx];
-  document.getElementById('fs-img').src = p.img || '';
-  populateDetail(p);
-}
-
-let fsSwipeX = 0;
-document.getElementById('fs-overlay').addEventListener('touchstart', e => {
-  fsSwipeX = e.touches[0].clientX;
-}, { passive: true });
-document.getElementById('fs-overlay').addEventListener('touchend', e => {
-  const dx = e.changedTouches[0].clientX - fsSwipeX;
-  if (Math.abs(dx) > 50) { fsNav(dx < 0 ? 1 : -1); return; }
-  if (Math.abs(dx) < 8) closeFS();
-}, { passive: true });
-
-let swipeStartX = 0, swipeStartY = 0;
-document.getElementById('detail-sheet').addEventListener('touchstart', e => {
-  swipeStartX = e.touches[0].clientX;
-  swipeStartY = e.touches[0].clientY;
-}, { passive: true });
-document.getElementById('detail-sheet').addEventListener('touchend', e => {
-  if (window.innerWidth > 680) return;
-  const dx = e.changedTouches[0].clientX - swipeStartX;
-  const dy = e.changedTouches[0].clientY - swipeStartY;
-  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { slideNav(dx < 0 ? 1 : -1); return; }
-  if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && e.target.closest('#modal-img-pane') && !e.target.closest('.img-nav')) openFS();
-}, { passive: true });
-
 let tT;
 function toast(msg) {
   const el = document.getElementById('toast');
@@ -1192,6 +780,7 @@ async function loadProducts() {
       atGallery:  p.atGallery || false,
       width:      p.width || null,
       height:     p.height || null,
+      medium:     p.medium || null,
       variations: (p.variations || []).map(v => ({
         id:    v.id,
         name:  v.name,
