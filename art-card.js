@@ -3,7 +3,7 @@
    ArtCard.open(list, index)   ArtCard.close()   ArtCard.current()
    Media strip per painting: the painting, then (prints) the wall mockup or (originals) the framed photos,
    then the video. Extra media are found by file name from the Etsy assets already on the site
-   (etsy-mockups/, etsy-photos/<slug>-framed*.jpg, etsy-videos/); a missing file is simply left out. */
+   (etsy-mockups/<slug>-crop.jpg: the 4:3 crop without the door, same as Etsy's first image; etsy-photos/<slug>-framed*.jpg; etsy-videos/); a missing file is simply left out. */
 (function () {
   let opts = {}, list = [], idx = 0, built = false, openToken = 0;
   let curMedia = [], curPos = 0;   // this painting's pictures and video; swipes move through these only
@@ -162,7 +162,7 @@
     const extra = opts.mediaKind === 'original'
       ? [{ type: 'img', src: '/etsy-photos/' + s + '-framed.jpg', alt: p.title + ', framed', label: 'framed' },
          { type: 'img', src: '/etsy-photos/' + s + '-framed-corner.jpg', alt: p.title + ', frame corner', label: 'frame corner' }]
-      : [{ type: 'img', src: '/etsy-mockups/' + s + '.jpg', alt: 'a print of ' + p.title + ' in a frame on a wall (frame not included)', label: 'on a wall' }];
+      : [{ type: 'img', src: '/etsy-mockups/' + s + '-crop.jpg', alt: 'a print of ' + p.title + ' in a frame on a wall (frame not included)', label: 'on a wall' }];
     extra.push({ type: 'video', src: '/etsy-videos/' + s + '.mp4', thumb: p.img, label: 'video' });
     const found = await Promise.all(extra.map(m => exists(m.src)));
     if (token !== openToken) return;               // another painting was opened meanwhile
