@@ -75,7 +75,7 @@ const STUDY = '/study.html';
 const HOME = COURSE + '.html';
 const fill = (t) => String(t).replace(/\{name\}/g, NAME);
 const srcOf = (c) => (c && c.source) || 'Wikimedia Commons';   // a credits entry may name its own source
-const V = { tokens: 2, chrome: 33, bar: 5, guideCss: 21, guideJs: 16, search: 3, lightboxCss: 1, lightboxJs: 1, phoneAdvanceCss: 4, phoneAdvanceJs: 4, plateCss: 4, plateJs: 2 };   // bump to refresh browser caches
+const V = { tokens: 2, chrome: 33, bar: 6, guideCss: 21, guideJs: 16, search: 3, lightboxCss: 1, lightboxJs: 1, phoneAdvanceCss: 4, phoneAdvanceJs: 4, plateCss: 4, plateJs: 2 };   // bump to refresh browser caches
 
 /* ---------- load data ---------- */
 const ctx = {}; ctx.window = ctx; vm.createContext(ctx);   // data files use both window.SITE and bare SITE

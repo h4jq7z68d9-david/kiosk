@@ -19,7 +19,7 @@
     '<span class="ig-egg" aria-hidden="true">This button is here because one time someone scanned a business card and they were upset that it <em>only</em> went to my website and they didn\'t see <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" stroke="none"/></svg></span></a>';
   var cartBtn = '<a class="nav-cart" href="/gallery.html?cart=1" aria-label="cart"><svg viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="nav-cart-count" id="cart-count">0</span></a>';
   nav.innerHTML =
-    '<button class="nav-menu" type="button" id="menu-btn" aria-label="menu" aria-expanded="false" aria-controls="menu-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h6M2 12h3M2 18h7" stroke-width="2" stroke-linecap="square"/><rect x="9" y="2.5" width="12" height="7" fill="#D62A1E" stroke="none"/><rect x="6" y="9.5" width="9" height="5" fill="#F2B705" stroke="none"/><rect x="10" y="14.5" width="12" height="7" fill="#1F57D6" stroke="none"/></svg></button>' +
+    '<button class="nav-menu" type="button" id="menu-btn" aria-label="menu" aria-expanded="false" aria-controls="menu-panel"><img class="nav-menu-wheel" src="/color-wheel-mark-96.png" alt="" width="22" height="22" style="display:block"></button>' +
     '<a class="nav-title" href="/index.html">david nicholson</a>' +
     '<div class="nav-links">' + (pill ? igPill : igIcon) + (cart ? cartBtn : '') + '</div>';
   if (!cart) return;
