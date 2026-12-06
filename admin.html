@@ -201,6 +201,9 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   /* ── INSTAGRAM TAB ── */
   .ig-wrap { padding-top: 24px; display: flex; flex-direction: column; gap: 20px; max-width: 760px; }
   .ig-status { font-size: 14px; color: var(--ink2); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .ig-status-wrap { display: flex; flex-direction: column; gap: 8px; }
+  .ig-xp a { color: inherit; }
+  .ig-xp .err { color: var(--red); }
   .ig-add-body { padding: 16px 24px 20px; display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
   .ig-pick { width: 160px; height: 160px; border: 1.5px dashed var(--border-mid); border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; flex-shrink: 0; background: var(--bg); font-size: 13px; color: var(--ink2); }
   .ig-pick:hover { border-color: var(--accent); }
@@ -1097,7 +1100,11 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
     <!-- ══ TAB: INSTAGRAM ══ -->
     <div class="tab-panel" id="tab-instagram">
       <div class="ig-wrap">
-        <div class="ig-status" id="ig-status">Loading…</div>
+        <div class="ig-status-wrap">
+          <div class="ig-status" id="ig-status">Loading…</div>
+          <div class="ig-status" id="ig-status-fb"></div>
+          <div class="ig-status" id="ig-status-th"></div>
+        </div>
 
         <div class="table-section ig-add">
           <div class="table-header"><div class="section-title" style="margin:0">Add a post</div></div>
@@ -1824,6 +1831,13 @@ function igRender() {
   st.innerHTML = igState.connected
     ? `<span>Connected as @${igEsc(igState.username)}</span><button class="btn-sm" id="ig-post-now" onclick="igPostNow()"${igPosting ? ' disabled' : ''}>${igPosting ? 'Posting…' : 'Post now'}</button><button class="btn-sm" onclick="igConnect()">Reconnect</button>`
     : `<span>Not connected</span><button class="btn-primary" onclick="igConnect()">Connect Instagram</button>`;
+  document.getElementById('ig-status-fb').innerHTML = !igState.connected ? ''
+    : igState.facebook ? `<span>Facebook: ${igEsc(igState.facebook.page)}</span>`
+    : `<span class="ig-note">Facebook: no Page connected. Add the Page permissions to the login, then Reconnect.</span>`;
+  const th = igState.threads;
+  document.getElementById('ig-status-th').innerHTML = th && !th.expired
+    ? `<span>Threads: @${igEsc(th.username)}</span><button class="btn-sm" onclick="thConnect()">Reconnect</button>`
+    : `<span>Threads: ${th?.expired ? 'connection expired' : 'not connected'}</span><button class="btn-sm" onclick="thConnect()">Connect Threads</button>`;
   const q = igState.queue;
   document.getElementById('ig-queue').innerHTML = q.length ? q.map(it => `
     <div class="ig-row">
@@ -1845,6 +1859,7 @@ function igRender() {
       <div class="ig-row-main">
         <div class="ig-row-cap">${igEsc(it.title || (it.caption || '').split('\n')[0])}</div>
         <div class="ig-row-meta${it.error ? ' err' : ''}">${igDate(it.postedAt)} · ${it.source === 'catalog' ? 'Catalog' : 'Upload'}${it.kind === 'video' ? ' · Video' : ''}${it.error ? ' · Not posted: ' + igEsc(it.error) : ''}</div>
+        ${igXp(it)}
       </div>
       <div class="ig-row-actions">${it.permalink ? `<a class="btn-sm" href="${igEsc(it.permalink)}" target="_blank" rel="noopener" style="text-decoration:none">View</a>` : ''}</div>
     </div>`).join('') : '<div class="ig-empty">Nothing posted yet.</div>';
@@ -1878,6 +1893,19 @@ async function igPostNow() {
   igPosting = false;
   await igLoad();
   alert(msg);
+}
+
+// Facebook and Threads results under a posted row: a link when posted, the reason when not.
+function igXp(it) {
+  const parts = [['Facebook', it.fb], ['Threads', it.th]].filter(([, x]) => x).map(([n, x]) => x.error
+    ? `<span class="err">${n} not posted: ${igEsc(x.error)}</span>`
+    : (x.permalink ? `<a href="${igEsc(x.permalink)}" target="_blank" rel="noopener">${n}</a>` : n));
+  return parts.length ? `<div class="ig-row-meta ig-xp">${parts.join(' · ')}</div>` : '';
+}
+
+async function thConnect() {
+  try { const r = await api('POST', '/threads/connect'); location.href = r.url; }
+  catch (e) { alert('Could not start Threads connect: ' + e.message); }
 }
 
 async function igConnect() {

@@ -633,6 +633,139 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
       'instagram: a run that posts nothing emails David');
   }
 
+  // ── 8b. Facebook Page and Threads cross-posting (Dec 6 2026) ──
+  {
+    stubs.reset();
+    stubs.secretValues['dna/meta'] = { appId: 'meta-app-test', appSecret: 'meta-secret-test', configId: 'cfg-test', threadsAppId: 'th-app', threadsAppSecret: 'th-secret' };
+    const ig = stubs.table('dna-instagram');
+    const A = { token: ENV.ADMIN_TOKEN };
+    const realFetch = global.fetch;
+    const calls = [];
+    let fbFail = false, thFail = false, reelFail = false;
+    global.fetch = async (url, opts) => {
+      const u = String(url), m = opts?.method || 'GET';
+      const body = opts?.body ? new URLSearchParams(opts.body) : null;
+      calls.push({ m, u, body, headers: opts?.headers || {} });
+      const reply = (j, status = 200) => ({ ok: status < 300, status, text: async () => JSON.stringify(j), json: async () => j });
+      // Instagram
+      if (u.includes('graph.facebook.com') && u.includes('/oauth/access_token')) return reply({ access_token: 'sys-token' });
+      if (u.includes('/me/assigned_instagram_accounts')) return reply({ data: [{ id: '1784', username: 'davidnicholsonart' }] });
+      if (u.includes('/me/accounts')) return reply({ data: [{ id: 'PG1', name: 'David Nicholson Art', access_token: 'page-token' }] });
+      if (/\/1784\/media$/.test(u)) return reply({ id: 'c1' });
+      if (/facebook\.com\/v27\.0\/c1\?/.test(u)) return reply({ status_code: 'FINISHED' });
+      if (/\/1784\/media_publish$/.test(u)) return reply({ id: 'm1' });
+      if (/facebook\.com\/v27\.0\/m1\?/.test(u)) return reply({ permalink: 'https://www.instagram.com/p/x/' });
+      // Facebook Page
+      if (/\/PG1\/photos$/.test(u)) { if (fbFail) return reply({ error: { message: 'token invalid' } }, 400); return reply(body.get('published') === 'false' ? { id: `ph${calls.length}` } : { id: 'ph1', post_id: 'PG1_99' }); }
+      if (/\/PG1\/feed$/.test(u)) return reply({ id: 'PG1_100' });
+      if (/\/PG1\/video_reels$/.test(u)) return reply(body.get('upload_phase') === 'start' ? { video_id: 'V1', upload_url: 'x' } : { success: true });
+      if (u.startsWith('https://rupload.facebook.com/video-upload/v27.0/V1')) return reellFail(reply);
+      if (/\/PG1\/videos$/.test(u)) return reply({ id: 'V2' });
+      // Threads
+      if (u === 'https://graph.threads.net/oauth/access_token') return reply({ access_token: 'th-short', user_id: 'TU1' });
+      if (u.startsWith('https://graph.threads.net/access_token?')) return reply({ access_token: 'th-long', expires_in: 5184000 });
+      if (u.startsWith('https://graph.threads.net/refresh_access_token?')) return reply({ access_token: 'th-refreshed', expires_in: 5184000 });
+      if (u.startsWith('https://graph.threads.net/v1.0/me?')) return reply({ id: 'TU1', username: 'dave_nichol_son' });
+      if (/threads\.net\/v1\.0\/TU1\/threads$/.test(u)) { if (thFail) return reply({ error: { message: 'threads down' } }, 500); return reply({ id: `tc${calls.length}` }); }
+      if (/threads\.net\/v1\.0\/tc\d+\?/.test(u)) return reply({ status: 'FINISHED' });
+      if (/threads\.net\/v1\.0\/TU1\/threads_publish$/.test(u)) return reply({ id: 'TP1' });
+      if (/threads\.net\/v1\.0\/TP1\?/.test(u)) return reply({ permalink: 'https://www.threads.net/@dave_nichol_son/post/x' });
+      throw new Error('unexpected fetch ' + m + ' ' + u);
+    };
+    function reellFail(reply) { return reelFail ? reply({ success: false, debug_info: { message: 'aspect' } }, 400) : reply({ success: true }); }
+
+    // routes are admin-only
+    const un = await handler(event('POST', '/admin/threads/connect', {}));
+    check(un.statusCode === 401, 'threads: connect must be 401 without a token');
+    // Instagram connect also stores the Facebook Page
+    await handler(event('POST', '/admin/instagram/connect', A));
+    const st = [...ig.keys()].find(k => k.startsWith('pending_')).slice(8);
+    await handler(event('GET', '/admin/instagram/callback', { query: { state: st, code: 'c' } }));
+    check(ig.get('tokens')?.fbPageId === 'PG1' && ig.get('tokens')?.fbPageToken === 'page-token', 'facebook: the Page comes with the Instagram login');
+    // Threads connect and callback
+    const tc = JSON.parse((await handler(event('POST', '/admin/threads/connect', A))).body);
+    check(/^https:\/\/threads\.net\/oauth\/authorize\?/.test(tc.url) && /client_id=th-app/.test(tc.url) && /threads_content_publish/.test(tc.url), `threads: connect url ${tc.url}`);
+    const bad = await handler(event('GET', '/admin/threads/callback', { query: { state: 'y'.repeat(30), code: 'c' } }));
+    check(bad.statusCode === 400 && !ig.has('threads'), 'threads: callback with unknown state must do nothing');
+    const tst = [...ig.keys()].find(k => k.startsWith('thpending_')).slice(10);
+    const tcb = await handler(event('GET', '/admin/threads/callback', { query: { state: tst, code: 'abc#_' } }));
+    const th = ig.get('threads');
+    check(tcb.statusCode === 200 && th?.accessToken === 'th-long' && th.userId === 'TU1' && th.username === 'dave_nichol_son' && !ig.has(`thpending_${tst}`), `threads: callback stores the long-lived token (${tcb.statusCode})`);
+    check(calls.some(c => c.u === 'https://graph.threads.net/oauth/access_token' && c.body.get('code') === 'abc' && c.body.get('client_secret') === 'th-secret'), 'threads: code exchange strips #_ and uses the Threads secret');
+    const adm = JSON.parse((await handler(event('GET', '/admin/instagram', A))).body);
+    check(adm.facebook?.page === 'David Nicholson Art' && adm.threads?.username === 'dave_nichol_son', 'admin: shows Facebook and Threads');
+
+    // a queued photo posts to all three; Threads text drops the hashtag line and takes the first tag as its topic
+    const up = JSON.parse((await handler(event('POST', '/admin/instagram/upload-url', { ...A, body: {} }))).body);
+    await handler(event('POST', '/admin/instagram/queue', { ...A, body: { key: up.key, caption: 'New piece' } }));
+    ig.set('threads', { ...ig.get('threads'), refreshedAt: Date.now() - 2 * 86400000 });
+    calls.length = 0;
+    const r1 = await handler({ task: 'instagram' });
+    const thBody = calls.find(c => /TU1\/threads$/.test(c.u))?.body;
+    check(r1.posted === 'upload' && r1.fb?.permalink === 'https://www.facebook.com/PG1_99' && r1.th?.permalink?.includes('threads.net'), `cross-post: photo to all three ${JSON.stringify(r1)}`);
+    check(thBody?.get('text') === 'New piece' && thBody?.get('topic_tag') === 'kcart' && thBody?.get('media_type') === 'IMAGE', `threads: text and topic ${thBody && JSON.stringify(Object.fromEntries(thBody))}`);
+    check(calls.find(c => /PG1\/photos$/.test(c.u))?.body.get('message') === 'New piece\n\n#kcart #kansascityartist #originalart #painting', 'facebook: same caption as Instagram');
+    check(calls.find(c => /PG1\/photos$/.test(c.u))?.body.get('access_token') === 'page-token', 'facebook: posts with the Page token');
+    check(ig.get('threads').accessToken === 'th-refreshed', 'threads: a token a day old is refreshed on the run');
+    const log1 = [...ig.values()].find(i => i.id.startsWith('post_') && i.fb);
+    check(log1?.fb?.id && log1?.th?.id, 'cross-post: results logged on the post row');
+    check(sends((x) => x.name === 'SendEmailCommand').length === 0, 'cross-post: success sends no email');
+
+    // a carousel posts as one Facebook post with attached photos and one Threads carousel
+    const keys = ['instagram/1_aaa.jpg', 'instagram/2_bbb.jpg'];
+    await handler(event('POST', '/admin/instagram/queue', { ...A, body: { keys, caption: 'Two views' } }));
+    for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
+    calls.length = 0;
+    const r2 = await handler({ task: 'instagram' });
+    const feed = calls.find(c => /PG1\/feed$/.test(c.u))?.body;
+    check(r2.posted === 'upload' && feed?.get('attached_media[1]') && feed.get('message') === 'Two views\n\n#kcart #kansascityartist #contemporaryart #painting', `facebook: multi-photo post ${feed && JSON.stringify(Object.fromEntries(feed))}`);
+    check(calls.some(c => /TU1\/threads$/.test(c.u) && c.body.get('media_type') === 'CAROUSEL' && c.body.get('children').split(',').length === 2), 'threads: carousel');
+
+    // Facebook fails, Threads fails: Instagram still posts, the queue row is gone, one email names both
+    fbFail = true; thFail = true;
+    await handler(event('POST', '/admin/instagram/queue', { ...A, body: { key: 'instagram/9_zzz.jpg', caption: 'Third' } }));
+    for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
+    const r3 = await handler({ task: 'instagram' });
+    check(r3.posted === 'upload' && r3.fb?.error && r3.th?.error && !ig.has('q_9_zzz'), `cross-post: failures never block Instagram ${JSON.stringify(r3)}`);
+    const mails = sends((x) => x.name === 'SendEmailCommand');
+    check(mails.length === 1 && /Facebook and Threads post failed/.test(JSON.stringify(mails[0].input)), 'cross-post: one email names both platforms');
+    fbFail = false; thFail = false;
+
+    // a video goes to Facebook as a Reel (file_url header), or as a Page video when the Reel is refused
+    const vu = JSON.parse((await handler(event('POST', '/admin/instagram/upload-url', { ...A, body: { contentType: 'video/mp4' } }))).body);
+    await handler(event('POST', '/admin/instagram/queue', { ...A, body: { keys: [vu.key], caption: 'Time-lapse' } }));
+    for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
+    calls.length = 0;
+    const realReels = global.fetch;
+    const r4 = await handler({ task: 'instagram' });
+    check(r4.fb?.permalink === 'https://www.facebook.com/reel/V1' && calls.some(c => c.u.startsWith('https://rupload') && c.headers.file_url === `https://davidnicholsonart.com/${vu.key}`), `facebook: video as a Reel ${JSON.stringify(r4.fb)}`);
+    check(calls.some(c => /TU1\/threads$/.test(c.u) && c.body.get('media_type') === 'VIDEO'), 'threads: video');
+    reelFail = true;
+    await handler(event('POST', '/admin/instagram/queue', { ...A, body: { keys: [vu.key.replace('.mp4', 'b.mp4')], caption: 'Wide' } }));
+    for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
+    const r5 = await handler({ task: 'instagram' });
+    check(r5.fb?.id === 'V2', `facebook: a refused Reel posts as a Page video ${JSON.stringify(r5.fb)}`);
+    reelFail = false;
+
+    // Instagram fails: nothing goes to Facebook or Threads
+    global.fetch = async (url, opts) => /\/1784\/media$/.test(String(url)) ? { ok: false, status: 400, text: async () => '{"error":{"message":"nope"}}' } : realReels(url, opts);
+    await handler(event('POST', '/admin/instagram/queue', { ...A, body: { key: 'instagram/8_yyy.jpg', caption: 'Fourth' } }));
+    for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
+    calls.length = 0;
+    const r6 = await handler({ task: 'instagram' });
+    check(r6.failed === 'upload' && !calls.some(c => /PG1\/|threads_publish/.test(c.u)), 'cross-post: an Instagram failure posts nothing elsewhere');
+
+    // an expired Threads connection: Instagram and Facebook still post; Threads reports the expiry
+    global.fetch = realReels;
+    ig.delete('q_8_yyy');
+    ig.set('threads', { ...ig.get('threads'), expiresAt: Date.now() - 1000 });
+    await handler(event('POST', '/admin/instagram/queue', { ...A, body: { key: 'instagram/7_xxx.jpg', caption: 'Fifth' } }));
+    for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
+    const r7 = await handler({ task: 'instagram' });
+    check(r7.posted === 'upload' && r7.fb?.id && /expired/.test(r7.th?.error || ''), `threads: expired connection reported ${JSON.stringify(r7)}`);
+    global.fetch = realFetch;
+  }
+
   // ── 9. Etsy originals (Dec 3 2026): draft at site price with box size, sync ends/relists/reprices, original sale logs as type original ──
   {
     const realFetch = global.fetch, realReq = https.request;

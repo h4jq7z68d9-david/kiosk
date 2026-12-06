@@ -3063,11 +3063,14 @@ async function igCallback(q) {
   const accts = await igGraph('/me/assigned_instagram_accounts', { params: { fields: 'id,username' }, token: t.access_token });
   const acct = (accts.data || [])[0];
   if (!acct?.id) return igPage(200, 'Connected, but no Instagram account', ['Meta returned no Instagram account for this login. Try again and pick the David Nicholson Art account.']);
+  const page = await fbFindPage(t.access_token);
   await igPut({
     id: 'tokens', accessToken: t.access_token, igUserId: String(acct.id), username: acct.username || '',
     expiresAt: Number(t.expires_in) > 0 ? Date.now() + Number(t.expires_in) * 1000 : null, connectedAt: new Date().toISOString(),
+    ...(page ? { fbPageId: page.id, fbPageName: page.name, fbPageToken: page.token } : {}),
   });
-  return igPage(200, 'Instagram connected', [`Posting as @${acct.username || acct.id}.`]);
+  return igPage(200, 'Instagram connected', [`Posting as @${acct.username || acct.id}.`,
+    page ? `Also posting to the Facebook Page ${page.name}.` : 'No Facebook Page came with this login, so posts go to Instagram only. Add the Page permissions to the login configuration, then reconnect.']);
 }
 
 // Admin: state for the Instagram tab.
@@ -3077,8 +3080,11 @@ async function igAdminGet(cors) {
   const queue = items.filter(i => i.id.startsWith('q_')).sort((a, b) => a.id.localeCompare(b.id))
     .map(({ id, kind, url, urls, caption, createdAt, attempts, lastError }) => ({ id, kind: kind || 'image', url, count: (urls || [url]).length, caption: caption || '', createdAt, attempts: attempts || 0, lastError: lastError || null }));
   const posts = items.filter(i => i.id.startsWith('post_')).sort((a, b) => b.id.localeCompare(a.id)).slice(0, 10)
-    .map(({ id, source, kind, title, imgUrl, permalink, postedAt, caption, error }) => ({ id, source, kind: kind || 'image', title: title || '', imgUrl, permalink: permalink || null, postedAt, caption: caption || '', error: error || null }));
-  return ok({ connected: !!tok?.accessToken, username: tok?.username || '', queue, posts }, cors);
+    .map(({ id, source, kind, title, imgUrl, permalink, postedAt, caption, error, fb, th }) => ({ id, source, kind: kind || 'image', title: title || '', imgUrl, permalink: permalink || null, postedAt, caption: caption || '', error: error || null, fb: fb || null, th: th || null }));
+  const th = items.find(i => i.id === 'threads');
+  return ok({ connected: !!tok?.accessToken, username: tok?.username || '', queue, posts,
+    facebook: tok?.fbPageId ? { page: tok.fbPageName || tok.fbPageId } : null,
+    threads: th?.accessToken ? { username: th.username || '', expiresAt: th.expiresAt || null, expired: !!th.expiresAt && th.expiresAt < Date.now() } : null }, cors);
 }
 
 const IG_UPLOAD_TYPES = { 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
@@ -3273,8 +3279,189 @@ async function igPublish(token, igUserId, imageUrls, caption) {
   return { mediaId: m.id, permalink };
 }
 
+// ── Facebook Page and Threads cross-posting (David, Dec 4 2026; built Dec 6 2026) ──
+// Every Instagram post also goes to the David Nicholson Art Facebook Page and to Threads, when connected. Instagram
+// goes first; Facebook and Threads only post after Instagram succeeds, and their failures never undo or block it.
+// Facebook: the Page comes with the Instagram login (the login configuration must include pages_show_list,
+// pages_manage_posts, pages_read_engagement and publish_video, with the Page picked as an asset); its Page token is
+// stored on the `tokens` row. Photos post to /photos (several as one post), videos as Facebook Reels.
+// Threads: its own sign-in (Threads app id/secret in `dna/meta` as threadsAppId/threadsAppSecret), row `threads` in
+// dna-instagram. Long-lived token (60 days), refreshed by each scheduled run once it is a day old. Threads text is
+// capped at 500 characters and takes one topic tag (thText).
+const FB_GRAPH = IG_GRAPH;
+const FB_RUPLOAD = 'https://rupload.facebook.com/video-upload/v27.0';
+const TH_GRAPH = 'https://graph.threads.net/v1.0';
+const TH_TOKEN_HOST = 'https://graph.threads.net';
+const TH_REDIRECT = 'https://davidnicholsonart.com/admin/threads/callback';
+const TH_REFRESH_MS = 24 * 3600 * 1000;
+const xpDeadline = { at: 0 }; // set per run: Threads waits for a video only until here (Lambda timeout 120 s)
+
+async function fbGraph(path, opts) {
+  try { return await igGraph(path, opts); }
+  catch (e) { throw new Error(e.message.replace(/^Instagram /, 'Facebook ')); }
+}
+
+// The Page from the login: a system-user token lists it under /me/accounts (or /me/assigned_pages).
+async function fbFindPage(token) {
+  for (const path of ['/me/accounts', '/me/assigned_pages']) {
+    try {
+      const r = await igGraph(path, { params: { fields: 'id,name,access_token' }, token });
+      const p = (r.data || [])[0];
+      if (p?.id) return { id: String(p.id), name: p.name || '', token: p.access_token || token };
+    } catch (e) { console.log(`Facebook page lookup ${path}:`, e.message); }
+  }
+  return null;
+}
+
+async function fbPublish(tok, kind, urls, caption) {
+  const page = tok.fbPageId, token = tok.fbPageToken || tok.accessToken;
+  if (kind === 'video') {
+    try {
+      const s = await fbGraph(`/${page}/video_reels`, { method: 'POST', params: { upload_phase: 'start' }, token });
+      const up = await fetch(`${FB_RUPLOAD}/${s.video_id}`, { method: 'POST', headers: { Authorization: `OAuth ${token}`, file_url: urls[0] } });
+      const uj = await up.json().catch(() => ({}));
+      if (!up.ok || !uj.success) throw new Error(`Facebook reel upload failed (${up.status}): ${uj.error?.message || uj.debug_info?.message || ''}`);
+      await fbGraph(`/${page}/video_reels`, { method: 'POST', params: { upload_phase: 'finish', video_id: s.video_id, video_state: 'PUBLISHED', description: caption }, token });
+      return { id: String(s.video_id), permalink: `https://www.facebook.com/reel/${s.video_id}` };
+    } catch (e) {
+      // not reel-shaped (Reels want 9:16, 3–90 s): post it as a plain Page video instead
+      console.log('Facebook reel failed, posting as a video:', e.message);
+      const v = await fbGraph(`/${page}/videos`, { method: 'POST', params: { file_url: urls[0], description: caption }, token });
+      return { id: String(v.id), permalink: `https://www.facebook.com/${page}/videos/${v.id}` };
+    }
+  }
+  if (urls.length === 1) {
+    const p = await fbGraph(`/${page}/photos`, { method: 'POST', params: { url: urls[0], message: caption }, token });
+    const postId = p.post_id || p.id;
+    return { id: String(postId), permalink: `https://www.facebook.com/${postId}` };
+  }
+  const ids = [];
+  for (const u of urls) ids.push((await fbGraph(`/${page}/photos`, { method: 'POST', params: { url: u, published: 'false' }, token })).id);
+  const params = { message: caption };
+  ids.forEach((id, i) => { params[`attached_media[${i}]`] = JSON.stringify({ media_fbid: id }); });
+  const f = await fbGraph(`/${page}/feed`, { method: 'POST', params, token });
+  return { id: String(f.id), permalink: `https://www.facebook.com/${f.id}` };
+}
+
+async function thGraph(path, { method = 'GET', params = {}, token, base = TH_GRAPH } = {}) {
+  const qs = new URLSearchParams({ ...params, ...(token ? { access_token: token } : {}) });
+  const url = base + path + (method === 'GET' ? `?${qs}` : '');
+  const res = await fetch(url, method === 'GET' ? {} : { method, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: qs.toString() });
+  const text = await res.text();
+  let j; try { j = text ? JSON.parse(text) : {}; } catch { j = { raw: text }; }
+  if (!res.ok || j.error) throw new Error(`Threads ${method} ${path} failed (${res.status}): ${j.error?.error_user_msg || j.error?.message || text.slice(0, 200)}`);
+  return j;
+}
+
+async function thKeys() {
+  const r = await secrets.send(new GetSecretValueCommand({ SecretId: IG_SECRET }));
+  const j = JSON.parse(r.SecretString || '{}');
+  if (!j.threadsAppId || !j.threadsAppSecret) throw new Error('dna/meta secret is missing threadsAppId or threadsAppSecret');
+  return { appId: String(j.threadsAppId).trim(), appSecret: String(j.threadsAppSecret).trim() };
+}
+
+async function thConnect(cors) {
+  let keys; try { keys = await thKeys(); } catch (e) { return err(e.message, 409, cors); }
+  const state = b64url(randomBytes(24));
+  await igPut({ id: `thpending_${state}`, createdAt: Date.now() });
+  const qs = new URLSearchParams({ client_id: keys.appId, redirect_uri: TH_REDIRECT, scope: 'threads_basic,threads_content_publish', response_type: 'code', state });
+  return ok({ url: `https://threads.net/oauth/authorize?${qs}` }, cors);
+}
+
+async function thCallback(q) {
+  if (q?.error) return igPage(400, 'Threads did not connect', [`Threads returned: ${q.error_description || q.error}`]);
+  const state = q?.state;
+  if (!state || !ETSY_STATE_RE.test(state) || !q?.code) return igPage(400, 'Link expired', ['This connect attempt is invalid or has expired. Try again from admin.']);
+  const p = await igGet(`thpending_${state}`);
+  if (!p || !(Date.now() - Number(p.createdAt || 0) < IG_PENDING_MS)) return igPage(400, 'Link expired', ['This connect attempt is invalid or has expired. Try again from admin.']);
+  await igDel(`thpending_${state}`);
+  const { appId, appSecret } = await thKeys();
+  const code = String(q.code).replace(/#_$/, '');
+  const short = await thGraph('/oauth/access_token', { method: 'POST', base: TH_TOKEN_HOST, params: { client_id: appId, client_secret: appSecret, grant_type: 'authorization_code', redirect_uri: TH_REDIRECT, code } });
+  const long = await thGraph('/access_token', { base: TH_TOKEN_HOST, params: { grant_type: 'th_exchange_token', client_secret: appSecret }, token: short.access_token });
+  const me = await thGraph('/me', { params: { fields: 'id,username' }, token: long.access_token });
+  const now = Date.now();
+  await igPut({ id: 'threads', accessToken: long.access_token, userId: String(me.id || short.user_id), username: me.username || '',
+    expiresAt: now + Number(long.expires_in || 5184000) * 1000, refreshedAt: now, connectedAt: new Date(now).toISOString() });
+  return igPage(200, 'Threads connected', [`Posting as @${me.username || me.id}.`]);
+}
+
+// Keeps the Threads token alive: refreshed once a day old (each scheduled run), which also extends the grant.
+async function thToken(row) {
+  if (!row?.accessToken) return null;
+  if (row.expiresAt && row.expiresAt < Date.now()) throw new Error('the Threads connection has expired; reconnect it in admin');
+  if (Date.now() - Number(row.refreshedAt || 0) < TH_REFRESH_MS) return row;
+  try {
+    const r = await thGraph('/refresh_access_token', { base: TH_TOKEN_HOST, params: { grant_type: 'th_refresh_token' }, token: row.accessToken });
+    const next = { ...row, accessToken: r.access_token, expiresAt: Date.now() + Number(r.expires_in || 5184000) * 1000, refreshedAt: Date.now() };
+    await igPut(next);
+    return next;
+  } catch (e) { console.error('Threads token refresh:', e.message); return row; }
+}
+
+// Threads text: the caption without its hashtag line (Threads shows only one tag), the first hashtag as the topic
+// tag, held to 500 characters.
+function thText(caption) {
+  const lines = String(caption || '').split('\n');
+  const tags = (String(caption || '').match(/(^|\s)#([A-Za-z0-9_]+)/g) || []).map(t => t.trim().slice(1));
+  const body = lines.filter(l => !/^\s*(#[A-Za-z0-9_]+\s*)+$/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const text = [...body].length > 500 ? [...body].slice(0, 499).join('') + '…' : body;
+  return { text, topic: tags[0] || null };
+}
+
+async function thWait(token, id) {
+  while (true) {
+    const s = await thGraph(`/${id}`, { params: { fields: 'status,error_message' }, token });
+    if (s.status === 'FINISHED') return;
+    if (s.status === 'ERROR' || s.status === 'EXPIRED') throw new Error(`Threads could not process the media (${s.status}${s.error_message ? ': ' + s.error_message : ''})`);
+    if (Date.now() + 3000 > xpDeadline.at) throw new Error('Threads was still processing the media when time ran out');
+    await new Promise(r => setTimeout(r, thPublish.waitMs ?? 3000));
+  }
+}
+
+// Step 1 (before Instagram, so a video can process meanwhile): the container. Step 2 (after Instagram): publish.
+async function thPrepare(row, kind, urls, caption) {
+  const token = row.accessToken, uid = row.userId;
+  const { text, topic } = thText(caption);
+  const base = { ...(text ? { text } : {}), ...(topic ? { topic_tag: topic } : {}) };
+  const one = (u, extra = {}) => thGraph(`/${uid}/threads`, { method: 'POST', token,
+    params: kind === 'video' ? { media_type: 'VIDEO', video_url: u, ...extra } : { media_type: 'IMAGE', image_url: u, ...extra } });
+  if (urls.length === 1) return (await one(urls[0], base)).id;
+  const kids = [];
+  for (const u of urls.slice(0, 20)) kids.push((await one(u, { is_carousel_item: 'true' })).id);
+  return (await thGraph(`/${uid}/threads`, { method: 'POST', token, params: { media_type: 'CAROUSEL', children: kids.join(','), ...base } })).id;
+}
+async function thPublish(row, containerId) {
+  const token = row.accessToken, uid = row.userId;
+  await thWait(token, containerId);
+  const m = await thGraph(`/${uid}/threads_publish`, { method: 'POST', params: { creation_id: containerId }, token });
+  let permalink = null;
+  try { permalink = (await thGraph(`/${m.id}`, { params: { fields: 'permalink' }, token })).permalink || null; } catch { /* posted either way */ }
+  return { id: String(m.id), permalink };
+}
+
+// Wraps one Instagram publish: prepares Threads, runs Instagram, then Facebook and Threads side by side.
+// Returns Instagram's result plus { fb, th } ({ id, permalink } or { error }, null when not connected).
+async function xpPublish(items, tok, kind, urls, caption, igFn) {
+  const thRow = items.find(i => i.id === 'threads');
+  let thPrep = null;
+  if (thRow?.accessToken) {
+    thPrep = (async () => { const row = await thToken(thRow); return { row, id: await thPrepare(row, kind, urls, caption) }; })();
+    thPrep.catch(() => {}); // handled below; Instagram never waits on it
+  }
+  const r = await igFn();
+  const [fb, th] = await Promise.all([
+    tok.fbPageId ? fbPublish(tok, kind, urls, caption).catch(e => ({ error: e.message })) : null,
+    thPrep ? thPrep.then(p => thPublish(p.row, p.id)).catch(e => ({ error: e.message })) : null,
+  ]);
+  if (fb?.error) console.error('Facebook:', fb.error);
+  if (th?.error) console.error('Threads:', th.error);
+  return { ...r, fb, th };
+}
+
 // Scheduled run: post one item. Returns what happened (also logged).
 async function igPostNext({ force = false } = {}) {
+  xpDeadline.at = Date.now() + 105 * 1000;
   const items = await igScan();
   const tok = items.find(i => i.id === 'tokens');
   if (!tok?.accessToken || !tok.igUserId) return { skipped: 'not connected' };
@@ -3289,9 +3476,9 @@ async function igPostNext({ force = false } = {}) {
     const q = queue[0];
     const caption = igUploadCaption(q.caption, items.filter(i => i.id.startsWith('post_') && i.source === 'upload' && !i.error).length);
     try {
-      const r = q.kind === 'video'
-        ? await igPublishVideo(tok.accessToken, tok.igUserId, q.url, caption)
-        : await igPublish(tok.accessToken, tok.igUserId, q.urls || [q.url], caption);
+      const r = await xpPublish(items, tok, q.kind || 'image', q.urls || [q.url], caption, () => q.kind === 'video'
+        ? igPublishVideo(tok.accessToken, tok.igUserId, q.url, caption)
+        : igPublish(tok.accessToken, tok.igUserId, q.urls || [q.url], caption));
       await log({ source: 'upload', kind: q.kind || 'image', imgUrl: q.url, count: (q.urls || [q.url]).length, caption, ...r });
       await igDel(q.id);
       return { posted: 'upload', id: q.id, ...r };
@@ -3327,10 +3514,10 @@ async function igPostNext({ force = false } = {}) {
     try {
       let r, kind = 'image';
       if (wantVideo) {
-        try { r = await igPublishVideo(tok.accessToken, tok.igUserId, igVideoUrl(p), caption); kind = 'video'; }
+        try { r = await xpPublish(items, tok, 'video', [igVideoUrl(p)], caption, () => igPublishVideo(tok.accessToken, tok.igUserId, igVideoUrl(p), caption)); kind = 'video'; }
         catch (ve) { console.error('Instagram catalog video failed, posting the image:', ve.message); }
       }
-      if (!r) r = await igPublish(tok.accessToken, tok.igUserId, p.rawImg, caption);
+      if (!r) r = await xpPublish(items, tok, 'image', [p.rawImg], caption, () => igPublish(tok.accessToken, tok.igUserId, p.rawImg, caption));
       await log({ source: 'catalog', kind, squareId: p.id, title: p.title, imgUrl: p.img || p.rawImg, caption, ...r });
       return { posted: 'catalog', kind, squareId: p.id, title: p.title, ...r };
     } catch (e) {
@@ -3344,6 +3531,15 @@ async function igPostNext({ force = false } = {}) {
 
 // A scheduled post that didn't go out emails David (Dec 4 2026: Meta dropped the connection without warning).
 async function igFailureEmail(r) {
+  if (r?.posted && NOTIFY_EMAIL) {
+    const bad = [['Facebook', r.fb], ['Threads', r.th]].filter(([, x]) => x?.error);
+    if (bad.length) {
+      const body = ['The post went out on Instagram, but not on ' + bad.map(([n]) => n).join(' or ') + '.', '',
+        ...bad.map(([n, x]) => `${n} said: ${x.error}`), '',
+        'If it says access is blocked, the token is invalid, or the connection expired, reconnect: davidnicholsonart.com/admin.html, Instagram tab.'].join('\n');
+      try { await sendEmail({ to: NOTIFY_EMAIL, subject: `${bad.map(([n]) => n).join(' and ')} post failed`, body }); } catch (e) { console.error('Cross-post failure email:', e.message); }
+    }
+  }
   if (!r || !(r.failed || r.skipped === 'not connected') || !NOTIFY_EMAIL) return;
   const what = r.skipped === 'not connected' ? 'Instagram is not connected, so nothing was posted.'
     : r.failed === 'upload' ? `Your uploaded post failed (attempt ${r.attempts}); it will be tried again at the next scheduled time.`
@@ -3416,6 +3612,7 @@ export const handler = async (event) => {
     if (method === 'GET'  && path === '/admin/etsy/callback') return await etsyCallback(event.queryStringParameters || {}).catch((e) => { console.error('Etsy callback:', e); return etsyPage(502, 'Etsy did not connect', [e.message || 'Unknown error']); });
 
     // Instagram connect return — public, but inert without an unexpired pending row in dna-instagram; see igCallback.
+    if (method === 'GET'  && path === '/admin/threads/callback') return await thCallback(event.queryStringParameters || {}).catch((e) => { console.error('Threads callback:', e); return igPage(502, 'Threads did not connect', [e.message || 'Unknown error']); });
     if (method === 'GET'  && path === '/admin/instagram/callback') return await igCallback(event.queryStringParameters || {}).catch((e) => { console.error('Instagram callback:', e); return igPage(502, 'Instagram did not connect', [e.message || 'Unknown error']); });
 
     // Jill Nicholson expenses (expenses-jill-nicholson.html) — own password/token/table; must come before
@@ -3520,6 +3717,7 @@ export const handler = async (event) => {
       // Instagram
       if (method === 'GET'  && path === '/admin/instagram')            return await igAdminGet(cors);
       if (method === 'POST' && path === '/admin/instagram/connect')    return await igConnect(cors);
+      if (method === 'POST' && path === '/admin/threads/connect')      return await thConnect(cors);
       if (method === 'POST' && path === '/admin/instagram/upload-url') return await igUploadUrl(b(), cors);
       if (method === 'POST' && path === '/admin/instagram/queue')      return await igQueueAdd(b(), cors);
       if (method === 'POST' && path === '/admin/instagram/post-now')   return await igPostNow(cors);
