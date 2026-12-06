@@ -8,7 +8,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 - originals.html: `etsy_click` on "buy on etsy" and `generate_lead` on local delivery's "contact the artist".
 - GA tag added to the six show pages (varied-readings, both Art Westport, both Lawrence Art in the Park, Overland Park 2026); varied-readings is the first Instagram bio link and had no tag.
 - GA: `purchase` is already a key event; the other three can be starred only after they first arrive (Pending).
-- Instagram bio: links are editable only in the mobile app, and Instagram already auto-tags them `utm_source=ig&utm_medium=social&utm_content=link_in_bio`, so no manual UTM was added (Pending).
+- Instagram bio: links are editable only in the mobile app, and Instagram already auto-tags them `utm_source=ig&utm_medium=social&utm_content=link_in_bio`, so no manual UTM was added. David then made the homepage the only bio link. David accepted that a buyer who closes Square before the redirect isn't counted in GA (the admin sales log still has it).
 - Tested headless with GA blocked and the dataLayer hooked: all five events carry the right names, items and values; the Square return clears the cart. `check.js` and `smoke.js` pass.
 
 ### Older course flag lines, replaced by the current handoff flags (Dec 6 2026)
