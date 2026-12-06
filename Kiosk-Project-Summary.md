@@ -510,6 +510,7 @@ Review flags for David, one line per course. They replace the older per-course f
 
 ### From November 25 2026 (technique courses on the plate viewer)
 
+- [ ] **Claude: move the Nov 25 technique-course rules into `art-technique-course-builder`** (no Claude-made diagrams; CC BY / BY-SA allowed for diagrams and photos with credit; layout B concept slides; thinning under 10, closer to 7). They are only in memory (`technique-courses-plate-viewer`) since the handoff docs were removed Dec 6 2026.
 - [ ] **Low-resolution images accepted for now:** the Reni detail (1,069 px) and the translated film-formation diagram (930 px). Replace if a larger open file turns up.
 - [ ] **Later:** David may photograph a wet acrylic stroke over a dry one (the Color Shift point now lives in Acrylic Dries). The electron-microscope photo of acrylic particles (`Dispersionspoly PMMA.tif`, CC BY-SA 4.0, Commons) has no slot yet.
 
@@ -602,7 +603,6 @@ _David's instruction: don't track his tax filings or remind him to log sales —
   Either some Square Width/Height values are wrong (fix in Square), or the dropdown lists every size present. Decide before building. Generating the list from the data would keep it correct as paintings sell.
 - [ ] **On an iPhone, check the color wheel pop-up from the menu bubble (Oct 31 2026), on a shop page and a study page:** drops down from the top, every control responds to one tap (especially "+ Mix" and the sliders), Back and Close return to the same lesson.
 - [ ] **Admin dimensions for Alley, Western Auto / Commuter / Fast Eddy** — fix in admin to match Square (16 × 20, 30 × 30, 37 × 33) if they're wrong there; originals.html reads Square, admin inventory reads `dna-paintings`.
-- [ ] **Fast Eddy SEO description in Square** describes another painting — rewrite it.
 - [ ] **Print card share buttons go stale on next / previous (found October 3 2026).** `slideNav()` calls `populateDetail()` but not the share-row code in `openDetail()`, so Pinterest / Facebook share the first-opened print. Fix: move the share-row build into a helper and call it from both, as `renderOriginalRow()` now does.
 - [ ] **Market items reachable from a print card (found October 2 2026).** `/products` returns "Market Item $40" and "Market Item $25" (no year, single `Regular` variation). `renderGrid()` skips no-year products, so they are **not** in the gallery grid (51 cards of 53 products), but `slideNav()` cycles the full `products` array, so next/previous arrows and swipe in a print card reach them and they can be added to the cart. Fix options: drop them from `/products` in `index.mjs`, or filter no-year items out of `products` in gallery.html (check kiosk.html, which also reads `/products`, before changing the endpoint). David to decide.
 
