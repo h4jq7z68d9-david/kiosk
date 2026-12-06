@@ -317,6 +317,20 @@ footer { border-top: 1px solid var(--border); padding: 64px 20px 48px; }
 <script>
 const LAMBDA = 'https://doqg3wcta7.execute-api.us-east-1.amazonaws.com';
 
+// GA4 ecommerce events (Dec 6 2026). purchase and begin_checkout are key events in GA.
+// done() runs once GA has the hit, or after 800 ms if GA is blocked or slow.
+function gaEvent(name, params, done) {
+  let called = false;
+  const finish = () => { if (!called) { called = true; if (done) done(); } };
+  try {
+    if (typeof gtag === 'function') gtag('event', name, Object.assign({}, params, done ? { event_callback: finish } : {}));
+  } catch {}
+  if (done) setTimeout(finish, 800);
+}
+function gaItems(lines) {
+  return lines.map(item => ({ item_id: item.id, item_name: item.title, item_variant: item.variationName, item_category: 'print', price: item.price, quantity: 1 }));
+}
+
 let products = [];
 let curVariationId = null;
 let curVariationPrice = 0;
@@ -536,6 +550,7 @@ function addToCart() {
   updateCartCount();
   closeDetail();
   toast(p.title + ' added to cart');
+  gaEvent('add_to_cart', { currency: 'USD', value: curVariationPrice, items: gaItems([cart[cart.length - 1]]) });
   pintrk('track', 'addtocart', {
     product_id:       p.id,
     product_name:     p.title,
@@ -646,7 +661,9 @@ async function checkout() {
       });
       // Cart is NOT cleared here — only on the ?success=1 return from Square.
       // A customer who backs out of Square's page comes back to their cart intact.
-      window.location.href = data.checkout_url;
+      // Navigate only after GA has the begin_checkout hit (or 800 ms), so it isn't lost.
+      gaEvent('begin_checkout', { currency: 'USD', value: total, items: gaItems(cart) },
+        () => { window.location.href = data.checkout_url; });
     } else {
       throw new Error('no checkout url');
     }
@@ -674,6 +691,13 @@ window.addEventListener('pageshow', e => {
 });
 
 if (new URLSearchParams(window.location.search).get('success') === '1') {
+  // Square appends orderId (and transactionId) to the redirect in production. The cart is still
+  // saved at this point, so it gives the value; a feed checkout (/cart route) arrives with no cart.
+  // GA drops a repeat purchase with the same transaction_id, so a reload can't double-count.
+  const sq = new URLSearchParams(window.location.search);
+  const txId = sq.get('orderId') || sq.get('transactionId') || ('web-' + Date.now());
+  const paid = cart.reduce((sum, item) => sum + item.price, 0);
+  gaEvent('purchase', Object.assign({ transaction_id: txId, currency: 'USD', items: gaItems(cart) }, paid ? { value: paid } : {}));
   cart = [];
   saveCart();
   updateCartCount();

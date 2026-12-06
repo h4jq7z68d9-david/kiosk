@@ -2,6 +2,15 @@
 
 Session-by-session history of davidnicholsonart.com and the kiosk/admin system, newest first, moved here from `Kiosk-Project-Summary.md` on Nov 6 2026 (blocks unchanged). Current state lives in `Kiosk-Project-Summary.md`; each session adds its "Completed This Session (date)" block at the top of this file.
 
+### Completed This Session (Dec 6 2026, GA4 sales tracking)
+
+- gallery.html: GA4 `add_to_cart`, `begin_checkout` and `purchase` events with items and values. `purchase` fires on the Square return (`?success=1`), using Square's `orderId` as `transaction_id` so a repeat can't double-count; checkout waits up to 800 ms for GA before going to Square.
+- originals.html: `etsy_click` on "buy on etsy" and `generate_lead` on local delivery's "contact the artist".
+- GA tag added to the six show pages (varied-readings, both Art Westport, both Lawrence Art in the Park, Overland Park 2026); varied-readings is the first Instagram bio link and had no tag.
+- GA: `purchase` is already a key event; the other three can be starred only after they first arrive (Pending).
+- Instagram bio: links are editable only in the mobile app, and Instagram already auto-tags them `utm_source=ig&utm_medium=social&utm_content=link_in_bio`, so no manual UTM was added (Pending).
+- Tested headless with GA blocked and the dataLayer hooked: all five events carry the right names, items and values; the Square return clears the cart. `check.js` and `smoke.js` pass.
+
 ### Older course flag lines, replaced by the current handoff flags (Dec 6 2026)
 
 - [ ] **American Scene open flags (David):** the Art Institute still marks American Gothic "not public domain" (image is the Google Art Project scan; 1930 US term ended Jan 1, 2026; Wood died 1942) — recheck AIC's flag later; Chichester has no known death year (page shows "born 1891"); Comfort's life dates are SAAM-only; Durston 1889 (SAAM) vs 1897 (NGA); Myers, Chichester, and Whiting have no SAAM label, so their history lines are short. Only 5 of the 57 works in SAAM's 1934 exhibition are CC0, so better-known PWAP paintings (Subway, Snow Shovellers, Baseball at Night) could not be used.

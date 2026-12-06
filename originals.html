@@ -362,6 +362,15 @@ function setSize(k) {
 
 // ── Painting card (art-card.js, shared with gallery.html; Dec 5 2026) ──
 // Buying happens only in the card: price, local delivery, buy on etsy. Every original is sold framed.
+// GA4 (Dec 6 2026): "buy on etsy" sends etsy_click, local delivery's "contact the artist" sends
+// generate_lead; both are key events in GA. The sale itself happens on Etsy or a Square link.
+function gaOriginal(name, p) {
+  try {
+    if (typeof gtag !== 'function') return;
+    gtag('event', name, { currency: 'USD', value: p.price || 0,
+      items: [{ item_id: p.id, item_name: p.title, item_category: 'original', price: p.price || 0, quantity: 1 }] });
+  } catch {}
+}
 function dimsOf(p) { return (p.width && p.height) ? p.width + ' × ' + p.height + ' in' : ''; }
 
 function fillOriginalInfo(p, info) {
@@ -384,6 +393,7 @@ function fillOriginalInfo(p, info) {
     if (p.etsyUrl) {
       const etsy = el('a', 'ac-btn2', 'buy on etsy');
       etsy.href = p.etsyUrl; etsy.target = '_blank'; etsy.rel = 'noopener';
+      etsy.addEventListener('click', () => gaOriginal('etsy_click', p));
       info.appendChild(etsy);
     }
   }
@@ -411,6 +421,7 @@ function fillDelivery(p, info) {
   const subject = encodeURIComponent(p.title + ' - Local Delivery');
   const body = encodeURIComponent([p.title, dims, price].filter(Boolean).join('\n'));
   mail.href = 'mai' + 'lto:david@davidnicholsonart.com?subject=' + subject + '&body=' + body;
+  mail.addEventListener('click', () => gaOriginal('generate_lead', p));
   info.appendChild(mail);
   const foot = el('div', 'ac-foot');
   const back = el('button', null, 'back');
