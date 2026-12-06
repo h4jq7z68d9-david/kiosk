@@ -707,7 +707,7 @@ function renderGrid() {
       card.className = 'card';
       if (p.img) {
         const img = document.createElement('img');
-        img.alt = p.desc || p.title;
+        img.alt = p.alt || p.desc || p.title;
         // Reserve the painting's shape before the image arrives; the real proportions take over on load.
         const d = wallDims(p);
         img.style.aspectRatio = 'auto ' + d.w + ' / ' + d.h;
@@ -791,7 +791,7 @@ function openDetail(idx) {
 function populateDetail(p) {
   document.getElementById('d-img').referrerPolicy = 'no-referrer';
   document.getElementById('d-img').src = p.img || '';
-  document.getElementById('d-img').alt = p.desc || p.title;
+  document.getElementById('d-img').alt = p.alt || p.desc || p.title;
   document.getElementById('d-title').textContent = p.title;
   document.getElementById('d-desc').textContent  = p.desc || '';
 
@@ -1184,6 +1184,7 @@ async function loadProducts() {
       id:         p.id,
       title:      p.name || p.title,
       desc:       p.description || p.desc || '',
+      alt:        p.alt || null,
       img:        p.img || p.image_url || null,
       url:        p.url || null,
       year:       p.year || null,

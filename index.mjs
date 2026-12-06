@@ -233,13 +233,16 @@ async function buildProductList() {
     const attrs = obj.custom_attribute_values;
     let originalAvail = false;
     // Original painting size in inches (Square Width / Height) — the gallery wall draws to scale from these.
-    let width = null, height = null, medium = null;
+    let width = null, height = null, medium = null, alt = null;
     if (attrs) {
       for (const val of Object.values(attrs)) {
         if (val.name === 'Original Available') originalAvail = val.boolean_value === true;
         else if (val.name === 'Width')  width  = parseFloat(val.string_value ?? val.number_value) || null;
         else if (val.name === 'Height') height = parseFloat(val.string_value ?? val.number_value) || null;
         else if (val.name === 'Medium') medium = val.string_value || null;
+        // Literal image description (Square custom attribute "Alt Text", Dec 5 2026): image alt + share/search text.
+        // The item description is now only the short visible line on the card, often blank.
+        else if (val.name === 'Alt Text') alt = (val.string_value || '').trim() || null;
       }
     }
 
@@ -257,6 +260,7 @@ async function buildProductList() {
       width,
       height,
       medium,
+      alt,
     });
   }
 
@@ -667,8 +671,8 @@ async function getFeed() {
       const price = v.price ? parseFloat(v.price).toFixed(2) : '0.00';
       const id = `${p.id}_${v.id}`;
       const title = p.variations.length > 1 ? `${p.title} — ${v.name}` : p.title;
-      const desc = p.desc
-        ? xmlEsc(p.desc)
+      const desc = (p.alt || p.desc)
+        ? xmlEsc(p.alt || p.desc)
         : xmlEsc(`${p.title} — fine art print by David Nicholson. Available in multiple sizes.`);
       const img = p.rawImg || p.img || '';
       const link = `${SITE}/gallery.html?product_id=${encodeURIComponent(id)}`;

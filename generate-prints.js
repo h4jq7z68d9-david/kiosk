@@ -61,8 +61,9 @@ function buildHtml(p) {
   const galleryUrl   = `${SITE}/gallery.html?view=${encodeURIComponent(p.id)}`;
   const imgUrl       = p.rawImg || p.img || `${SITE}/og-image.jpg`;
   const title        = `${p.title} — David Nicholson Art`;
-  const desc         = p.desc
-    ? p.desc.slice(0, 200)
+  // Alt Text (literal description) first: the item description is now a short, often blank, card line.
+  const desc         = (p.alt || p.desc)
+    ? (p.alt || p.desc).slice(0, 200)
     : `${p.title} — fine art giclée print by David Nicholson. Available in multiple sizes.`;
 
   return `<!DOCTYPE html>
