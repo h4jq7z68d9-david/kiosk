@@ -1,4 +1,4 @@
-/* ART CARD — shared painting card for gallery.html and originals.html (Dec 5 2026). See art-card.css.
+/* ART CARD — shared painting card for gallery.html and originals.html (Dec 5 2026). See site-card.css.
    ArtCard.init({ fillInfo(p, infoEl), mediaKind: 'print' | 'original', onOpen(p) })
    ArtCard.open(list, index)   ArtCard.close()   ArtCard.current()
    Media strip per painting: the painting, then (prints) the wall mockup or (originals) the framed photos,

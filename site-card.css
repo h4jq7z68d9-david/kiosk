@@ -1,4 +1,4 @@
-/* ART CARD — the painting card shared by gallery.html (prints) and originals.html (Dec 5 2026).
+/* ART CARD (site-card.css; deploy uploads only site-*.css) — the painting card shared by gallery.html (prints) and originals.html (Dec 5 2026).
    One painting per card: image + media strip on the left, text and buying on the right.
    Arrows on the card's edges (desktop) or under it (phone) move between paintings;
    the media strip never leaves the painting. Page-specific text comes from each page's fillInfo(). */
