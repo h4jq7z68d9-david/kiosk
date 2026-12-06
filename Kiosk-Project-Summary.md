@@ -4,7 +4,7 @@
 
 **Where things live (one home per rule; David, Dec 6 2026).** When a rule changes, change it only in its home and tell David in one line which file was touched.
 - How Claude works in general (ask first, 2–3 directions, change only what's asked, confidence tags, writing style): David's claude.ai profile preferences. David edits these; Claude drafts the text.
-- Procedure (how to build, check, install, push): the skills. `dna-kiosk-conventions` for the site, `study-site-builder` plus a course builder for courses.
+- Procedure (how to build, check, install, push): the skills. `dna-kiosk-conventions` for the site, `study-site-builder` plus a course builder for courses, `dna-voice-and-marketing` for any copy (descriptions, captions, statement, bio, ads).
 - Current state (what's live, what's pending): this file. History: `CHANGELOG.md`.
 - Facts about David and his decisions: Claude's memory.
 - Project instructions: purpose and "read Start here" only.
