@@ -4,6 +4,16 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Completed This Session (Dec 5 2026, shared painting card; gallery grid like originals)
+
+- **Shared card (`art-card.css`, `art-card.js`) on gallery.html and originals.html (David picked it from mockups):** one painting per card; media strip under the image (the painting, then the wall mockup for prints or `etsy-photos/<slug>-framed*.jpg` for originals, then `etsy-videos/<slug>.mp4`), found by file name with a HEAD check and never moving to another painting; arrows on the card's edges (phone: "previous painting / next painting" under it) and the arrow keys move between paintings; tap the image for a full view. Lowercase everywhere, including the medium ("acrylic on canvas") and the card notes.
+- **gallery.html:** grid now matches available originals (square cells, painting bottom-left, title only); the to-scale wall (`layoutWalls` etc.), the old detail modal and the fullscreen viewer are gone. Sizes are plain rows with the smallest chosen to start, one "add to cart"; share is a link (phone share sheet, else Pinterest/Facebook links). The print card links to the original via `/originals.html?view=<id>`.
+- **originals.html:** buying only in the card (price, "local delivery", "buy on etsy" when live); "local delivery" swaps the card's right side to the Dec 3 email step with a "back" link; the lightbox and delivery pop-up are gone; `?view=<id>` opens a card; "prints of this painting" links to `/gallery.html?view=<id>`. Year headings now match the gallery; the divider under the size filter removed. Every original is described as framed.
+- **index.mjs:** `/originals` returns `alt`.
+- Checked: both site checks; add to cart from the card (10 x 10 Fast Eddy into the cart at $40), arrows, no page errors, against a local copy of the live feed. Not yet checked on a real iPhone; video playback and the share sheet not tried in a real browser.
+
+-----
+
 ## Completed This Session (Dec 5 2026, Blue Goose Etsy link, print descriptions, Alt Text)
 
 - **Blue Goose "buy on etsy" (fixed):** the listing was published on Etsy after the 4:23 pm sync, which had stored `state: draft`; `orig_QSTD7GD3DI4ATSS2F46OCM3T` in dna-etsy set to `active` by hand, and the button now shows. Root cause: `syncEtsyOriginals` only runs on admin load (inside the 8 s cap), so a listing published on Etsy shows on the site only after the next admin load (see Pending).

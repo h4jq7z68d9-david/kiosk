@@ -260,7 +260,7 @@ footer { border-top: 1px solid var(--border); padding: 64px 20px 48px; }
 </style>
 <link rel="stylesheet" href="/site-tokens.css?v=2">
 <link rel="stylesheet" href="/art-card.css?v=1">
-<script src="/art-card.js?v=2"></script>
+<script src="/art-card.js?v=3"></script>
 <link rel="stylesheet" href="/site-bar.css?v=5">
 <link rel="stylesheet" href="/site-chrome.css?v=33">
 <link rel="icon" type="image/png" sizes="96x96" href="favicon96.png">
@@ -493,7 +493,7 @@ function fillPrintInfo(p, info) {
     });
     info.appendChild(rows);
   }
-  info.appendChild(el('div', 'ac-note', 'Giclée print, signed and dated, matted and ready to frame.'));
+  info.appendChild(el('div', 'ac-note', 'giclée print, signed and dated, matted and ready to frame.'));
   const add = el('button', 'ac-btn', 'add to cart');
   add.type = 'button';
   add.onclick = addToCart;

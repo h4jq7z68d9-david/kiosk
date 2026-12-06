@@ -107,7 +107,7 @@
     const extra = opts.mediaKind === 'original'
       ? [{ type: 'img', src: '/etsy-photos/' + s + '-framed.jpg', alt: p.title + ', framed', label: 'framed' },
          { type: 'img', src: '/etsy-photos/' + s + '-framed-corner.jpg', alt: p.title + ', frame corner', label: 'frame corner' }]
-      : [{ type: 'img', src: '/etsy-mockups/' + s + '.jpg', alt: 'A print of ' + p.title + ' in a frame on a wall (frame not included)', label: 'on a wall' }];
+      : [{ type: 'img', src: '/etsy-mockups/' + s + '.jpg', alt: 'a print of ' + p.title + ' in a frame on a wall (frame not included)', label: 'on a wall' }];
     extra.push({ type: 'video', src: '/etsy-videos/' + s + '.mp4', thumb: p.img, label: 'video' });
     const found = await Promise.all(extra.map(m => exists(m.src)));
     if (token !== openToken) return;               // another painting was opened meanwhile

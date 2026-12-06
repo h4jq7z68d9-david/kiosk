@@ -135,9 +135,7 @@ a { color: inherit; text-decoration: none; }
 
 /* PAGE HEADER */
 .page-header {
-  margin-bottom: 48px;
-  padding-bottom: 28px;
-  border-bottom: 1px solid var(--border);
+  margin-bottom: 40px;   /* no rule here: the year heading's rule follows (Dec 5 2026) */
 }
 .page-header h1 {
   font-family: var(--font);
@@ -173,7 +171,7 @@ a { color: inherit; text-decoration: none; }
 }
 .size-filter select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 700px) {
-  .page-header { margin-bottom: 32px; padding-bottom: 20px; }
+  .page-header { margin-bottom: 28px; }
   .page-header h1 { font-size: 22px; }
 }
 
@@ -265,7 +263,7 @@ footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 64px 20
 </style>
 <link rel="stylesheet" href="/site-tokens.css?v=2">
 <link rel="stylesheet" href="/art-card.css?v=1">
-<script src="/art-card.js?v=2"></script>
+<script src="/art-card.js?v=3"></script>
 <link rel="stylesheet" href="/site-bar.css?v=5">
 <link rel="stylesheet" href="/site-chrome.css?v=33">
 <link rel="icon" type="image/png" sizes="96x96" href="favicon96.png">
@@ -378,7 +376,7 @@ function fillOriginalInfo(p, info) {
     info.appendChild(el('div', 'ac-sold', 'sold'));
   } else {
     if (p.price) info.appendChild(el('div', 'ac-price', '$' + p.price.toLocaleString()));
-    info.appendChild(el('div', 'ac-note', 'Original painting, signed. Frame included.'));
+    info.appendChild(el('div', 'ac-note', 'original painting, signed. frame included.'));
     const ld = el('button', 'ac-btn', 'local delivery');
     ld.type = 'button';
     ld.onclick = () => fillDelivery(p, info);
@@ -408,7 +406,7 @@ function fillDelivery(p, info) {
   const price = p.price ? '$' + p.price.toLocaleString() : '';
   info.appendChild(el('div', 'ac-title', 'local delivery'));
   info.appendChild(el('div', 'ac-facts', [p.title, dims, price].filter(Boolean).join(' · ')));
-  info.appendChild(el('div', 'ac-text', "In or near the Kansas City area? Email me to begin the process. I'll send a Square purchase link and we can arrange delivery."));
+  info.appendChild(el('div', 'ac-text', "in or near the kansas city area? email me to begin the process. i'll send a square purchase link and we can arrange delivery."));
   const mail = el('a', 'ac-btn', 'contact the artist');
   const subject = encodeURIComponent(p.title + ' - Local Delivery');
   const body = encodeURIComponent([p.title, dims, price].filter(Boolean).join('\n'));
