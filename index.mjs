@@ -3063,14 +3063,11 @@ async function igCallback(q) {
   const accts = await igGraph('/me/assigned_instagram_accounts', { params: { fields: 'id,username' }, token: t.access_token });
   const acct = (accts.data || [])[0];
   if (!acct?.id) return igPage(200, 'Connected, but no Instagram account', ['Meta returned no Instagram account for this login. Try again and pick the David Nicholson Art account.']);
-  const page = await fbFindPage(t.access_token);
   await igPut({
     id: 'tokens', accessToken: t.access_token, igUserId: String(acct.id), username: acct.username || '',
     expiresAt: Number(t.expires_in) > 0 ? Date.now() + Number(t.expires_in) * 1000 : null, connectedAt: new Date().toISOString(),
-    ...(page ? { fbPageId: page.id, fbPageName: page.name, fbPageToken: page.token } : {}),
   });
-  return igPage(200, 'Instagram connected', [`Posting as @${acct.username || acct.id}.`,
-    page ? `Also posting to the Facebook Page ${page.name}.` : 'No Facebook Page came with this login, so posts go to Instagram only. Add the Page permissions to the login configuration, then reconnect.']);
+  return igPage(200, 'Instagram connected', [`Posting as @${acct.username || acct.id}.`]);
 }
 
 // Admin: state for the Instagram tab.
@@ -3083,7 +3080,7 @@ async function igAdminGet(cors) {
     .map(({ id, source, kind, title, imgUrl, permalink, postedAt, caption, error, fb, th }) => ({ id, source, kind: kind || 'image', title: title || '', imgUrl, permalink: permalink || null, postedAt, caption: caption || '', error: error || null, fb: fb || null, th: th || null }));
   const th = items.find(i => i.id === 'threads');
   return ok({ connected: !!tok?.accessToken, username: tok?.username || '', queue, posts,
-    facebook: tok?.fbPageId ? { page: tok.fbPageName || tok.fbPageId } : null,
+    facebook: await fbPage().then(p => p ? { page: p.name } : null),
     threads: th?.accessToken ? { username: th.username || '', expiresAt: th.expiresAt || null, expired: !!th.expiresAt && th.expiresAt < Date.now() } : null }, cors);
 }
 
@@ -3282,9 +3279,7 @@ async function igPublish(token, igUserId, imageUrls, caption) {
 // ── Facebook Page and Threads cross-posting (David, Dec 4 2026; built Dec 6 2026) ──
 // Every Instagram post also goes to the David Nicholson Art Facebook Page and to Threads, when connected. Instagram
 // goes first; Facebook and Threads only post after Instagram succeeds, and their failures never undo or block it.
-// Facebook: the Page comes with the Instagram login (the login configuration must include pages_show_list,
-// pages_manage_posts, pages_read_engagement and publish_video, with the Page picked as an asset); its Page token is
-// stored on the `tokens` row. Photos post to /photos (several as one post), videos as Facebook Reels.
+// Facebook: Page id and token from `dna/meta` (fbPage). Photos post to /photos (several as one post), videos as Facebook Reels.
 // Threads: its own sign-in (Threads app id/secret in `dna/meta` as threadsAppId/threadsAppSecret), row `threads` in
 // dna-instagram. Long-lived token (60 days), refreshed by each scheduled run once it is a day old. Threads text is
 // capped at 500 characters and takes one topic tag (thText).
@@ -3301,20 +3296,19 @@ async function fbGraph(path, opts) {
   catch (e) { throw new Error(e.message.replace(/^Instagram /, 'Facebook ')); }
 }
 
-// The Page from the login: a system-user token lists it under /me/accounts (or /me/assigned_pages).
-async function fbFindPage(token) {
-  for (const path of ['/me/accounts', '/me/assigned_pages']) {
-    try {
-      const r = await igGraph(path, { params: { fields: 'id,name,access_token' }, token });
-      const p = (r.data || [])[0];
-      if (p?.id) return { id: String(p.id), name: p.name || '', token: p.access_token || token };
-    } catch (e) { console.log(`Facebook page lookup ${path}:`, e.message); }
-  }
+// The Facebook Page: id and never-expiring Page token that David put in `dna/meta` (fbPageId, fbPageToken, optional
+// fbPageName), from Graph API Explorer (Dec 6 2026; the Unified Login configuration can't take Page permissions).
+// Read fresh each run, so a token added to the secret works without waiting for a cold start.
+async function fbPage() {
+  try {
+    const j = JSON.parse((await secrets.send(new GetSecretValueCommand({ SecretId: IG_SECRET }))).SecretString || '{}');
+    if (j.fbPageId && j.fbPageToken) return { id: String(j.fbPageId).trim(), token: String(j.fbPageToken).trim(), name: String(j.fbPageName || 'connected').trim() };
+  } catch { /* no secret */ }
   return null;
 }
 
-async function fbPublish(tok, kind, urls, caption) {
-  const page = tok.fbPageId, token = tok.fbPageToken || tok.accessToken;
+async function fbPublish(fb, kind, urls, caption) {
+  const page = fb.id, token = fb.token;
   if (kind === 'video') {
     try {
       const s = await fbGraph(`/${page}/video_reels`, { method: 'POST', params: { upload_phase: 'start' }, token });
@@ -3450,8 +3444,9 @@ async function xpPublish(items, tok, kind, urls, caption, igFn) {
     thPrep.catch(() => {}); // handled below; Instagram never waits on it
   }
   const r = await igFn();
+  const fbP = await fbPage();
   const [fb, th] = await Promise.all([
-    tok.fbPageId ? fbPublish(tok, kind, urls, caption).catch(e => ({ error: e.message })) : null,
+    fbP ? fbPublish(fbP, kind, urls, caption).catch(e => ({ error: e.message })) : null,
     thPrep ? thPrep.then(p => thPublish(p.row, p.id)).catch(e => ({ error: e.message })) : null,
   ]);
   if (fb?.error) console.error('Facebook:', fb.error);

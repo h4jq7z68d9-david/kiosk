@@ -1833,7 +1833,7 @@ function igRender() {
     : `<span>Not connected</span><button class="btn-primary" onclick="igConnect()">Connect Instagram</button>`;
   document.getElementById('ig-status-fb').innerHTML = !igState.connected ? ''
     : igState.facebook ? `<span>Facebook: ${igEsc(igState.facebook.page)}</span>`
-    : `<span class="ig-note">Facebook: no Page connected. Add the Page permissions to the login, then Reconnect.</span>`;
+    : `<span class="ig-note">Facebook: not connected</span>`;
   const th = igState.threads;
   document.getElementById('ig-status-th').innerHTML = th && !th.expired
     ? `<span>Threads: @${igEsc(th.username)}</span><button class="btn-sm" onclick="thConnect()">Reconnect</button>`
