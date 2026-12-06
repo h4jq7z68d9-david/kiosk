@@ -9,6 +9,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 - index.mjs: `/originals` re-reads Etsy listing states (at most every 10 min across instances, claimed on the `origcheck` row in `dna-etsy`; 2.5 s cap; reads only, writes just `state`/`syncedAt`), so a newly published Etsy original shows "buy on etsy" without an admin load.
 - index.mjs: the `original` Etsy draft task now sets Surface (stretched canvas), Framing (framed), Width and Height (canvas inches) and Depth 2.25 in; Mat included skipped. Failures are reported in the result, not thrown. IDs and names checked against Etsy's Acrylic category (taxonomy task).
 - Lambda tests: the Etsy stub now keeps a PATCHed state (like Etsy); new checks for the read-only re-check and the five attributes. 655 pass.
+- Square SEO descriptions (David approved): Outside of Town now says acrylic; Apparition no longer calls itself "Dirt Road". All 53 items read; no other medium mismatch.
 - KS sales tax: David confirmed tax applies only to prints shipped to Kansas, and none have been so far; approach for future KS shipments proposed (Pending).
 
 ### Completed This Session (Dec 6 2026, GA4 sales tracking)

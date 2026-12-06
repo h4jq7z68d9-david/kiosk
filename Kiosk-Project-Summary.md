@@ -473,7 +473,6 @@ David photographs prints and framed originals and weighs packages in one go; the
 
 - [ ] **David: check one of the 8 retried video uploads** for a duplicate video.
 - [ ] **David: delete `For Printing/_to_delete/`** in iCloud (temporary 4000 px JPEGs used for the videos).
-- [ ] **Square text to check (David):** *Apparition*'s SEO text calls it "Dirt Road"; (prints are signed and dated, confirmed by David Nov 29).
 - [ ] **Claude: after the first Etsy sale**, compare the recorded fees (`feeLines` on the `sync_etsy_<receiptId>` marker) with Etsy's order page.
 - [ ] **Claude: after the Tue Dec 8 11:00 run,** check the log and that the Reel shows in the Reels tab.
 - [x] **Cross-post to the Facebook Page and Threads: live Dec 6 2026.** Facebook Page "David Nicholson, Art" comes with the Instagram login (configuration 1164631086325875 now has the Pages asset and pages_show_list / pages_manage_posts / pages_read_engagement; no publish_video offered, so a Reel may fall back or fail: watch the first video run). Threads connected as @dave_nichol_son (connect from a Mac browser; on iPad Safari the sign-in hands off to the Threads app and never returns). Threads text drops the hashtag line, topic tag #kcart (David). Claude checks all three after the Tue Dec 8 11:00 run.
@@ -612,7 +611,6 @@ _David's instruction: don't track his tax filings or remind him to log sales —
 
 - [ ] **Move the main-site pages onto `site-tokens.css`** (David, Oct 26 2026). Today each main page carries its own `:root` colors inline; the study pages already read `site-tokens.css` (light only). Swap each page's inline token block for the shared file and check each page looks unchanged. After that, a site-wide color or font change is one edit. (Dark mode for the main site was dropped Oct 27 2026 — David changed his mind.)
 - [ ] **Move the main-site pages onto the shared top bar** (`<nav data-chrome-nav>` + `site-bar.js`), one page at a time. Index and gallery have their own bar variants (index pill + easter egg; gallery cart button opens the cart) — decide how the shared bar handles those first.
-- [ ] **Square: fix "original oil painting" in SEO descriptions** (added Oct 30 2026, found while building the Oil vs Acrylic course). 27 of 30 Square listings say "original oil painting" in their SEO description while the Medium custom attribute says "Acrylic on Canvas". Square is the canonical catalog, so the wrong medium flows to the gallery, print pages and Merchant Center. Pull the listings, show David the before/after per item, and write only after his yes.
 - [ ] **Review the Google Analytics setup, and walk David through what GA can tell him** (added Oct 26 2026). Check that every public page (including the new study pages) reports to `G-FL5BKJFVXF`, that the stream and Search Console link are healthy, then a short guided tour: traffic sources, which pages and prints get looked at, art-fair QR scans, and whether ad clicks show up. Teach-as-you-go, not a report.
 
 ### Ongoing
