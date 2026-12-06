@@ -698,8 +698,9 @@ Claude does the marketing legwork (Instagram, analytics, ads) under these rules:
 
 - [ ] **Claude: originals feed should re-check Etsy itself** (at most every 10 min) so a newly published Etsy original shows "buy on etsy" without waiting for an admin load. Touches index.mjs: branch, checks, David says push.
 - [x] **Shared card redesign for prints and originals** (live Dec 5 2026; see CHANGELOG).
+- [ ] **Folder-structure talk (David, Dec 5):** see the Etsy handoff doc item 0 (Jake Van Clief video); pairs with streamlining the working rules.
 - [x] **New card on the iPhone:** David checked; previous/next painting taps work (Dec 5 2026).
-- [ ] **David: try swiping on the card image on the iPhone** (moves through that painting's pictures and video; live Dec 5 2026).
+- [x] **Swiping on the card on the iPhone:** David checked, smooth (Dec 5 2026).
 - [ ] **New prints:** fill Square Alt Text (literal) and a visible line only if David has one (no studio-note tool, David Dec 5).
 
 - [ ] **FIRST next session — streamline the steering (David, Dec 1 2026 voice call):** review where the working rules live and remove duplicates. Recommendations to work through with David:
