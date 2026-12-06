@@ -11,6 +11,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 - **originals.html:** buying only in the card (price, "local delivery", "buy on etsy" when live); "local delivery" swaps the card's right side to the Dec 3 email step with a "back" link; the lightbox and delivery pop-up are gone; `?view=<id>` opens a card; "prints of this painting" links to `/gallery.html?view=<id>`. Year headings now match the gallery; the divider under the size filter removed. Every original is described as framed.
 - **index.mjs:** `/originals` returns `alt`.
 - **Deploy trap:** the S3 sync uploads only `site-*.css` (and `study/*.css`), so the card stylesheet first shipped as `art-card.css` never reached the site and the live card was unstyled for a few minutes; renamed to `site-card.css`. New shared stylesheets must be named `site-*.css`.
+- **Swipe (follow-up):** a left/right swipe on the card's image or the full view moves through that painting's pictures and video (the full view skips the video); painting-to-painting stays on the arrows and the previous/next links. A swipe does not count as a tap. Tested with simulated touch; David confirmed the previous/next links work on his iPhone.
 - Checked: both site checks; add to cart from the card (10 x 10 Fast Eddy into the cart at $40), arrows, no page errors, against a local copy of the live feed. Not yet checked on a real iPhone; video playback and the share sheet not tried in a real browser.
 
 -----
