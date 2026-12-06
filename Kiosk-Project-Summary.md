@@ -23,7 +23,6 @@ Follow this in order. It overrides any older workflow note further down in this 
 
 Content rule (David, Nov 19 2026; replaces the Nov 6 rule): this project runs every public study course end to end: research, writing, image sourcing, fact review, build, install and publish, plus the generator, tests and deploy. The Art History Course Builder project keeps only Mode 1 school study packs (`course-study-pack`). Handoff: `iCloud Drive/School v2/Art History Course Builder/HANDOFF - Public courses move to Art Business (Nov 19).md`.
 
-Style rules that apply to every visible change (David, Oct 2026): left-aligned by default, never centered unless asked; fewer words in the UI; menus and pop-ups are floating cards with visible edges, not full-width sheets; a style change made at one screen size is made at all sizes or flagged; no dark mode anywhere. For layout decisions, show options as mockups before writing code; it is fine to look at other artists' and museums' sites for ideas (screenshots as references, never a copy of a specific site).
 ## What’s Live
 
 |URL                                                 |Purpose                                                                                      |
