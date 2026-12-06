@@ -6,6 +6,7 @@
    (etsy-mockups/, etsy-photos/<slug>-framed*.jpg, etsy-videos/); a missing file is simply left out. */
 (function () {
   let opts = {}, list = [], idx = 0, built = false, openToken = 0;
+  let curMedia = [], curPos = 0;   // this painting's pictures and video; swipes move through these only
   const probeCache = {};
 
   // Same file names as tools/etsy (originals.py slug): drop ' and :, then anything else non-alphanumeric → -.
@@ -51,6 +52,9 @@
       if (e.target.closest('.ac-close') || e.target === ov) close();
     });
     full.addEventListener('click', () => full.classList.remove('on'));
+    // Swipe left/right on the card's image or the full view: next/previous picture of this painting (Dec 5 2026)
+    onSwipe(ov.querySelector('.ac-main'), d => goMedia(d, false));
+    onSwipe(full, d => goMedia(d, true));
     document.addEventListener('keydown', e => {
       if (!ov.classList.contains('on')) return;
       if (full.classList.contains('on')) { if (e.key === 'Escape') full.classList.remove('on'); return; }
@@ -59,11 +63,45 @@
       else if (e.key === 'ArrowRight' && !isTyping(e)) step(1);
     });
   }
+  function onSwipe(target, fn) {
+    let x0 = 0, y0 = 0, moved = false;
+    target.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; moved = false; }, { passive: true });
+    target.addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        moved = true;
+        setTimeout(() => { moved = false; }, 400);   // only swallow the click that follows this swipe
+        e.preventDefault();               // a swipe is not a tap: don't open/close the full view
+        fn(dx < 0 ? 1 : -1);
+      }
+    }, { passive: false });
+    target.addEventListener('click', e => { if (moved) { e.stopImmediatePropagation(); e.preventDefault(); moved = false; } }, true);
+  }
+
+  // Step through this painting's media. In the full view only pictures are shown, so videos are skipped there.
+  function goMedia(d, picturesOnly) {
+    const p = list[idx];
+    if (!p || curMedia.length < 2) return;
+    let pos = curPos;
+    for (let n = 0; n < curMedia.length; n++) {
+      pos = (pos + d + curMedia.length) % curMedia.length;
+      if (!picturesOnly || curMedia[pos].type !== 'video') break;
+    }
+    showMedia(curMedia[pos], p);
+    if (picturesOnly) {
+      const fi = document.querySelector('#ac-full img');
+      fi.src = curMedia[pos].full || curMedia[pos].src;
+      fi.alt = curMedia[pos].alt || '';
+    }
+  }
+
   function isTyping(e) { return /INPUT|TEXTAREA|SELECT/.test(e.target.tagName); }
 
   function showMedia(m, p) {
     const main = document.querySelector('#ac-overlay .ac-main');
     main.innerHTML = '';
+    const at = curMedia.indexOf(m);
+    if (at !== -1) curPos = at;
     if (m.type === 'video') {
       const v = el('video');
       v.src = m.src; v.controls = true; v.playsInline = true; v.autoplay = true; v.muted = true; v.loop = true;
@@ -102,6 +140,8 @@
     const thumbs = document.querySelector('#ac-overlay .ac-thumbs');
     thumbs.innerHTML = '';
     const first = { type: 'img', src: p.img, alt: p.alt || p.title, label: 'the painting' };
+    curMedia = p.img ? [first] : [];
+    curPos = 0;
     if (p.img) showMedia(first, p);
     const s = slug(p.title);
     const extra = opts.mediaKind === 'original'
@@ -113,6 +153,7 @@
     if (token !== openToken) return;               // another painting was opened meanwhile
     const media = extra.filter((m, i) => found[i]);
     if (!media.length) return;                     // just the painting: no strip
+    curMedia = (p.img ? [first] : []).concat(media);
     const b = p.img ? addThumb(first, p) : null;
     if (b) b.classList.add('on');
     media.forEach(m => addThumb(m, p));
