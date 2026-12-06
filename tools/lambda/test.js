@@ -798,7 +798,13 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
       if (m === 'POST' && /\/shops\/777\/listings$/.test(u)) return reply({ listing_id: 6100, state: 'draft', url: 'https://etsy.test/6100' });
       if (u.startsWith('https://api.etsy.com/v3/application/shops/777/receipts?')) return reply({ results: receipts });
       if (u.includes('/payment-account/')) return reply({ results: [] });
-      if (m === 'PATCH' || (m === 'PUT' && /\/inventory$/.test(u))) return reply({});
+      if (m === 'PATCH') {   // like Etsy: a state change sticks, so a later read (the /originals re-check) sees it
+        const id = u.split('/').pop(), b = JSON.parse(opts.body || '{}');
+        if (etsyState[id] && b.state) etsyState[id].state = b.state;
+        return reply({});
+      }
+      if (m === 'PUT' && /\/inventory$/.test(u)) return reply({});
+      if (m === 'PUT' && /\/listings\/\d+\/properties\/\d+$/.test(u)) return reply({ property_id: Number(u.split('/').pop()) });
       throw new Error('unexpected Etsy call ' + m + ' ' + u);
     };
     stubs.reset();
@@ -817,6 +823,11 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const sent = JSON.parse(calls.find((c) => c.m === 'POST').body);
     check(d1.statusCode === 200 && sent.price === 800 && sent.quantity === 1 && sent.item_length === 34 && sent.item_width === 28 && sent.item_weight === 10 && sent.item_dimensions_unit === 'in',
       `etsy original: draft must use site price + $200, qty 1 and the medium box (got ${d1.statusCode} ${JSON.stringify(sent)})`);
+    const origAttrs = JSON.parse(d1.body).result?.attributes || [];
+    const props = calls.filter((c) => c.m === 'PUT' && /\/properties\//.test(c.u)).map((c) => [c.u.split('/').pop(), JSON.parse(c.body)]);
+    check(origAttrs.length === 5 && origAttrs.every((a) => a.ok) && props.some(([id, b]) => id === '570246213482' && b.value_ids[0] === 4128)
+      && props.some(([id, b]) => id === '54142602037' && b.values[0] === '2.25' && b.scale_id === 5) && !props.some(([id]) => id === '570246213632'),
+      `etsy original: draft must set Surface, Framing, Width, Height and Depth (not Mat included): ${JSON.stringify(props)}`);
     check(et.get('orig_SQA')?.listingId === 6100 && et.get('orig_SQA')?.price === 800, 'etsy original: map row orig_SQA missing');
     const d2 = await runTask('original', { squareItemId: 'SQA', listing: {} });
     check(JSON.parse(d2.body).result?.skipped === true, 'etsy original: a second draft for the same painting must be skipped');
@@ -846,7 +857,10 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(et.get('orig_SQB').endedBySync === true && et.get('orig_SQC').endedBySync === false, 'etsy originals: endedBySync flags not kept');
     check(!patches.some(([id]) => id === '6004'), 'etsy originals: a draft must never be published or ended');
     // the site gets an Etsy link only for listings the sync saw live, never for At Gallery
+    calls.length = 0;
     const og = JSON.parse((await handler(event('GET', '/originals', {}))).body).originals;
+    check(calls.some((c) => c.u.includes('/listings/batch?')) && calls.every((c) => c.m === 'GET'),
+      'etsy originals: /originals must re-check listing states with reads only');
     const link = Object.fromEntries(og.map((o) => [o.id, o.etsyUrl || null]));
     check(link.SQA === 'https://www.etsy.com/listing/6001' && link.SQC === 'https://www.etsy.com/listing/6003' && link.SQB === null && link.SQE === null,
       `etsy originals: /originals links wrong: ${JSON.stringify(link)}`);

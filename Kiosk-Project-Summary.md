@@ -448,7 +448,6 @@ Voice, captions, hashtags, ads and spending rules: the `dna-voice-and-marketing`
 
 David photographs prints and framed originals and weighs packages in one go; the Etsy and code steps follow from it.
 
-- [ ] **Claude: Etsy attributes on future original drafts.** The `original` task doesn't set them yet; add them in code (values in `dna-catalog-and-sales`). Branch; push when David says.
 - [ ] **Large original drafts (7)** need David's framed photos before publishing; original drafts stay unpublished until he reviews them.
 - [ ] **David: weigh a framed 22x28** to refine the weight table.
 - [ ] **David: photograph each print** (one plain, unedited photo per painting, named for the painting). Etsy requires one per listing; drafts can wait for them. Claude attaches them with the `image` task.
@@ -458,7 +457,6 @@ David photographs prints and framed originals and weighs packages in one go; the
 
 ### From December 5 2026 (originals, print cards)
 
-- [ ] **Claude: originals feed should re-check Etsy itself** (at most every 10 min) so a newly published Etsy original shows "buy on etsy" without waiting for an admin load. Touches index.mjs: branch, checks, David says push.
 - [x] **SSD (ArtStorage), Dec 6 2026:** file names and sizes match iCloud for everything the workflow uses (two 0-byte TIFFs in `Photographer Files/Lazarus Group Photos/final output` recopied). Not copied, by design or not yet: receipts, tax and show paperwork, `Paintings/archive`, `Digital Prints`, `For Web 2.zip`, `Portfolio Submission.key`, `movies`, `Sean’s Photos`, `Claude outputs`. TurningArt JPEGs made: 44 in `For Web/TurningArt` (full-res, sRGB, q92, 4:4:4; 7 squares skipped). Beer Drinker's TIFF was replaced with a full-size scan (8973×12027) and its TurningArt file remade. Empty leftover folder `/Volumes/ArtStorage/.ta-tmp` (David can delete).
 - [ ] **Later:** fill the master-record tags; drop-folder automation on the SSD; a Mac home-folder space audit.
 - [ ] **New prints:** fill Square Alt Text (literal) and a visible line only if David has one (no studio-note tool, David Dec 5).
@@ -484,7 +482,6 @@ David photographs prints and framed originals and weighs packages in one go; the
 - [ ] **Later (Claude):** originals on Etsy, Saatchi details, sold-original alert. (Pinterest automation dropped by David, Dec 1 2026.)
 - [ ] **Study courses as ebooks (David, Dec 1 2026; low priority):** export the art history and technique courses to EPUB for Apple Books. Plan: a script that builds the book from the course data (text, images, credits, sources) in a reflowing layout (not a copy of the plate viewer), plus cover, title page, contents, and credits/sources at the back. Check image licences before selling (public domain fine; CC BY / BY-SA diagrams need credit as their licences require). Apple Books publishes directly; ISBN not required (Likely). One book with all the courses (David). Open decision: free or paid.
 - [ ] **GA4 key events — follow-up (Dec 6 2026; live on `main` Dec 6 2026):** after the deploy, once `begin_checkout`, `etsy_click` and `generate_lead` first show in GA (Admin → Data display → Events → Recent events, up to a day after the first one), star each as a key event. GA's new UI has no way to add a key event by name before it arrives. `purchase` is already a key event (GA default).
-- [ ] **UTMs on gallery.html landings (Claude, Dec 6 2026):** `handleIncomingProduct` and the `?view=` handler `replaceState` the URL to `/gallery.html`, dropping `utm_*`/`gclid`; if the catalog loads before gtag.js, GA's page view can miss the campaign. Check in GA DebugView, then keep campaign params in those `replaceState` calls if needed.
 - [ ] **Ads and analytics access (David, Dec 1 2026), next session(s):** David wants Claude to do the ad legwork directly, with every spend (launch, budget increase, payment method) approved by David first.
   - **Meta ads via the Marketing API** through the DNA Posting app: David creates an ad account in the David Nicholson LLC portfolio with a payment method and an account spending limit, adds `ads_management` + `ads_read` back to the Unified Login configuration, and reconnects choosing the ad account. Claude builds an Ads area in admin (drafts David approves, live campaigns with spend and results, pause), nothing spends without an approve click.
   - **Google Ads developer token:** apply early (Google review); until approved, Google Ads work goes through the built-in browser. Then the same approve-before-spend pattern via the Lambda.
@@ -579,6 +576,7 @@ _David's instruction: don't track his tax filings or remind him to log sales —
 
 - [ ] **First print price change through Settings:** after "Yes, update Square", spot-check a few prints in the Square Dashboard and on gallery.html.
 - [ ] **Re-verify the Square doc claims** from the voice session (payment links can't do destination tax; auto-apply uses the location rate). Current orders show $0 tax, so also confirm *why* the Kansas tax isn't attaching to payment-link orders — so it doesn't start charging out-of-state buyers 9.35% after a Square or settings change.
+- [ ] **KS sales tax on shipped prints (David, Dec 6 2026):** tax only when a print ships to Kansas; none have so far, so the $0 tax on online orders is correct. Approach for the first KS shipment awaits David's pick (options in the Dec 6 evening session).
 - [ ] **Watch Square** for destination-based tax on payment links / Checkout API. Revisit this decision if it ships.
 - [ ] Invariant to keep: online checkout must never pass the Missouri location `LHXVQB0QCW9R1`.
 
@@ -611,7 +609,6 @@ _David's instruction: don't track his tax filings or remind him to log sales —
   Either some Square Width/Height values are wrong (fix in Square), or the dropdown lists every size present. Decide before building. Generating the list from the data would keep it correct as paintings sell.
 - [ ] **On an iPhone, check the color wheel pop-up from the menu bubble (Oct 31 2026), on a shop page and a study page:** drops down from the top, every control responds to one tap (especially "+ Mix" and the sliders), Back and Close return to the same lesson.
 - [ ] **Admin dimensions for Alley, Western Auto / Commuter / Fast Eddy** — fix in admin to match Square (16 × 20, 30 × 30, 37 × 33) if they're wrong there; originals.html reads Square, admin inventory reads `dna-paintings`.
-- [ ] **Market items reachable from a print card** (confirmed on the live site Dec 6 2026: the card arrows step from Coming Home to "market item"). Fix on branch `fix-card-market-items`: gallery keeps only products with a year, matching the grid. Push when David says.
 
 - [ ] **Move the main-site pages onto `site-tokens.css`** (David, Oct 26 2026). Today each main page carries its own `:root` colors inline; the study pages already read `site-tokens.css` (light only). Swap each page's inline token block for the shared file and check each page looks unchanged. After that, a site-wide color or font change is one edit. (Dark mode for the main site was dropped Oct 27 2026 — David changed his mind.)
 - [ ] **Move the main-site pages onto the shared top bar** (`<nav data-chrome-nav>` + `site-bar.js`), one page at a time. Index and gallery have their own bar variants (index pill + easter egg; gallery cart button opens the cart) — decide how the shared bar handles those first.

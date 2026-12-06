@@ -2,6 +2,15 @@
 
 Session-by-session history of davidnicholsonart.com and the kiosk/admin system, newest first, moved here from `Kiosk-Project-Summary.md` on Nov 6 2026 (blocks unchanged). Current state lives in `Kiosk-Project-Summary.md`; each session adds its "Completed This Session (date)" block at the top of this file.
 
+### Completed This Session (Dec 6 2026, evening batch)
+
+- Market items: the card-arrow fix (`fix-card-market-items`) was already on `main` and live; Pending line removed.
+- gallery.html: the address clean-ups after `?view=`, `?cart=`, feed product links and the Square return now keep campaign tags (`utm_*`, `gclid`, `gbraid`, `wbraid`, `fbclid`, `epik`), so GA and the Pinterest click id still see them (`galleryUrl()`).
+- index.mjs: `/originals` re-reads Etsy listing states (at most every 10 min across instances, claimed on the `origcheck` row in `dna-etsy`; 2.5 s cap; reads only, writes just `state`/`syncedAt`), so a newly published Etsy original shows "buy on etsy" without an admin load.
+- index.mjs: the `original` Etsy draft task now sets Surface (stretched canvas), Framing (framed), Width and Height (canvas inches) and Depth 2.25 in; Mat included skipped. Failures are reported in the result, not thrown. IDs and names checked against Etsy's Acrylic category (taxonomy task).
+- Lambda tests: the Etsy stub now keeps a PATCHed state (like Etsy); new checks for the read-only re-check and the five attributes. 655 pass.
+- KS sales tax: David confirmed tax applies only to prints shipped to Kansas, and none have been so far; approach for future KS shipments proposed (Pending).
+
 ### Completed This Session (Dec 6 2026, GA4 sales tracking)
 
 - gallery.html: GA4 `add_to_cart`, `begin_checkout` and `purchase` events with items and values. `purchase` fires on the Square return (`?success=1`), using Square's `orderId` as `transaction_id` so a repeat can't double-count; checkout waits up to 800 ms for GA before going to Square.

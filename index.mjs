@@ -305,7 +305,13 @@ async function getProducts() {
 }
 
 async function getOriginals() {
-  const [originals, rows] = await Promise.all([buildOriginals(), etsyOrigRows().catch(() => [])]);
+  const [originals, rowsRaw] = await Promise.all([buildOriginals(), etsyOrigRows().catch(() => [])]);
+  // Refresh listing states from Etsy (at most every 10 min, 2.5 s cap) so a newly published original shows its
+  // "buy on etsy" link without waiting for the next admin load or scheduled sync (Dec 6 2026).
+  const rows = await Promise.race([
+    refreshEtsyOrigStates(rowsRaw).catch((e) => { console.error('Etsy originals state check', e.message); return rowsRaw; }),
+    new Promise((res) => setTimeout(() => res(rowsRaw), 2500)),
+  ]);
   // Etsy link only while the sync last saw the listing live on Etsy (Dec 3 2026).
   const live = Object.fromEntries(rows.filter((r) => r.state === 'active').map((r) => [r.id.slice(5), `https://www.etsy.com/listing/${r.listingId}`]));
   for (const o of originals) if (live[o.id] && !o.atGallery) o.etsyUrl = live[o.id];
@@ -2607,7 +2613,21 @@ const ETSY_TASKS = {
       id: `orig_${p.squareItemId}`, listingId: created.listing_id, createdAt: new Date().toISOString(),
       price: o.price + ETSY_ORIG_MARKUP, readinessStateId: p.listing.readiness_state_id ?? null,
     } }));
-    return { listingId: created.listing_id, url: created.url, state: created.state, price: o.price + ETSY_ORIG_MARKUP, box };
+    // Attributes (Dec 6 2026; IDs in dna-catalog-and-sales, shared by the Acrylic and Oil categories). A failed
+    // attribute is reported, not thrown: the draft exists and can be fixed with the property task.
+    const attributes = [];
+    for (const a of etsyOrigAttributes(o)) {
+      try {
+        await etsyApi(`/shops/${shopId}/listings/${created.listing_id}/properties/${a.propertyId}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ value_ids: a.valueIds, values: a.values, ...(a.scaleId != null ? { scale_id: a.scaleId } : {}) }),
+        });
+        attributes.push({ name: a.name, ok: true });
+      } catch (e) {
+        attributes.push({ name: a.name, ok: false, error: e.message });
+      }
+    }
+    return { listingId: created.listing_id, url: created.url, state: created.state, price: o.price + ETSY_ORIG_MARKUP, box, attributes };
   },
   // Read-only: what the originals sync would do right now, without doing it.
   async originalsync() { return await syncEtsyOriginals({ dryRun: true }); },
@@ -2697,6 +2717,18 @@ const ETSY_ORIG_BOXES = [
   { l: 34, w: 28, h: 6, lb: 10 },
   { l: 45, w: 35, h: 6, lb: 17 },   // 30 x 40 framed weighs 13.75 lb (David, Dec 5 2026) + box
 ];
+// Etsy attributes for an original: stretched canvas, framed, canvas width/height in inches, depth 2.25 in (framed).
+// Mat included (570246213632) is skipped on purpose.
+function etsyOrigAttributes(o) {
+  const INCHES = 5;
+  return [
+    { name: 'Surface', propertyId: 570246213482, valueIds: [4128], values: ['Stretched canvas'] },
+    { name: 'Framing', propertyId: 145330288558, valueIds: [2341], values: ['Framed'] },
+    { name: 'Width', propertyId: 47626759898, valueIds: [], values: [String(o.width)], scaleId: INCHES },
+    { name: 'Height', propertyId: 47626759834, valueIds: [], values: [String(o.height)], scaleId: INCHES },
+    { name: 'Depth', propertyId: 54142602037, valueIds: [], values: ['2.25'], scaleId: INCHES },
+  ];
+}
 function etsyOrigBox(width, height) {
   if (!width || !height) return null;
   const long = Math.max(width, height), short = Math.min(width, height);
@@ -2716,6 +2748,39 @@ async function etsyOrigRows() {
     ExclusiveStartKey = res.LastEvaluatedKey;
   } while (ExclusiveStartKey);
   return rows;
+}
+
+// Read-only state check for the public /originals feed (Dec 6 2026): at most once per ETSY_ORIG_CHECK_MS across all
+// Lambda instances (claimed with a conditional write on the origcheck row), reads the listings' states from Etsy and
+// records changed ones. Only `state` and `syncedAt` are written, so it never overwrites what syncEtsyOriginals sets
+// (endedBySync, price). Never writes to Etsy.
+const ETSY_ORIG_CHECK_MS = 10 * 60 * 1000;
+async function refreshEtsyOrigStates(rows) {
+  if (!rows.length) return rows;
+  const now = Date.now();
+  try {
+    await dynamo.send(new UpdateCommand({
+      TableName: ETSY_TABLE, Key: { id: 'origcheck' }, UpdateExpression: 'SET checkedAt = :n',
+      ConditionExpression: 'attribute_not_exists(checkedAt) OR checkedAt < :c',
+      ExpressionAttributeValues: { ':n': now, ':c': now - ETSY_ORIG_CHECK_MS },
+    }));
+  } catch (e) {
+    if (e.name === 'ConditionalCheckFailedException') return rows;   // checked recently
+    throw e;
+  }
+  const ids = rows.map((r) => String(r.listingId));
+  const states = {};
+  for (let i = 0; i < ids.length; i += 100) {
+    const res = await etsyApi(`/listings/batch?listing_ids=${ids.slice(i, i + 100).join(',')}`);
+    for (const l of (res.results || [])) states[String(l.listing_id)] = l.state;
+  }
+  const changed = rows.filter((r) => states[String(r.listingId)] && states[String(r.listingId)] !== r.state);
+  await Promise.all(changed.map((r) => dynamo.send(new UpdateCommand({
+    TableName: ETSY_TABLE, Key: { id: r.id }, UpdateExpression: 'SET #s = :s, syncedAt = :t',
+    ExpressionAttributeNames: { '#s': 'state' },
+    ExpressionAttributeValues: { ':s': states[String(r.listingId)], ':t': new Date().toISOString() },
+  }))));
+  return rows.map((r) => (states[String(r.listingId)] ? { ...r, state: states[String(r.listingId)] } : r));
 }
 
 // Keep Etsy original listings in step with the site. For each listing the draft task made:

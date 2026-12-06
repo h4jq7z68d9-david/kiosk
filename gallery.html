@@ -317,6 +317,17 @@ footer { border-top: 1px solid var(--border); padding: 64px 20px 48px; }
 <script>
 const LAMBDA = 'https://doqg3wcta7.execute-api.us-east-1.amazonaws.com';
 
+// Clean the address after reading view/cart/product params, but keep campaign tags (utm_*, gclid and
+// friends) so GA still credits the visit to its ad or post if its page view goes out after this (Dec 6 2026).
+function galleryUrl() {
+  const keep = new URLSearchParams();
+  new URLSearchParams(window.location.search).forEach((v, k) => {
+    if (/^utm_/.test(k) || ['gclid', 'gbraid', 'wbraid', 'fbclid', 'epik'].includes(k)) keep.set(k, v);
+  });
+  const q = keep.toString();
+  return '/gallery.html' + (q ? '?' + q : '');
+}
+
 // GA4 ecommerce events (Dec 6 2026). purchase and begin_checkout are key events in GA.
 // done() runs once GA has the hit, or after 800 ms if GA is blocked or slow.
 function gaEvent(name, params, done) {
@@ -701,14 +712,14 @@ if (new URLSearchParams(window.location.search).get('success') === '1') {
   cart = [];
   saveCart();
   updateCartCount();
-  history.replaceState(null, '', '/gallery.html');
+  history.replaceState(null, '', galleryUrl());
   setTimeout(() => toast('order placed — thank you!'), 400);
 }
 
 // Handle incoming product from Meta/Pinterest/Google feed links
 function handleIncomingProduct() {
   const params = new URLSearchParams(window.location.search);
-  history.replaceState(null, '', '/gallery.html');
+  history.replaceState(null, '', galleryUrl());
 
   function resolveId(compoundId) {
     const lastUnderscore = compoundId.lastIndexOf('_');
@@ -770,7 +781,7 @@ function handleIncomingProduct() {
 function handleCartParam() {
   const params = new URLSearchParams(window.location.search);
   if (params.get('cart') !== '1') return;
-  history.replaceState(null, '', '/gallery.html');
+  history.replaceState(null, '', galleryUrl());
   openCart();
 }
 
@@ -781,7 +792,7 @@ function handleViewParam() {
   console.log('view param:', viewId);
   console.log('products loaded:', products.length);
   console.log('first product id:', products[0]?.id);
-  history.replaceState(null, '', '/gallery.html');
+  history.replaceState(null, '', galleryUrl());
   const idx = products.findIndex(p => p.id === viewId);
   console.log('found idx:', idx);
   if (idx !== -1) openDetail(idx);
