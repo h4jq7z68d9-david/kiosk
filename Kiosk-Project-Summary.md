@@ -452,7 +452,7 @@ Voice, captions, hashtags, ads and spending rules: the `dna-voice-and-marketing`
 - [ ] **Later:** fill the master-record tags; drop-folder automation on the SSD; a Mac home-folder space audit.
 - [ ] **New prints:** fill Square Alt Text (literal) and a visible line only if David has one (no studio-note tool, David Dec 5).
 
-- [ ] **Steering cleanup (in progress, layout approved by David Dec 6 2026):** one home per rule, as in "Where things live" at the top. Done Dec 6: map added, Fable/Opus line removed, finished Pending items moved to CHANGELOG, project memory de-duplicated. Also done: style rules moved into `dna-kiosk-conventions`, Key Principles removed, page reference moved to `docs/site-pages.md`. Still to do: new five-line project instructions and any missing profile lines (David pastes); course handoff docs deleted once each course is live; confidence tags on voice calls still open.
+- [ ] **Steering cleanup (David, Dec 6 2026): done** except: move the Nov 25 technique rules into `art-technique-course-builder` (below); confidence tags on voice calls still open.
 
 
 ### From December 2 2026 (AWS notice)

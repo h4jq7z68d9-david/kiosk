@@ -33,6 +33,17 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 -----
 
+## Completed This Session (Dec 6 2026, steering cleanup: one home per rule)
+
+- **Layout agreed with David:** general rules in his profile preferences; procedure in skills; current state here and in `Kiosk-Project-Summary.md`; facts and decisions in memory; project instructions are purpose plus "read Start here". Project knowledge now holds no text docs.
+- **New skills (saved by David):** `dna-voice-and-marketing` (statement, bio, about line, descriptions, Instagram captions and hashtags, ads); `dna-catalog-and-sales` (Square, master record, nine-step new-painting checklist, Etsy prints and originals, framing, TurningArt, Etsy mechanics). `dna-kiosk-conventions` gained the site style rules; `study-site-builder` gained the new-course directions rule and the CHANGELOG pointer.
+- **Kiosk-Project-Summary.md:** "Where things live" map in Start here; stale Fable/Opus line, Key Principles (incl. the wrong manual cache-bump rule), style paragraph and marketing section removed or pointed to skills; page-by-page reference moved to `docs/site-pages.md`; finished and stale Pending items moved here; Etsy handoff open items and one current block of art history course flags added to Pending. About 131,000 → about 80,000 characters.
+- **Project docs deleted** after reading: artist statement and bio, print descriptions (already in Square), Etsy handoff, 18 course handoffs.
+- **Memory** trimmed to facts and decisions (ways-of-working, preferences, art-business, etsy-instagram-automation, overview).
+- Checked: `tools/site/check.js` PASS.
+
+-----
+
 ## Moved from Pending (Dec 6 2026, steering cleanup)
 
 Finished items taken out of the steering doc's Pending list, grouped by their old heading.
