@@ -485,25 +485,28 @@ Voice, captions, hashtags, ads and spending rules: the `dna-voice-and-marketing`
   - Before any ad spend: GA4 key events (above), and review the Google Ads account (702 google / cpc sessions in the last year, no tracked sales).
 - [ ] **Refresh token lasts 90 days without use.** The future Etsy jobs keep it alive; if nothing calls Etsy for 90 days, reconnect (steps in CHANGELOG, Nov 29).
 
-### From November 27 2026 (American Scene, 1930s)
+### Art history course open flags (current; from the Nov 26–27 handoff docs, moved here Dec 6 2026)
 
-- [ ] **American Scene open flags (David):** the Art Institute still marks American Gothic "not public domain" (image is the Google Art Project scan; 1930 US term ended Jan 1, 2026; Wood died 1942) — recheck AIC's flag later; Chichester has no known death year (page shows "born 1891"); Comfort's life dates are SAAM-only; Durston 1889 (SAAM) vs 1897 (NGA); Myers, Chichester, and Whiting have no SAAM label, so their history lines are short. Only 5 of the 57 works in SAAM's 1934 exhibition are CC0, so better-known PWAP paintings (Subway, Snow Shovellers, Baseball at Night) could not be used.
+Review flags for David, one line per course. They replace the older per-course flag lines (from before each course was thinned to 7 works; those are in CHANGELOG).
 
-### From November 27 2026 (The Birth of Abstraction)
-
-- [ ] **Birth of Abstraction open flags (David):** Malevich image is MoMA's scan via Commons, color not compared to MoMA (site blocks scripts); Malevich dates 1878–1935 (AIC, Britannica; Tate gives 1879); af Klint has no owner object record (facts from Moderna Museet, Guggenheim Bilbao, MoMAT, Britannica) and the image is Moderna Museet's photo; Dove image 1024 px (Terra). Mondrian swapped Nov 27 to Dallas Museum of Art's Composition with Large Blue Plane (1921) at David's pick; course dates now 1907–1925, old URLs redirect; DMA record is a summary only (facts from the AMICA/DMA record and Google Arts & Culture).
-
-### From November 27 2026 (American Painting)
-
-- [ ] **American Painting open flags (David):** Sloan image is the Phillips's own 1200 px scan (no larger faithful file; the Phillips page's "© ARS" line not carried, work is public domain); Tanner image is the PMA's scan via Commons; Homer is the Met's smaller Snap the Whip (12 × 20 in.), not the Butler version; Sargent height 82 1/8 in. rounded to 82 1/4 by the metric figure.
-
-### From November 27 2026 (Art Nouveau and the Vienna Secession)
-
-- [ ] **Art Nouveau open flags (David):** Mucha JOB dated 1898 (V&A sheet; the Mucha Foundation dates the design 1896), small 20 1/4 × 15 1/4 in. sheet; Grasset life dates 1841–1917 per the V&A (LACMA and swissinfo give 1845); Beardsley image is the 1893 Studio line-block print, not the Princeton drawing; The Kiss dated 1908–09 per the Belvedere; Kiss image is the Belvedere scan via Commons.
-
-### From November 27 2026 (last three courses on the plate viewer)
-
-- [ ] **Open flags (David), Nov 27:** Fauvism section renamed "Paris, Dresden, Munich, and Vienna, 1905–1915" (Nov 27; old work URLs redirect). Blue Horse I also appears in Color Theory (single repeat). Earlier image flags still stand for kept works (Woman with a Hat 1860 px Commons file; Composition VII size from a figure with no units; Mont Sainte-Victoire and Starry Night from Commons).
+- [ ] **High Renaissance:** none open beyond the loosened fact standard (School of Athens 500 × 770 cm, intro "Florence, Rome, and Venice" accepted).
+- [ ] **Early Renaissance:** Holy Trinity size from Smarthistory plus two non-museum sources; Smarthistory pages (Trinity, Tribute Money) not read for the paraphrase check (403).
+- [ ] **Northern Renaissance:** Met (Adam and Eve, Merode) and Prado (Garden) pages not read verbatim; intro image (about 1427–32) predates the section dates; medium not stated by the museum for the Munich Dürer and the Bruegel; "The Ambassadors" not the NG's exact title; Descent color correction approximate.
+- [ ] **Baroque:** Las Meninas Prado page never read (size via Historylab, color unchecked); Calling and Pozzo color not checked (church works; Pozzo warm cast kept); Gentileschi 199 × 162.5 cm used over the Uffizi page's 146.5 × 108 (David approved); catalogue raisonné numbers not looked up.
+- [ ] **Rococo:** Met (Carriera, Tiepolo), NGA and Frick pages not read verbatim; "blue-green" in two leads and "pink" in three, left as is.
+- [ ] **Neoclassicism:** Kauffman Cornelia image 1538 px (VMFA); Marat size from the museum's cm, rounded to the nearest quarter inch.
+- [ ] **Romanticism:** Liberty "also called A Barricade" kept (Louvre record lists it); Wanderer "about 1817" (owner) vs about 1818 (Britannica); Raft "off Senegal" follows the Louvre (reef is off present-day Mauritania).
+- [ ] **Realism:** Repin has no nationality (State Russian Museum gives none); Gross Clinic 96 × 78 in. (Philadelphia) vs 96 × 78 1/2 (PAFA); Homer Veteran page shows 24 1/4 × 38 1/4, the Met gives 24 1/8 × 38 1/8.
+- [ ] **Japanese Woodblock Prints:** Met pages not read verbatim (429); ledger rows to add (intro facts; Yoshitoshi row still says "from the sea"); repeated verbs across leads left as is.
+- [ ] **Japonisme:** Bracquemond plate shows no scale card (diameter only).
+- [ ] **Impressionism:** Pissarro image looks like a halftone book scan (a better file of Orsay's Gelée blanche may exist); Morisot Cradle width 46.5 vs 46 cm; Sources page cites the Orsay commentary as "White Frost [Gelée blanche]".
+- [ ] **Post-Impressionism:** Mont Sainte-Victoire and The Starry Night plates from Commons, not museum scans.
+- [ ] **Fauvism and Early Expressionism:** Blue Horse I also in Color Theory; Woman with a Hat is an 1860 px Commons file; Composition VII size from a figure with no units; Nolde held to Jan 2027 (scheduled task).
+- [ ] **Classical Myth:** no scale box on the krater or Venus de Milo; Rubens and Titian life dates not yet in the Mode 2 Ledger; Met Moreau page not re-read (429).
+- [ ] **Art Nouveau:** Mucha JOB 1898 (V&A sheet) vs 1896 (Mucha Foundation design); Grasset 1841–1917 (V&A) vs 1845 (LACMA); Beardsley is the 1893 Studio print, not the Princeton drawing; The Kiss is the Belvedere scan via Commons.
+- [ ] **American Painting:** Sloan image the Phillips's 1200 px scan; Tanner is the PMA scan via Commons; Homer is the Met's smaller Snap the Whip; Sargent height rounded to 82 1/4 in.
+- [ ] **The Birth of Abstraction:** Malevich color not compared to MoMA, dates 1878 vs 1879 (Tate); af Klint has no owner record; Dove image 1024 px; Mondrian DMA record is a summary only, scan via Commons (alternates Zürich 1930 and Cleveland 1927 in the iCloud candidate notes).
+- [ ] **American Scene:** AIC still marks American Gothic "not public domain" (recheck later); Chichester death year unknown; Comfort's dates SAAM-only; Durston 1889 (SAAM) vs 1897 (NGA); Myers, Chichester and Whiting have short history lines (no SAAM label).
 
 ### From November 25 2026 (technique courses on the plate viewer)
 
@@ -514,10 +517,6 @@ Voice, captions, hashtags, ads and spending rules: the `dna-voice-and-marketing`
 
 - [ ] **Direction (David, Nov 24):** 5–7 works per course; one-to-two-sentence main text; no look bullets; keep the history line; period intro without a sub-line; sizes in inches; Oxford comma. Course-direction notes of Nov 21 (period-theme overview courses, Mannerism, Baroque) are in project memory. Skill edits proposed Nov 24 (study-site-builder fact tiers for nationality and sizes; art-history-course-builder cap and slide model).
 - [ ] **Fact standard loosened (David, Nov 24):** a fact goes on a page when a legitimate source states it or several sites agree and nothing credible contradicts it; museum wins conflicts; rank and influence claims need a named source; image rights stay strict. Skill edit proposed (study-site-builder §3). High Renaissance: fact review round 3 done, six wording fixes applied, School of Athens size and the intro's three cities accepted under this standard, Assumption image settled. Left: the Perugino intro image has no line saying why a 1481–82 work opens the course; Doni image is from the Uffizi's own site (public domain under our rule).
-
-### From November 21 2026 (Northern Renaissance)
-
-- [ ] **Northern Renaissance open flags:** 24 slides (over the 20 cap, his instruction); Ghent image pre-restoration, size from Smarthistory, no nationality; Isenheim has no size or inventory number, two slides for one work; medium unstated for the Munich Dürers and the Bruegels; approximate color corrections (St Luke, Descent, Hare, Wedding) and unchecked color (St Anthony, both Grünewalds); "The Ambassadors" and "Young Hare (Feldhase)" not the museums' exact titles; Prado Descent (mirror, no link on the Sources page), Lisbon, von Einem and the Unterlinden dossier read from mirrors or summaries; Portinari, Descent and Peasant Wedding dates hedged or chosen; course label unsourced, "glaze" defined but unused; Four Apostles composite, black corners on stepped plates, Man in a Red Turban frame cropped; Holbein added from outside the school course.
 
 ### From November 19 2026 (image rights; public courses move here)
 
@@ -547,29 +546,20 @@ Agreed in a process review. Quality gates (fact review, paraphrase check, best-o
 
 ### From November 9 2026, late afternoon (Rococo + Neoclassicism split)
 
-- [ ] **Rococo open flags (David):** Wieskirche interior plate (CC0, only free candidate) is dim and slightly soft; Boucher *Le Déjeuner* 1440 px (Louvre caps at 1500).
-- [ ] **Neoclassicism open flags (David):** Kauffman *Cornelia* 1538 px (VMFA). Napoleon plate colour-corrected Nov 6 to the Malmaison photo (no action). Marat size from the museum's cm (165 × 128) rounded to the nearest quarter inch.
 - [ ] **Card dates overlap** (Rococo 1710s–1770s, Neoclassicism 1760s–1800s): deliberate.
 - [ ] **Generator:** `build-course.js` now accepts an optional settings key `retiredSlugs` (old slugs in the same lane whose URLs a course redirects). The old slug `neoclassicism-and-rococo` is retired for good; its stubs are rebuilt with every Neoclassicism build.
 
 ### From November 9 2026, afternoon (Fauvism and Early Expressionism Mode 2)
 
-- [ ] **Fauvism open flags (David):** Kirchner *Self-Portrait as a Soldier* plate (2400 px) from a press page, colour not checked against a museum image; *Woman with a Hat* is an 1860 px Commons file from an older SFMOMA URL, not a museum-supplied scan; Gerstl *Self-Portrait, Laughing* dated 1908 per the Belvedere (a chronology gives 1907); *Composition VII* size "about 79 × 118 in." from a Tretyakov "200 x 300" with no units; work slides run 94–146 words; *English Step Dancers* shown with full sheet and margins.
 - [ ] **Nolde, *The Last Supper* (release Jan 2027):** scheduled task "Nolde page: ready to publish" fires Jan 2 2027. Held text is in the old page model; the course-builder project rewrites it as a Mode 2 slide (Look-at bullets from the plate, two review rounds), then this project adds slide, credit and source on a branch, inserted chronologically after *Street, Dresden*.
-
-### From November 9 2026 (Post-Impressionism Mode 2)
-
-- [ ] **Post-Impressionism open flags (David):** Van Gogh *Self-Portrait* facts from the Orsay-supplied Google Arts & Culture page (Orsay record unreachable; RF 1949 17 unverified, not on the page); *Mont Sainte-Victoire* plate is a Commons PD-Art file from an NGA 2006 exhibition page, not a museum scan; *The Starry Night* plate from Commons' 1920 px rendition of the GA&C scan; *The Talisman* source only 1606 × 2063 px; *The Sleeping Gypsy* plate now MoMA's GA&C scan (cooler, darker than the Oct file); work slides run about 95–120 words; *Divan Japonais* shows the poster's paper margin (kept).
 
 ### From November 7 2026, evening (Classical Myth Mode 2)
 
-- [ ] **Classical Myth open flags (David), plate rebuild Nov 26 2026:** no scale box on the krater or the Venus de Milo (3D objects; height only, and the statue photo shows the torso only); Rubens nationality and dates and the Titian dates confirmed by the round 1 reviewer (Britannica, museum pages), not in the Mode 2 Ledger; Met page text for Moreau not re-read (429), line supported by the Met API and round 2.
 - [ ] **Count in credits meta description:** all 13 course settings files have a `creditsDescription` template with `{count}`. Not changed.
 
 ### From November 7 2026 (Impressionism Mode 2 + title pages)
 
 - [ ] **Title pages are thin in the 12 other courses:** part overviews now show only their one-sentence summary (the works lists were removed). Add a second paragraph or a few bullets per overview in the slide editor, or as each course gets its Mode 2 rebuild. Classical Myth (Mode 2) has a home paragraph.
-- [ ] **Impressionism open flags (David):** *The Child's Bath* (toddler bare from the waist up, kept); *Summer's Day* on loan to the Hugh Lane 2026–31 while `det` says National Gallery, London; *White Frost* image is a scan of a printed reproduction; catalogue raisonné numbers unverified (not shown on pages). Ten leads open with the artist's name, nationality and dates.
 - [ ] **Slide editor on David's Macs:** MacBook Air has the clone; `edit-course` is to be switched to `source ~/kiosk/tools/study/edit-course.zsh` and a fine-grained GitHub token (kiosk, Contents read/write) made before the first send (README).
 
 ### Older open items (from September–October 2026)
