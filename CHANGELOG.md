@@ -2,6 +2,12 @@
 
 Session-by-session history of davidnicholsonart.com and the kiosk/admin system, newest first, moved here from `Kiosk-Project-Summary.md` on Nov 6 2026 (blocks unchanged). Current state lives in `Kiosk-Project-Summary.md`; each session adds its "Completed This Session (date)" block at the top of this file.
 
+### Completed This Session (Dec 7 2026)
+
+- Meta ads connected (David): ad account 1111710484053024 in the David Nicholson LLC portfolio, payment method, $50 monthly spending limit; `ads_management` + `ads_read` and the Ad accounts asset added to Login configuration 1164631086325875; reconnected from admin 5:19 pm (Instagram and Facebook Page still on the `tokens` row).
+- admin.html: new **Ads** tab (direction A, approved): month spend against the monthly limit, drafts with Approve and launch / Edit / Discard, campaigns with spend, clicks and Pause/Resume. Sales column left out: Meta has no sales signal for the site (no pixel); ad links carry `utm_*` so GA attributes purchases.
+- index.mjs: `/admin/ads` routes. Drafts are `ad_*` rows in `dna-instagram`; launch uploads the image, creates campaign (OUTCOME_TRAFFIC), ad set, creative and ad all PAUSED, then switches the ad set and campaign on last; a failure marks the half-built campaign DELETED and keeps the draft with the error. Budget capped at $1–$50/day, 1–30 days. Settings row `ads_settings` { adAccountId, monthlyLimit } (falls back to the first ad account from `/me/adaccounts`).
+- Lambda tests: ad routes added to the auth-gate list; new launch-order, cleanup, edit-range and no-relaunch checks. 718 pass.
 ### Completed This Session (Dec 7 2026, privacy page)
 
 - New `privacy.html` (David approved the text): orders and Square, Google Analytics cookies, email, sharing (Square, USPS, Google), Etsy. Styled as shipping.html; in `sitemap.xml`; "privacy" added to the site footer (`FOOTER` in site-chrome.js, so `V.chrome` 34 → 35, `?v=35` on the main pages and the color wheel, every course rebuilt — cache strings only). Needed as the privacy policy link on the Google Auth Platform Branding page before the Google sign-in app (project "API Project") can be published.
