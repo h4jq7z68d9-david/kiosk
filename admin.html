@@ -234,6 +234,41 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
     .ig-add-body, .ig-row { padding-left: 14px; padding-right: 14px; }
     .ig-pick { width: 100%; height: 120px; }
   }
+  /* ── ADS TAB ── */
+  .ad-cap { padding: 16px 24px; display: flex; flex-direction: column; gap: 8px; }
+  .ad-cap-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ink2); flex-wrap: wrap; }
+  .ad-cap-row b { color: var(--ink); font-weight: 500; }
+  .ad-bar { height: 6px; border-radius: 3px; background: var(--bg3); overflow: hidden; }
+  .ad-bar i { display: block; height: 100%; background: var(--accent); }
+  .ad-bar i.over { background: var(--red); }
+  .ad-draft { display: flex; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--border); }
+  .ad-draft:last-child { border-bottom: none; }
+  .ad-draft img { width: 84px; height: 84px; object-fit: cover; border-radius: 6px; flex-shrink: 0; background: var(--bg2); }
+  .ad-draft-main { flex: 1; min-width: 0; }
+  .ad-t { font-weight: 500; font-size: 14px; }
+  .ad-s { font-size: 13px; color: var(--ink2); }
+  .ad-copy { font-size: 13px; margin: 6px 0; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ad-acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+  .ad-acts .btn-primary:disabled { opacity: 0.45; cursor: default; }
+  .ad-edit { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .ad-edit label { font-size: 12px; color: var(--ink2); display: flex; flex-direction: column; gap: 3px; }
+  .ad-edit textarea, .ad-edit input { font-family: var(--font); font-size: 13px; border: 1.5px solid var(--border-mid); border-radius: 6px; padding: 6px 8px; background: var(--bg); color: var(--ink); outline: none; box-sizing: border-box; width: 100%; }
+  .ad-edit .ad-nums { display: flex; gap: 10px; }
+  .ad-edit .ad-nums label { width: 120px; }
+  .ad-row { display: grid; grid-template-columns: 44px 1fr auto auto auto; gap: 14px; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .ad-row:last-child { border-bottom: none; }
+  .ad-row img { width: 44px; height: 44px; object-fit: cover; border-radius: 5px; background: var(--bg2); }
+  .ad-row .ad-n { font-weight: 500; overflow-wrap: anywhere; }
+  .ad-row .ad-m { font-family: var(--mono); font-size: 12px; color: var(--ink2); text-align: right; }
+  .ad-row .ad-m b { display: block; color: var(--ink); font-weight: 500; font-size: 13px; }
+  .ad-pill { display: inline-block; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 10px; white-space: nowrap; background: var(--bg3); color: var(--ink2); margin-top: 2px; }
+  .ad-pill.run { background: #e3f1e9; color: var(--green); }
+  .ad-err { font-size: 12px; color: var(--red); margin-top: 4px; }
+  @media (max-width: 600px) {
+    .ad-cap, .ad-draft, .ad-row { padding-left: 14px; padding-right: 14px; }
+    .ad-row { grid-template-columns: 44px 1fr auto auto; }
+    .ad-row .ad-hide-m { display: none; }
+  }
   /* ── TABLE SECTION ── */
   .table-section { background: white; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
   .table-header {
@@ -694,6 +729,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
       <button class="tab-btn" id="tab-booth-btn" onclick="switchTab('booth')">Booth Planner</button>
       <button class="tab-btn" id="tab-dashboard-btn" onclick="switchTab('dashboard')">Reports</button>
       <button class="tab-btn" id="tab-instagram-btn" onclick="switchTab('instagram')">Instagram</button>
+      <button class="tab-btn" id="tab-ads-btn" onclick="switchTab('ads')">Ads</button>
     </div>
     <select class="tab-select" id="tab-select" onchange="switchTab(this.value)">
       <option value="expenses" selected>Expenses &amp; Mileage</option>
@@ -701,6 +737,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
       <option value="booth">Booth Planner</option>
       <option value="dashboard">Reports</option>
       <option value="instagram">Instagram</option>
+      <option value="ads">Ads</option>
     </select>
 
     <!-- ══ TAB: DASHBOARD ══ -->
@@ -1133,6 +1170,24 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
         <div class="table-section">
           <div class="table-header"><div class="section-title" style="margin:0">Posted</div></div>
           <div id="ig-posts"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-ads">
+      <div class="ig-wrap">
+        <div class="ig-status" id="ad-status">Loading…</div>
+        <div class="table-section" id="ad-cap" hidden></div>
+        <div class="table-section">
+          <div class="table-header">
+            <div class="section-title" style="margin:0">Drafts — waiting for you</div>
+            <div class="ig-note">nothing spends until you approve</div>
+          </div>
+          <div id="ad-drafts"></div>
+        </div>
+        <div class="table-section">
+          <div class="table-header"><div class="section-title" style="margin:0">Campaigns</div></div>
+          <div id="ad-campaigns"></div>
         </div>
       </div>
     </div>
@@ -1794,6 +1849,7 @@ async function checkPassword(e) {
     window.scrollTo(0, 0);
     init();
     if (location.hash === '#instagram') switchTab('instagram');
+    else if (location.hash === '#ads') switchTab('ads');
   } catch (err) {
     errorEl.textContent = err.message === 'Failed to fetch' ? 'Network error — try again.' : (err.message || 'Incorrect password.');
     input.value = '';
@@ -2023,8 +2079,106 @@ async function igRemove(id) {
 // ═══════════════════════════════════════════
 //  TABS
 // ═══════════════════════════════════════════
+// ═══════════════════════════════════════════
+//  ADS TAB (Meta) — drafts are written by Claude; nothing spends until Approve and launch
+// ═══════════════════════════════════════════
+let adState = null, adEditing = null, adBusy = null;
+const adMoney = n => '$' + (Number(n) || 0).toFixed(2);
+const adWhere = p => p === 'instagram+facebook' ? 'Instagram + Facebook feed' : 'Instagram feed';
+const adTotal = d => (Number(d.dailyBudget) || 0) * (Number(d.days) || 0);
+
+async function adLoad() {
+  try { adState = await api('GET', '/ads'); adRender(); }
+  catch (e) { document.getElementById('ad-status').textContent = 'Could not load: ' + e.message; }
+}
+
+function adRender() {
+  const s = adState;
+  document.getElementById('ad-status').innerHTML = s.connected
+    ? `<span>Ad account ${igEsc(s.account.id)}${s.account.name ? ' · ' + igEsc(s.account.name) : ''}</span>`
+    : `<span>Not connected${s.warn ? ': ' + igEsc(s.warn) : ''}</span>`;
+  const cap = document.getElementById('ad-cap');
+  cap.hidden = s.monthSpend == null;
+  if (s.monthSpend != null) {
+    const month = new Date().toLocaleDateString(undefined, { month: 'long' });
+    const pct = s.monthlyLimit ? Math.min(100, s.monthSpend / s.monthlyLimit * 100) : 0;
+    cap.innerHTML = `<div class="ad-cap"><div class="ad-cap-row"><span>${month} spend</span><span><b>${adMoney(s.monthSpend)}</b>${s.monthlyLimit ? ` of $${s.monthlyLimit} monthly limit` : ''}</span></div>
+      ${s.monthlyLimit ? `<div class="ad-bar"><i style="width:${pct}%"${pct >= 100 ? ' class="over"' : ''}></i></div>` : ''}</div>`;
+  }
+  document.getElementById('ad-drafts').innerHTML = s.drafts.length ? s.drafts.map(d => `
+    <div class="ad-draft">
+      <img src="${igEsc(d.imgUrl)}" alt="">
+      <div class="ad-draft-main">
+        <div class="ad-t">${igEsc(d.title)}</div>
+        <div class="ad-s">${adWhere(d.placements)}${d.audience ? ' · ' + igEsc(d.audience) : ''} · $${d.dailyBudget}/day for ${d.days} days (${adMoney(adTotal(d))})</div>
+        ${adEditing === d.id ? `
+        <div class="ad-edit">
+          <label>ad text<textarea id="ad-e-text" rows="3" maxlength="600">${igEsc(d.primaryText)}</textarea></label>
+          <label>headline<input id="ad-e-head" maxlength="80" value="${igEsc(d.headline)}"></label>
+          <div class="ad-nums"><label>$ per day<input id="ad-e-daily" type="number" min="1" max="50" step="1" value="${d.dailyBudget}"></label>
+          <label>days<input id="ad-e-days" type="number" min="1" max="30" step="1" value="${d.days}"></label></div>
+          <div class="ad-acts"><button class="btn-primary" onclick="adSave('${igEsc(d.id)}')">Save</button><button class="btn-sm" onclick="adEditing=null;adRender()">Cancel</button></div>
+        </div>` : `
+        <div class="ad-copy">${igEsc(d.primaryText)}${d.headline ? `\n<span class="ad-s">${igEsc(d.headline)}</span>` : ''}</div>
+        <div class="ad-s"><a href="${igEsc(d.link)}" target="_blank" rel="noopener" style="color:inherit">${igEsc(d.link.replace(/^https:\/\//, '').split('?')[0])}</a></div>
+        ${d.error ? `<div class="ad-err">Last try failed: ${igEsc(d.error)}</div>` : ''}
+        <div class="ad-acts">
+          <button class="btn-primary" onclick="adLaunch('${igEsc(d.id)}')"${adBusy || !s.connected ? ' disabled' : ''}>${adBusy === d.id ? 'Launching…' : 'Approve and launch'}</button>
+          <button class="btn-sm" onclick="adEditing='${igEsc(d.id)}';adRender()"${adBusy ? ' disabled' : ''}>Edit</button>
+          <button class="btn-sm danger" onclick="adDiscard('${igEsc(d.id)}')"${adBusy ? ' disabled' : ''}>Discard</button>
+        </div>`}
+      </div>
+    </div>`).join('') : '<div class="ig-empty">No drafts. Ask Claude for one.</div>';
+  document.getElementById('ad-campaigns').innerHTML = s.campaigns.length ? s.campaigns.map(c => {
+    const st = (c.metaStatus || '').toUpperCase();
+    const running = st === 'ACTIVE', paused = st === 'PAUSED' || st === 'CAMPAIGN_PAUSED';
+    const label = running ? 'running' : paused ? 'paused' : st ? st.toLowerCase().replace(/_/g, ' ') : 'unknown';
+    const btn = running ? `<button class="btn-sm" onclick="adStatus('${igEsc(c.id)}','pause')">Pause</button>`
+      : paused ? `<button class="btn-sm" onclick="adStatus('${igEsc(c.id)}','resume')">Resume</button>` : '<span></span>';
+    return `<div class="ad-row">
+      <img src="${igEsc(c.imgUrl)}" alt="">
+      <div><div class="ad-n">${igEsc(c.title)}</div><span class="ad-pill${running ? ' run' : ''}">${label}</span>
+        <div class="ad-s">${igDate(c.launchedAt)} · ${adMoney(adTotal(c))} budget</div>${c.error ? `<div class="ad-err">${igEsc(c.error)}</div>` : ''}</div>
+      <div class="ad-m">${adMoney(c.spend)}<b>spent</b></div>
+      <div class="ad-m ad-hide-m">${c.clicks ?? '—'}<b>clicks</b></div>
+      ${btn}
+    </div>`;
+  }).join('') : '<div class="ig-empty">Nothing launched yet.</div>';
+}
+
+async function adSave(id) {
+  const body = { primaryText: document.getElementById('ad-e-text').value, headline: document.getElementById('ad-e-head').value,
+    dailyBudget: Number(document.getElementById('ad-e-daily').value), days: Number(document.getElementById('ad-e-days').value) };
+  try { await api('PUT', '/ads/' + encodeURIComponent(id), body); adEditing = null; await adLoad(); }
+  catch (e) { alert('Not saved: ' + e.message); }
+}
+
+async function adLaunch(id) {
+  const d = adState.drafts.find(x => x.id === id);
+  if (!d || adBusy) return;
+  if (!confirm(`Launch "${d.title}"?\n\n$${d.dailyBudget}/day for ${d.days} days — up to ${adMoney(adTotal(d))}, charged to your Meta ad account. It starts within a few minutes.`)) return;
+  adBusy = id; adRender();
+  let msg = null;
+  try { await api('POST', '/ads/' + encodeURIComponent(id) + '/launch'); }
+  catch (e) { msg = 'Not launched: ' + e.message; }
+  adBusy = null;
+  await adLoad();
+  if (msg) alert(msg);
+}
+
+async function adDiscard(id) {
+  if (!confirm('Discard this draft?')) return;
+  try { await api('DELETE', '/ads/' + encodeURIComponent(id)); await adLoad(); }
+  catch (e) { alert('Not discarded: ' + e.message); }
+}
+
+async function adStatus(id, act) {
+  try { await api('POST', '/ads/' + encodeURIComponent(id) + '/' + act); await adLoad(); }
+  catch (e) { alert((act === 'pause' ? 'Not paused: ' : 'Not resumed: ') + e.message); }
+}
+
 function switchTab(tab) {
-  ['dashboard','inventory','expenses','booth','instagram'].forEach(t => {
+  ['dashboard','inventory','expenses','booth','instagram','ads'].forEach(t => {
     document.getElementById('tab-' + t).classList.toggle('active', t === tab);
     document.getElementById('tab-' + t + '-btn').classList.toggle('active', t === tab);
   });
@@ -2034,6 +2188,7 @@ function switchTab(tab) {
   else if (tab === 'expenses') renderExpenses();
   else if (tab === 'inventory') { if (invView === 'gallery') renderGalleryStock(); else renderTable(); }
   else if (tab === 'instagram') igLoad();
+  else if (tab === 'ads') adLoad();
   else if (tab === 'booth') {
     const ifr = document.getElementById('booth-iframe');
     if (ifr && !ifr.src) ifr.src = '/booth.html';

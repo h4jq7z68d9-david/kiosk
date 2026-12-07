@@ -3492,6 +3492,132 @@ async function fbGraph(path, opts) {
   catch (e) { throw new Error(e.message.replace(/^Instagram /, 'Facebook ')); }
 }
 
+// ── Meta ads (Dec 7 2026) ───────────────────────────────────────────────────────
+// Drafts are rows `ad_<id>` in dna-instagram, written by Claude (status 'draft'). Nothing reaches Meta until David
+// presses "Approve and launch" in admin; launch builds campaign → ad set → creative → ad, all PAUSED, then turns the
+// campaign on last, so a failure part-way never leaves anything spending (the half-built campaign is deleted).
+// Settings row `ads_settings`: { adAccountId: 'act_…', monthlyLimit } (limit is display only; Meta enforces it).
+// Token: the `tokens` row's user token, which carries ads_management + ads_read since the Dec 7 2026 reconnect.
+async function adGraph(path, opts) {
+  try { return await igGraph(path, opts); }
+  catch (e) { throw new Error(e.message.replace(/^Instagram /, 'Meta ')); }
+}
+const AD_EDITABLE = ['primaryText', 'headline', 'dailyBudget', 'days'];
+
+async function adCtx() {
+  const tok = await igGet('tokens');
+  if (!tok?.accessToken) throw new Error('Meta is not connected. Reconnect from the Instagram tab.');
+  const set = (await igGet('ads_settings')) || {};
+  let act = set.adAccountId;
+  if (!act) {
+    const a = ((await adGraph('/me/adaccounts', { params: { fields: 'id,name' }, token: tok.accessToken })).data || [])[0];
+    if (!a?.id) throw new Error('No ad account came with the Meta login. Reconnect and tick the ad account.');
+    act = a.id;
+  }
+  return { tok, token: tok.accessToken, act: act.startsWith('act_') ? act : `act_${act}`, set };
+}
+
+const adPublic = (it) => ({
+  id: it.id, status: it.status, title: it.title || '', imgUrl: it.imgUrl, link: it.link, primaryText: it.primaryText || '',
+  headline: it.headline || '', placements: it.placements || 'instagram', audience: it.audience || '',
+  dailyBudget: Number(it.dailyBudget) || 0, days: Number(it.days) || 0, campaignId: it.campaignId || null,
+  launchedAt: it.launchedAt || null, error: it.error || null,
+});
+
+async function adsAdminGet(cors) {
+  const items = (await igScan()).filter(i => i.id.startsWith('ad_'));
+  let ctx = null, account = null, monthSpend = null, warn = null;
+  try {
+    ctx = await adCtx();
+    account = await adGraph(`/${ctx.act}`, { params: { fields: 'name,account_status,currency' }, token: ctx.token });
+    const m = (await adGraph(`/${ctx.act}/insights`, { params: { fields: 'spend', date_preset: 'this_month' }, token: ctx.token })).data || [];
+    monthSpend = Number(m[0]?.spend || 0);
+  } catch (e) { warn = e.message; }
+  const drafts = items.filter(i => i.status === 'draft').sort((a, b) => a.id.localeCompare(b.id)).map(adPublic);
+  const launched = items.filter(i => i.status !== 'draft').sort((a, b) => b.id.localeCompare(a.id));
+  const campaigns = await Promise.all(launched.map(async (it) => {
+    const out = adPublic(it);
+    if (!ctx || !it.campaignId) return out;
+    try {
+      const c = await adGraph(`/${it.campaignId}`, { params: { fields: 'effective_status' }, token: ctx.token });
+      const ins = ((await adGraph(`/${it.campaignId}/insights`, { params: { fields: 'spend,inline_link_clicks,impressions', date_preset: 'maximum' }, token: ctx.token })).data || [])[0] || {};
+      Object.assign(out, { metaStatus: c.effective_status || null, spend: Number(ins.spend || 0), clicks: Number(ins.inline_link_clicks || 0), impressions: Number(ins.impressions || 0) });
+    } catch (e) { out.error = e.message; }
+    return out;
+  }));
+  return ok({ connected: !!ctx, account: ctx ? { id: ctx.act.replace(/^act_/, ''), name: account?.name || '', currency: account?.currency || 'USD' } : null,
+    monthSpend, monthlyLimit: Number(ctx?.set.monthlyLimit) || null, warn, drafts, campaigns }, cors);
+}
+
+async function adsEdit(id, body, cors) {
+  const cur = await igGet(id);
+  if (!cur || cur.status !== 'draft') return err('Only a draft can be edited', 409, cors);
+  const it = { ...cur };
+  for (const k of AD_EDITABLE) if (body?.[k] !== undefined) it[k] = (k === 'dailyBudget' || k === 'days') ? Number(body[k]) : String(body[k]).slice(0, 600);
+  if (!(it.dailyBudget >= 1 && it.dailyBudget <= 50)) return err('Daily budget must be $1–$50', 400, cors);
+  if (!(Number.isInteger(it.days) && it.days >= 1 && it.days <= 30)) return err('Days must be 1–30', 400, cors);
+  await igPut(it);
+  return ok(adPublic(it), cors);
+}
+
+async function adsDiscard(id, cors) {
+  const it = await igGet(id);
+  if (!it || it.status !== 'draft') return err('Only a draft can be discarded', 409, cors);
+  await igDel(id);
+  return ok({ ok: true }, cors);
+}
+
+async function adsLaunch(id, cors) {
+  const it = await igGet(id);
+  if (!it || it.status !== 'draft') return err('That draft is gone or already launched', 409, cors);
+  const { tok, token, act } = await adCtx();
+  if (!tok.fbPageId) return err('No Facebook Page on the Meta connection. Reconnect from the Instagram tab.', 409, cors);
+  const daily = Number(it.dailyBudget), days = Number(it.days);
+  if (!(daily >= 1 && daily <= 50) || !(Number.isInteger(days) && days >= 1 && days <= 30)) return err('Budget or days out of range', 400, cors);
+  const name = `${it.title} (${id})`;
+  let campaignId = null;
+  try {
+    const img = await fetch(it.imgUrl);
+    if (!img.ok) throw new Error(`Could not fetch the ad image (${img.status})`);
+    const bytes = Buffer.from(await img.arrayBuffer()).toString('base64');
+    const up = await adGraph(`/${act}/adimages`, { method: 'POST', params: { bytes }, token });
+    const hash = Object.values(up.images || {})[0]?.hash;
+    if (!hash) throw new Error('Meta returned no image hash');
+    const c = await adGraph(`/${act}/campaigns`, { method: 'POST', token, params: {
+      name, objective: 'OUTCOME_TRAFFIC', status: 'PAUSED', special_ad_categories: '[]', is_adset_budget_sharing_enabled: 'false' } });
+    campaignId = c.id;
+    const start = new Date(Date.now() + 5 * 60 * 1000), end = new Date(start.getTime() + days * 86400000);
+    const platforms = it.placements === 'instagram+facebook' ? ['instagram', 'facebook'] : ['instagram'];
+    const targeting = { ...(it.targeting || {}), publisher_platforms: platforms, instagram_positions: ['stream'],
+      ...(platforms.includes('facebook') ? { facebook_positions: ['feed'] } : {}), targeting_automation: { advantage_audience: 0 } };
+    const s = await adGraph(`/${act}/adsets`, { method: 'POST', token, params: {
+      name, campaign_id: campaignId, status: 'PAUSED', daily_budget: String(Math.round(daily * 100)),
+      billing_event: 'IMPRESSIONS', optimization_goal: 'LINK_CLICKS', bid_strategy: 'LOWEST_COST_WITHOUT_CAP', destination_type: 'WEBSITE',
+      start_time: start.toISOString(), end_time: end.toISOString(), targeting: JSON.stringify(targeting) } });
+    const cr = await adGraph(`/${act}/adcreatives`, { method: 'POST', token, params: { name, object_story_spec: JSON.stringify({
+      page_id: tok.fbPageId, instagram_user_id: tok.igUserId,
+      link_data: { image_hash: hash, link: it.link, message: it.primaryText || '', name: it.headline || '', call_to_action: { type: 'SHOP_NOW', value: { link: it.link } } } }) } });
+    await adGraph(`/${act}/ads`, { method: 'POST', token, params: { name, adset_id: s.id, creative: JSON.stringify({ creative_id: cr.id }), status: 'ACTIVE' } });
+    await adGraph(`/${s.id}`, { method: 'POST', token, params: { status: 'ACTIVE' } });
+    await adGraph(`/${campaignId}`, { method: 'POST', token, params: { status: 'ACTIVE' } });
+  } catch (e) {
+    if (campaignId) await adGraph(`/${campaignId}`, { method: 'POST', token, params: { status: 'DELETED' } }).catch((x) => console.error('Ad cleanup:', x.message));
+    await igPut({ ...it, error: e.message });
+    return err(e.message, 502, cors);
+  }
+  const done = { ...it, status: 'launched', campaignId, launchedAt: new Date().toISOString(), error: null };
+  await igPut(done);
+  return ok(adPublic(done), cors);
+}
+
+async function adsSetStatus(id, status, cors) {
+  const it = await igGet(id);
+  if (!it?.campaignId) return err('No campaign for that ad', 404, cors);
+  const { token } = await adCtx();
+  await adGraph(`/${it.campaignId}`, { method: 'POST', token, params: { status } });
+  return ok({ ok: true }, cors);
+}
+
 // The Facebook Page comes with the Instagram login (configuration 1164631086325875 has the Pages asset and
 // pages_show_list, pages_manage_posts, pages_read_engagement since Dec 6 2026); its Page token is on the `tokens` row.
 async function fbFindPage(token) {
@@ -3923,6 +4049,18 @@ export const handler = async (event) => {
       if (igQueueMatch) {
         if (method === 'PUT')    return await igQueueUpdate(igQueueMatch[1], b(), cors);
         if (method === 'DELETE') return await igQueueDelete(igQueueMatch[1], cors);
+      }
+
+      // Meta ads
+      if (method === 'GET'  && path === '/admin/ads') return await adsAdminGet(cors);
+      const adMatch = path.match(/^\/admin\/ads\/(ad_[A-Za-z0-9_-]+)(?:\/(launch|pause|resume))?$/);
+      if (adMatch) {
+        const [, adId, act] = adMatch;
+        if (method === 'PUT'    && !act) return await adsEdit(adId, b(), cors);
+        if (method === 'DELETE' && !act) return await adsDiscard(adId, cors);
+        if (method === 'POST'   && act === 'launch') return await adsLaunch(adId, cors);
+        if (method === 'POST'   && act === 'pause')  return await adsSetStatus(adId, 'PAUSED', cors);
+        if (method === 'POST'   && act === 'resume') return await adsSetStatus(adId, 'ACTIVE', cors);
       }
 
       // Checklists

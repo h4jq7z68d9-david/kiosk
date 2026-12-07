@@ -80,6 +80,8 @@ const ADMIN_ROUTES = [
   ['POST', '/admin/mileage'], ['PUT', '/admin/mileage/m1'], ['DELETE', '/admin/mileage/m1'],
   ['GET', '/admin/gallery-stock'], ['PUT', '/admin/gallery-stock'], ['DELETE', '/admin/gallery-stock/p1__Phoenix_Gallery'],
   ['GET', '/admin/checklists'], ['POST', '/admin/checklists'], ['PUT', '/admin/checklists/c1'], ['DELETE', '/admin/checklists/c1'],
+  ['GET', '/admin/ads'], ['PUT', '/admin/ads/ad_1'], ['DELETE', '/admin/ads/ad_1'],
+  ['POST', '/admin/ads/ad_1/launch'], ['POST', '/admin/ads/ad_1/pause'], ['POST', '/admin/ads/ad_1/resume'],
   ['GET', '/admin/nothing-here'],
 ];
 // Every token-gated route in jillRoute (verify-password is public and is tested separately).
@@ -949,6 +951,67 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const ups = sends((x) => x.name === 'UpdateCommand' && x.input.TableName === 'dna-paintings');
     check(ups.length === before, 'etsy originals: an original sale must not touch print stock ' + JSON.stringify(ups.slice(before).map((x) => x.input)));
     global.fetch = realFetch; https.request = realReq;
+  }
+
+  // ── 9. Meta ads: nothing reaches Meta for a draft until launch; launch turns things on last; a failed launch cleans up ──
+  {
+    const A = { token: ENV.ADMIN_TOKEN };
+    const ig = stubs.table('dna-instagram');
+    ig.set('tokens', { id: 'tokens', accessToken: 'tok', igUserId: '1784', fbPageId: 'PG1' });
+    ig.set('ads_settings', { id: 'ads_settings', adAccountId: 'act_111', monthlyLimit: 50 });
+    const draft = { id: 'ad_20261207a', status: 'draft', title: 'Blue Goose — prints', imgUrl: 'https://davidnicholsonart.com/x.jpg',
+      link: 'https://davidnicholsonart.com/gallery.html?utm_source=meta', primaryText: 'oil on canvas', headline: 'prints',
+      placements: 'instagram', dailyBudget: 5, days: 7, targeting: { geo_locations: { countries: ['US'] } } };
+    ig.set(draft.id, { ...draft });
+    const realFetch = global.fetch;
+    const calls = []; let failAt = null;
+    global.fetch = async (url, opts) => {
+      const u = String(url), m = opts?.method || 'GET', body = new URLSearchParams(opts?.body || '');
+      calls.push({ m, u, body });
+      const reply = (j, okk = true) => ({ ok: okk, status: okk ? 200 : 400, text: async () => JSON.stringify(j), arrayBuffer: async () => new ArrayBuffer(4) });
+      if (u === draft.imgUrl) return reply({});
+      if (failAt && u.includes(failAt) && m === 'POST') return reply({ error: { message: 'nope' } }, false);
+      if (/act_111\/adimages$/.test(u)) return reply({ images: { x: { hash: 'H1' } } });
+      if (/act_111\/campaigns$/.test(u)) return reply({ id: 'C1' });
+      if (/act_111\/adsets$/.test(u)) return reply({ id: 'S1' });
+      if (/act_111\/adcreatives$/.test(u)) return reply({ id: 'CR1' });
+      if (/act_111\/ads$/.test(u)) return reply({ id: 'AD1' });
+      if (/\/(C1|S1)(\?|$)/.test(u)) return reply(m === 'GET' ? { effective_status: 'ACTIVE' } : { success: true });
+      if (/insights/.test(u)) return reply({ data: [{ spend: '3.50', inline_link_clicks: '9' }] });
+      if (/\/act_111\?/.test(u)) return reply({ name: 'DNA', currency: 'USD' });
+      throw new Error('unexpected fetch ' + m + ' ' + u);
+    };
+    // GET lists the draft and makes no POST to Meta
+    const g = JSON.parse((await handler(event('GET', '/admin/ads', A))).body);
+    check(g.drafts.length === 1 && g.monthSpend === 3.5 && !calls.some(c => c.m === 'POST'), `ads: GET must list drafts and never POST to Meta ${JSON.stringify(g).slice(0, 200)}`);
+    // edit range checks
+    const bad = await handler(event('PUT', `/admin/ads/${draft.id}`, { ...A, body: { dailyBudget: 500 } }));
+    check(bad.statusCode === 400 && ig.get(draft.id).dailyBudget === 5, 'ads: a daily budget over $50 must be refused and not saved');
+    // failed launch: campaign made, then ad set fails → campaign deleted, row stays a draft with the error
+    calls.length = 0; failAt = '/adsets';
+    const f = await handler(event('POST', `/admin/ads/${draft.id}/launch`, A));
+    check(f.statusCode === 502 && ig.get(draft.id).status === 'draft' && /nope/.test(ig.get(draft.id).error) && calls.some(c => c.m === 'POST' && /\/C1$/.test(c.u) && c.body.get('status') === 'DELETED'),
+      `ads: a failed launch must delete the campaign and keep the draft (${f.statusCode})`);
+    // good launch: everything created PAUSED; the ad set and campaign go ACTIVE only after the ad exists
+    calls.length = 0; failAt = null;
+    const l = await handler(event('POST', `/admin/ads/${draft.id}/launch`, A));
+    const posts = calls.filter(c => c.m === 'POST');
+    const idx = (re) => posts.findIndex(c => re.test(c.u));
+    const camp = posts[idx(/campaigns$/)], set = posts[idx(/adsets$/)];
+    check(l.statusCode === 200 && ig.get(draft.id).status === 'launched' && ig.get(draft.id).campaignId === 'C1', `ads: launch ${l.statusCode} ${l.body.slice(0, 160)}`);
+    check(camp.body.get('status') === 'PAUSED' && set.body.get('status') === 'PAUSED' && set.body.get('daily_budget') === '500', 'ads: campaign and ad set must be created PAUSED at $5.00');
+    check(idx(/\/S1$/) > idx(/act_111\/ads$/) && idx(/\/C1$/) === posts.length - 1, 'ads: the campaign must be switched on last');
+    check(JSON.parse(set.body.get('targeting')).publisher_platforms.join() === 'instagram', 'ads: instagram-only placement');
+    // a launched ad can't be relaunched, edited or discarded
+    const again = await handler(event('POST', `/admin/ads/${draft.id}/launch`, A));
+    const del = await handler(event('DELETE', `/admin/ads/${draft.id}`, A));
+    check(again.statusCode === 409 && del.statusCode === 409 && ig.has(draft.id), 'ads: a launched ad must not relaunch or be discarded');
+    // pause
+    calls.length = 0;
+    const pz = await handler(event('POST', `/admin/ads/${draft.id}/pause`, A));
+    check(pz.statusCode === 200 && calls.some(c => c.m === 'POST' && /\/C1$/.test(c.u) && c.body.get('status') === 'PAUSED'), 'ads: pause sets the campaign PAUSED');
+    for (const k of ['tokens', 'ads_settings', draft.id]) ig.delete(k);
+    global.fetch = realFetch;
   }
 
   // ── report ──
