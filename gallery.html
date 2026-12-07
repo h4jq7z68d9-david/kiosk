@@ -626,7 +626,7 @@ function addToCart(info) {
     info.innerHTML = '';
     info.appendChild(el('div', 'ac-title', 'added to cart'));
     info.appendChild(el('div', 'ac-facts', [p.title, pick ? pick.print + ' matted to ' + pick.mat : variation.name, '$' + curVariationPrice].join(' · ')));
-    const go = el('button', 'ac-btn', 'checkout');
+    const go = el('button', 'ac-btn', 'view cart and checkout');
     go.type = 'button';
     go.onclick = () => { closeDetail(); openCart(); };
     info.appendChild(go);
