@@ -455,9 +455,6 @@ _David's instruction: don't track his tax filings or remind him to log sales —
 - [ ] **USPS prices change Jan 17 2027 (Claude):** replace `USPS_GA_RETAIL` in index.mjs with the new Notice 123 Ground Advantage — Retail table, and refresh `USPS_ZONES_662` from the zone chart (updated quarterly).
 - [ ] **Kansas tax rates refresh quarterly (Claude):** KDOR publishes new 5-digit ZIP rate files for Jan 1, Apr 1, Jul 1, Oct 1 (ksrevenue.gov/5digitzip.html). Next: Jan 1 2027. Replace `KS_RATES` and `KS_RATES_EFFECTIVE` in index.mjs.
 
-**Originals page (`originals.html`)**
-
-- [ ] **Confirm the unusual original sizes in Square (David; live `/originals`, Dec 6 2026):** standard sizes are 30 × 40, 30 × 30, 22 × 28 and 18 × 24. Unsold originals at other sizes: Resurrection Lilies 12 × 12, Santa Fe Trail, Burlington KS 14 × 18, Historic Marker, Eve Ball 16 × 16, Suburbs 16 × 20, Apparition and Errands 20 × 24. Fast Eddy 33 × 37 is confirmed. Sold originals don't matter.
 
 - [ ] **Move the main-site pages onto `site-tokens.css`** (David, Oct 26 2026). Today each main page carries its own `:root` colors inline; the study pages already read `site-tokens.css` (light only). Swap each page's inline token block for the shared file and check each page looks unchanged. After that, a site-wide color or font change is one edit. (Dark mode for the main site was dropped Oct 27 2026 — David changed his mind.)
 - [ ] **Move the main-site pages onto the shared top bar** (`<nav data-chrome-nav>` + `site-bar.js`), one page at a time. Index and gallery have their own bar variants (index pill + easter egg; gallery cart button opens the cart) — decide how the shared bar handles those first.
