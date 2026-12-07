@@ -471,7 +471,7 @@ David photographs prints and framed originals and weighs packages in one go; the
 
 ### From November 29 2026 (Etsy connect)
 
-- [ ] **TurningArt uploads (Claude, built-in browser; David approves each before submit):** upload each original to TurningArt as a new piece once it is on Etsy (site price + $100; full-resolution sRGB JPEGs in `For Web/TurningArt/`, framed photos from `etsy-photos/` too; rules in `dna-catalog-and-sales`). None of the 26 Etsy original drafts is published yet, so none is due.
+- [ ] **TurningArt uploads (Claude, built-in browser; David approves each before submit):** upload each original to TurningArt as a new piece once it is on Etsy (site price + $100; full-resolution sRGB JPEGs in `For Web/TurningArt/`, framed photos from `etsy-photos/` too; rules in `dna-catalog-and-sales`). Waiting on David's framed photos. Before the first upload (David, Dec 6 2026): read TurningArt's and Saatchi Art's upload forms and make sure the master record (`Painting Catalog.json`) holds every field both ask for, filling gaps from Square, then upload.
 - [ ] **David: delete `For Printing/_to_delete/`** in iCloud (temporary 4000 px JPEGs used for the videos).
 - [ ] **Claude: after the first Etsy sale**, compare the recorded fees (`feeLines` on the `sync_etsy_<receiptId>` marker) with Etsy's order page.
 - [ ] **Claude: after the Tue Dec 8 11:00 run,** check the log and that the Reel shows in the Reels tab.
