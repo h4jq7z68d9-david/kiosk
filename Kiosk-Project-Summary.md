@@ -405,15 +405,23 @@ Voice, captions, hashtags, ads and spending rules: the `dna-voice-and-marketing`
 
 ## Pending — In Order of Priority
 
+### Priority (David, Dec 6 2026): Google and ads automation
+
+- [ ] **Ads and analytics access (David, Dec 1 2026), next session(s):** David wants Claude to do the ad legwork directly, with every spend (launch, budget increase, payment method) approved by David first.
+  - **Meta ads via the Marketing API** through the DNA Posting app: David creates an ad account in the David Nicholson LLC portfolio with a payment method and an account spending limit, adds `ads_management` + `ads_read` back to the Unified Login configuration, and reconnects choosing the ad account. Claude builds an Ads area in admin (drafts David approves, live campaigns with spend and results, pause), nothing spends without an approve click.
+  - **Google Ads developer token:** apply early (Google review); until approved, Google Ads work goes through the built-in browser. Then the same approve-before-spend pattern via the Lambda.
+  - **Google Analytics read:** Google's official GA MCP server (read-only): try the Google-hosted endpoint as a claude.ai custom connector first, else run it locally on David's Mac (Python + one-time Google sign-in). Browser access to GA already works (signed in Dec 1 2026).
+  - **Google Search Console API (David, Dec 4 2026):** submit `sitemap.xml` automatically after each course install or URL change (replaces the per-course "resubmit sitemap" to-dos), and read indexing and search-performance reports (which course pages bring people in). Needs the site's Google account added as a user on the Search Console property with permission to submit sitemaps; set up with the GA connection. Google's Indexing API is not an option (job postings and livestreams only).
+  - Before any ad spend: GA4 key events (above), and review the Google Ads account (702 google / cpc sessions in the last year, no tracked sales).
+- [ ] **Review the Google Analytics setup, and walk David through what GA can tell him** (added Oct 26 2026). Check that every public page (including the new study pages) reports to `G-FL5BKJFVXF`, that the stream and Search Console link are healthy, then a short guided tour: traffic sources, which pages and prints get looked at, art-fair QR scans, and whether ad clicks show up. Teach-as-you-go, not a report.
+
 ### Photo and weigh batch (David, Dec 6 2026: in a couple of weeks, done together)
 
 David photographs prints and framed originals and weighs packages in one go; the Etsy and code steps follow from it.
 
-- [ ] **Large original drafts (7)** need David's framed photos before publishing; original drafts stay unpublished until he reviews them.
+- [ ] **David: photograph every framed original** (framed photos, `etsy-photos/<slug>-framed.jpg` and `-framed-corner.jpg`) for Etsy, Square and TurningArt. Etsy original drafts stay unpublished until these exist and David reviews them; TurningArt uploads follow. (No wall photo needed: originals use no mockups; David, Dec 6 2026.)
 - [ ] **David: weigh a framed 22x28** to refine the weight table.
 - [ ] **David: photograph each print** (one plain, unedited photo per painting, named for the painting). Etsy requires one per listing; drafts can wait for them. Claude attaches them with the `image` task.
-- [ ] **David: weigh one packed 12x16** to replace the 1 lb 4 oz / 18x14x2 estimate on listings (calculated shipping).
-- [ ] **David: photograph at least one framed original on a wall** so originals get true-scale mockups like the prints (Dec 3 2026).
 - [ ] **David: weigh one packed medium box** to correct the estimated box weights in `ETSY_ORIG_BOXES`.
 
 ### From December 5 2026 (originals, print cards)
@@ -436,17 +444,9 @@ David photographs prints and framed originals and weighs packages in one go; the
 - [ ] **Claude: after the first Etsy sale**, compare the recorded fees (`feeLines` on the `sync_etsy_<receiptId>` marker) with Etsy's order page.
 - [ ] **Claude: after the Tue Dec 8 11:00 run,** check the log and that the Reel shows in the Reels tab.
 - [x] **Cross-post to the Facebook Page and Threads: live Dec 6 2026.** Facebook Page "David Nicholson, Art" comes with the Instagram login (configuration 1164631086325875 now has the Pages asset and pages_show_list / pages_manage_posts / pages_read_engagement; no publish_video offered, so a Reel may fall back or fail: watch the first video run). Threads connected as @dave_nichol_son (connect from a Mac browser; on iPad Safari the sign-in hands off to the Threads app and never returns). Threads text drops the hashtag line, topic tag #kcart (David). Claude checks all three after the Tue Dec 8 11:00 run.
-- [ ] **Instagram product tags — tabled, keep an eye on it (David, Dec 1 2026):** `{task:'instagram-check'}` returned "(#10) Application does not have permission" for `shopping_product_tag_eligibility` and `available_catalogs`: Unified Login configurations cannot request the shopping/catalog permissions. One app cannot hold both Unified and Facebook Login setups. Route if revisited: a throwaway Meta app on the Facebook Login setup to run the eligibility check first (the shop checks out on davidnicholsonart.com, which Meta's Aug 2023 change may block); only if eligible, move DNA Posting to Facebook Login and rebuild the connect step. Watch Meta's Unified Login changelog for shopping permissions.
 - [ ] **Originals on Etsy (David, Dec 3 2026):** live Dec 3 2026: `original` draft task (site price, qty 1, box size/weight from `ETSY_ORIG_BOXES`, map row `orig_<squareId>`), `originalsync` dry-run task, and the sync that runs with the Etsy order sync (ends a listing when the original is sold in admin, toggled off, or At Gallery; relists when it is back; keeps the price in step). Payloads: `tools/etsy/originals.py` (34 ready; Fast Eddy skipped, no standard box). Photos: the scan only, plus the painting's print video (David). Dec 3 2026: 26 drafts created (taxonomy Painting > Oil 112 / Acrylic 106; when_made by year), each with the Square scan and the print video. **Large originals (Dec 5 2026, reverses Dec 3):** Etsy refused the 45 x 35 x 6 box on the calculated USPS profile, so the 8 large originals use the fixed $0 US-only profile "Original Paintings - Free US Shipping" (322596723724); drafts created Dec 5. **Etsy price = site + $200** (`ETSY_ORIG_MARKUP`) for every original. Fast Eddy has no standard box. **Drafts stay unpublished until wall-photo mockups are added (David, Dec 3 2026):** David photographs a framed original on a wall, Claude places each painting at true scale and adds the mockup to its draft, then David reviews and publishes.
 - [ ] **Later (Claude):** originals on Etsy, Saatchi details, sold-original alert. (Pinterest automation dropped by David, Dec 1 2026.)
 - [ ] **GA4 key events — follow-up (Dec 6 2026; live on `main` Dec 6 2026):** after the deploy, once `begin_checkout`, `etsy_click` and `generate_lead` first show in GA (Admin → Data display → Events → Recent events, up to a day after the first one), star each as a key event. GA's new UI has no way to add a key event by name before it arrives. `purchase` is already a key event (GA default).
-- [ ] **Ads and analytics access (David, Dec 1 2026), next session(s):** David wants Claude to do the ad legwork directly, with every spend (launch, budget increase, payment method) approved by David first.
-  - **Meta ads via the Marketing API** through the DNA Posting app: David creates an ad account in the David Nicholson LLC portfolio with a payment method and an account spending limit, adds `ads_management` + `ads_read` back to the Unified Login configuration, and reconnects choosing the ad account. Claude builds an Ads area in admin (drafts David approves, live campaigns with spend and results, pause), nothing spends without an approve click.
-  - **Google Ads developer token:** apply early (Google review); until approved, Google Ads work goes through the built-in browser. Then the same approve-before-spend pattern via the Lambda.
-  - **Google Analytics read:** Google's official GA MCP server (read-only): try the Google-hosted endpoint as a claude.ai custom connector first, else run it locally on David's Mac (Python + one-time Google sign-in). Browser access to GA already works (signed in Dec 1 2026).
-  - **Google Search Console API (David, Dec 4 2026):** submit `sitemap.xml` automatically after each course install or URL change (replaces the per-course "resubmit sitemap" to-dos), and read indexing and search-performance reports (which course pages bring people in). Needs the site's Google account added as a user on the Search Console property with permission to submit sitemaps; set up with the GA connection. Google's Indexing API is not an option (job postings and livestreams only).
-  - Before any ad spend: GA4 key events (above), and review the Google Ads account (702 google / cpc sessions in the last year, no tracked sales).
-- [ ] **Refresh token lasts 90 days without use.** The future Etsy jobs keep it alive; if nothing calls Etsy for 90 days, reconnect (steps in CHANGELOG, Nov 29).
 
 ### Older open items (from September–October 2026)
 
@@ -455,14 +455,9 @@ _David's instruction: don't track his tax filings or remind him to log sales —
 - [ ] **USPS prices change Jan 17 2027 (Claude):** replace `USPS_GA_RETAIL` in index.mjs with the new Notice 123 Ground Advantage — Retail table, and refresh `USPS_ZONES_662` from the zone chart (updated quarterly).
 - [ ] **Kansas tax rates refresh quarterly (Claude):** KDOR publishes new 5-digit ZIP rate files for Jan 1, Apr 1, Jul 1, Oct 1 (ksrevenue.gov/5digitzip.html). Next: Jan 1 2027. Replace `KS_RATES` and `KS_RATES_EFFECTIVE` in index.mjs.
 
+- [ ] (Claude, any time) **Move the main-site pages onto `site-tokens.css`** (David, Oct 26 2026). Today each main page carries its own `:root` colors inline; the study pages already read `site-tokens.css` (light only). Swap each page's inline token block for the shared file and check each page looks unchanged. After that, a site-wide color or font change is one edit. (Dark mode for the main site was dropped Oct 27 2026 — David changed his mind.)
+- [ ] (Claude, any time) **Move the main-site pages onto the shared top bar** (`<nav data-chrome-nav>` + `site-bar.js`), one page at a time. Index and gallery have their own bar variants (index pill + easter egg; gallery cart button opens the cart) — decide how the shared bar handles those first.
 
-- [ ] **Move the main-site pages onto `site-tokens.css`** (David, Oct 26 2026). Today each main page carries its own `:root` colors inline; the study pages already read `site-tokens.css` (light only). Swap each page's inline token block for the shared file and check each page looks unchanged. After that, a site-wide color or font change is one edit. (Dark mode for the main site was dropped Oct 27 2026 — David changed his mind.)
-- [ ] **Move the main-site pages onto the shared top bar** (`<nav data-chrome-nav>` + `site-bar.js`), one page at a time. Index and gallery have their own bar variants (index pill + easter egg; gallery cart button opens the cart) — decide how the shared bar handles those first.
-- [ ] **Review the Google Analytics setup, and walk David through what GA can tell him** (added Oct 26 2026). Check that every public page (including the new study pages) reports to `G-FL5BKJFVXF`, that the stream and Search Console link are healthy, then a short guided tour: traffic sources, which pages and prints get looked at, art-fair QR scans, and whether ad clicks show up. Teach-as-you-go, not a report.
-
-### Ongoing
-
-- [ ] **Pinterest Ads** — ~$30/day minimum, paused (too expensive for now)
 ## On the Horizon
 
 - **Newsletter + mailing list manager** — MailerLite vs. custom SES; `/unsubscribe` endpoint; low priority

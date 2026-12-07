@@ -3754,7 +3754,14 @@ export const handler = async (event) => {
     let online = 0;
     try { online = await syncOnlineOrders(); } catch (e) { console.error('Online order sync failed:', e.message); }
     let etsy = 0;
-    try { etsy = await syncEtsyOrders(); } catch (e) { console.error('Etsy order sync failed:', e.message); }
+    try { etsy = await syncEtsyOrders(); } catch (e) {
+      console.error('Etsy order sync failed:', e.message);
+      // Each Etsy call refreshes the connection, and this monthly run keeps it inside Etsy's 90-day limit; the `tokens`
+      // row's updatedAt is the last refresh. If the call fails, tell David now rather than finding out in 90 days (Dec 6 2026).
+      if (/not connected|token request failed/i.test(e.message || '')) {
+        try { await sendEmail({ to: NOTIFY_EMAIL, subject: 'Etsy connection needs reconnecting', body: `The monthly Etsy sync failed: ${e.message}\n\nReconnect Etsy from admin (steps in CHANGELOG, Nov 29 2026).` }); } catch (m) { console.error('Etsy alert email failed:', m.message); }
+      }
+    }
     return { generated: created.length, jillGenerated: jillCreated, seanGenerated: seanCreated, onlineLogged: online, etsyLogged: etsy };
   }
   // EventBridge Scheduler (twice a week) → post one Instagram item
