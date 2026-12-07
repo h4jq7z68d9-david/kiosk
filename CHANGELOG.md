@@ -24,6 +24,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 - Pending: "New prints: Alt Text" and "Originals on Etsy" removed (both are process, in `dna-catalog-and-sales`); master record, SSD and Mac storage item moved up with the Google priority.
 - Pending: steering cleanup closed (its last part, confidence tags in voice, is covered by David's profile preferences); everything that waits on a date or event (scheduled tasks, after Dec 8, after framed photos, after the Node 24 switch, after the first Etsy sale) now in its own section.
 - `For Printing/_to_delete/` deleted by David; item closed.
+- Summary: What's Live gallery row and the `/checkout` and `/quote` endpoint entries updated for today's cart, shipping and tax (finish check).
 - Etsy 90-day lapse: the monthly `{task:'recurring'}` run calls Etsy (refreshing the connection; `tokens.updatedAt` is the last refresh) and now emails `NOTIFY_EMAIL` if the connection fails, so the Pending watch item is closed.
 - Cart sheet scrolls as one piece at every size, so the checkout button stays reachable with several prints and the address fields.
 - Online sale sync: rows now carry `tax` from Square's line tax (split across units); admin's taxes-collected report groups online rows by ship-to state.
