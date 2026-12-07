@@ -15,8 +15,26 @@ The public study section of davidnicholsonart.com: art history and technique cou
 - Shared look and behavior: `study/guide.css` and `study/guide.js` (bump `V.guideCss` / `V.guideJs` in `build-course.js` and rebuild all courses after a change).
 - The course list is `tools/study/courses.json`; `node tools/study/build-registry.js` writes the menu (`STUDY` in `site-chrome.js`) and the `study.html` cards. `check.js` fails if they are stale.
 - Rebuild everything: `for f in tools/study/courses/*.json; do node tools/study/build-course.js $(basename $f .json) || exit 1; done`
-- Text edits: David's local slide editor (`tools/study/edit-server.js`, `edit-course <slug>` on his Macs); never deployed.
+- Text edits: David's local slide editor (below).
 - Images: public domain or CC0 only for paintings (credits in `credits.js`); at most 1600 px, JPEG q85.
+
+## Slide editor (David's text edits)
+
+A local tool on David's Macs for changing course text without touching the data files by hand. Never deployed: it listens on 127.0.0.1 only, and `deploy.yml` leaves `tools/study/edit-server.js` and `tools/study/editor/` out of the S3 upload.
+
+**Setup, once per Mac** (repo cloned to `~/kiosk`, Node installed):
+`echo 'source ~/kiosk/tools/study/edit-course.zsh' >> ~/.zshrc && source ~/.zshrc`
+Pushing needs GitHub access from that Mac (a fine-grained token for the kiosk repo with Contents read/write). Mac mini: set up. MacBook Air: has the clone; the `source` line and the token were still to do as of Nov 2026.
+
+**Use:** `edit-course <course-slug>` (for example `edit-course impressionism`). It picks the branch, opens `http://localhost:8770/` and starts the editor.
+- Branch, in order: `edits-<slug>` (earlier edits not yet published), then `install-<slug>` (a course being installed), else `main`. On `main`, edits go to a new `edits-<slug>` branch when sent.
+- Every page of that course is editable: course home, part overviews, work, theme and text pages, the sources page and the credits intro, including titles and section names. Per-image credit entries are not.
+- **Save** works one slide at a time: it writes only the changed values into the course's data file, rebuilds the course, runs `check.js` for it, and shows both results before reloading the slide.
+- Changing a title or section name moves pages to new URLs; the editor fixes the course's `retired-urls.tsv` so old links redirect.
+- Google Analytics tags are stripped from what the editor shows, so editing sends no page views.
+- **Stop** with Ctrl-C: saved edits are committed and the branch is pushed to GitHub, never `main`. Claude reviews and David says when it goes to `main`. If the push fails, the edits stay safe in the commit; the editor prints what to do.
+
+**Files:** `tools/study/edit-course.zsh` (the command), `tools/study/edit-server.js` (the server; its header comment is the full spec), `tools/study/editor/` (in-page editor). Tests: `tools/study/test-editor-technique.js`.
 
 ## What's live (the registry is `tools/study/courses.json`)
 
@@ -126,7 +144,6 @@ Agreed in a process review. Quality gates (fact review, paraphrase check, best-o
 #### From November 7 2026 (Impressionism Mode 2 + title pages)
 
 - **Title pages are thin in the 12 other courses:** part overviews now show only their one-sentence summary (the works lists were removed). Add a second paragraph or a few bullets per overview in the slide editor, or as each course gets its Mode 2 rebuild. Classical Myth (Mode 2) has a home paragraph.
-- **Slide editor on David's Macs:** MacBook Air has the clone; `edit-course` is to be switched to `source ~/kiosk/tools/study/edit-course.zsh` and a fine-grained GitHub token (kiosk, Contents read/write) made before the first send (README).
 
 
 ## Ideas, not planned
