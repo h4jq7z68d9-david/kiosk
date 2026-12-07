@@ -416,6 +416,18 @@ Voice, captions, hashtags, ads and spending rules: the `dna-voice-and-marketing`
 - [ ] **Review the Google Analytics setup, and walk David through what GA can tell him** (added Oct 26 2026). Check that every public page (including the new study pages) reports to `G-FL5BKJFVXF`, that the stream and Search Console link are healthy, then a short guided tour: traffic sources, which pages and prints get looked at, art-fair QR scans, and whether ad clicks show up. Teach-as-you-go, not a report.
 - [ ] **Master record, SSD and Mac (David, Dec 6 2026: priority with Google):** fill the master-record tags; drop-folder automation on the SSD; a Mac home-folder space audit.
 
+### Waiting on a date or event (David, Dec 6 2026)
+
+Can't be done before the date or event named. Scheduled tasks run on their own and message David.
+
+- [ ] **Dec 9 (scheduled):** **GA4 key events — follow-up (Dec 6 2026; live on `main` Dec 6 2026):** after the deploy, once `begin_checkout`, `etsy_click` and `generate_lead` first show in GA (Admin → Data display → Events → Recent events, up to a day after the first one), star each as a key event. GA's new UI has no way to add a key event by name before it arrives. `purchase` is already a key event (GA default).
+- [ ] **After Dec 8:** **Claude: after the Tue Dec 8 11:00 run,** check the log and that the Reel shows in the Reels tab.
+- [ ] **Jan 3 2027, then quarterly (scheduled):** **Kansas tax rates refresh quarterly (Claude):** KDOR publishes new 5-digit ZIP rate files for Jan 1, Apr 1, Jul 1, Oct 1 (ksrevenue.gov/5digitzip.html). Next: Jan 1 2027. Replace `KS_RATES` and `KS_RATES_EFFECTIVE` in index.mjs.
+- [ ] **Jan 18 2027 (scheduled):** **USPS prices change Jan 17 2027 (Claude):** replace `USPS_GA_RETAIL` in index.mjs with the new Notice 123 Ground Advantage — Retail table, and refresh `USPS_ZONES_662` from the zone chart (updated quarterly).
+- [ ] **After David's framed photos:** **TurningArt uploads (Claude, built-in browser; David approves each before submit):** upload each original to TurningArt as a new piece once it is on Etsy (site price + $100; full-resolution sRGB JPEGs in `For Web/TurningArt/`, framed photos from `etsy-photos/` too; rules in `dna-catalog-and-sales`). Waiting on David's framed photos. Before the first upload (David, Dec 6 2026): read TurningArt's and Saatchi Art's upload forms and make sure the master record (`Painting Catalog.json`) holds every field both ask for, filling gaps from Square, then upload.
+- [ ] **After David's Node 24 switch:** **Claude, after the switch:** set `node-version` in `.github/workflows/deploy.yml` from 20 to 24, update the Runtime row in this doc, and confirm via the AWS connector that no other function in the account uses nodejs22.x.
+- [ ] **After the first Etsy sale:** **Claude: after the first Etsy sale**, compare the recorded fees (`feeLines` on the `sync_etsy_<receiptId>` marker) with Etsy's order page.
+
 ### Photo and weigh batch (David, Dec 6 2026: in a couple of weeks, done together)
 
 David photographs prints and framed originals and weighs packages in one go; the Etsy and code steps follow from it.
@@ -429,29 +441,19 @@ David photographs prints and framed originals and weighs packages in one go; the
 
 - [x] **SSD (ArtStorage), Dec 6 2026:** file names and sizes match iCloud for everything the workflow uses (two 0-byte TIFFs in `Photographer Files/Lazarus Group Photos/final output` recopied). Not copied, by design or not yet: receipts, tax and show paperwork, `Paintings/archive`, `Digital Prints`, `For Web 2.zip`, `Portfolio Submission.key`, `movies`, `Sean’s Photos`, `Claude outputs`. TurningArt JPEGs made: 44 in `For Web/TurningArt` (full-res, sRGB, q92, 4:4:4; 7 squares skipped). Beer Drinker's TIFF was replaced with a full-size scan (8973×12027) and its TurningArt file remade. Empty leftover folder `/Volumes/ArtStorage/.ta-tmp` (David can delete).
 
-- [ ] **Steering cleanup (David, Dec 6 2026): done** except confidence tags on voice calls.
-
 ### From December 2 2026 (AWS notice)
 
 - [ ] **David: switch `dna-kiosk` to Node.js 24 before May 30 2027.** AWS Health notice (Dec 2 2026): Lambda ends support for nodejs22.x on May 30 2027 (functions keep running; updating existing functions is blocked from Aug 31 2027, which would stop deploys). Console: Lambda → `dna-kiosk` → Runtime settings → Edit → Node.js 24.x. The handler is already async, so Node 24's removal of callback handlers does not apply. Afterwards load the gallery and admin once; switch back to 22.x if anything breaks.
-- [ ] **Claude, after the switch:** set `node-version` in `.github/workflows/deploy.yml` from 20 to 24, update the Runtime row in this doc, and confirm via the AWS connector that no other function in the account uses nodejs22.x.
 
 ### From November 29 2026 (Etsy connect)
 
-- [ ] **TurningArt uploads (Claude, built-in browser; David approves each before submit):** upload each original to TurningArt as a new piece once it is on Etsy (site price + $100; full-resolution sRGB JPEGs in `For Web/TurningArt/`, framed photos from `etsy-photos/` too; rules in `dna-catalog-and-sales`). Waiting on David's framed photos. Before the first upload (David, Dec 6 2026): read TurningArt's and Saatchi Art's upload forms and make sure the master record (`Painting Catalog.json`) holds every field both ask for, filling gaps from Square, then upload.
 - [ ] **David: delete `For Printing/_to_delete/`** in iCloud (temporary 4000 px JPEGs used for the videos).
-- [ ] **Claude: after the first Etsy sale**, compare the recorded fees (`feeLines` on the `sync_etsy_<receiptId>` marker) with Etsy's order page.
-- [ ] **Claude: after the Tue Dec 8 11:00 run,** check the log and that the Reel shows in the Reels tab.
 - [x] **Cross-post to the Facebook Page and Threads: live Dec 6 2026.** Facebook Page "David Nicholson, Art" comes with the Instagram login (configuration 1164631086325875 now has the Pages asset and pages_show_list / pages_manage_posts / pages_read_engagement; no publish_video offered, so a Reel may fall back or fail: watch the first video run). Threads connected as @dave_nichol_son (connect from a Mac browser; on iPad Safari the sign-in hands off to the Threads app and never returns). Threads text drops the hashtag line, topic tag #kcart (David). Claude checks all three after the Tue Dec 8 11:00 run.
-- [ ] **Later (Claude):** originals on Etsy, Saatchi details, sold-original alert. (Pinterest automation dropped by David, Dec 1 2026.)
-- [ ] **GA4 key events — follow-up (Dec 6 2026; live on `main` Dec 6 2026):** after the deploy, once `begin_checkout`, `etsy_click` and `generate_lead` first show in GA (Admin → Data display → Events → Recent events, up to a day after the first one), star each as a key event. GA's new UI has no way to add a key event by name before it arrives. `purchase` is already a key event (GA default).
+- [ ] **Later (Claude):** Saatchi details, sold-original alert. (Pinterest automation dropped by David, Dec 1 2026.)
 
 ### Older open items (from September–October 2026)
 
 _David's instruction: don't track his tax filings or remind him to log sales — this list is for build/verification work only._
-
-- [ ] **USPS prices change Jan 17 2027 (Claude):** replace `USPS_GA_RETAIL` in index.mjs with the new Notice 123 Ground Advantage — Retail table, and refresh `USPS_ZONES_662` from the zone chart (updated quarterly).
-- [ ] **Kansas tax rates refresh quarterly (Claude):** KDOR publishes new 5-digit ZIP rate files for Jan 1, Apr 1, Jul 1, Oct 1 (ksrevenue.gov/5digitzip.html). Next: Jan 1 2027. Replace `KS_RATES` and `KS_RATES_EFFECTIVE` in index.mjs.
 
 - [ ] (Claude, any time) **Move the main-site pages onto `site-tokens.css`** (David, Oct 26 2026). Today each main page carries its own `:root` colors inline; the study pages already read `site-tokens.css` (light only). Swap each page's inline token block for the shared file and check each page looks unchanged. After that, a site-wide color or font change is one edit. (Dark mode for the main site was dropped Oct 27 2026 — David changed his mind.)
 - [ ] (Claude, any time) **Move the main-site pages onto the shared top bar** (`<nav data-chrome-nav>` + `site-bar.js`), one page at a time. Index and gallery have their own bar variants (index pill + easter egg; gallery cart button opens the cart) — decide how the shared bar handles those first.
