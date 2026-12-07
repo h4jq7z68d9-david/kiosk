@@ -575,7 +575,6 @@ _David's instruction: don't track his tax filings or remind him to log sales —
 
 - [ ] **First print price change through Settings:** after "Yes, update Square", spot-check a few prints in the Square Dashboard and on gallery.html.
 - [ ] **Re-verify the Square doc claims** from the voice session (payment links can't do destination tax; auto-apply uses the location rate). Current orders show $0 tax, so also confirm *why* the Kansas tax isn't attaching to payment-link orders — so it doesn't start charging out-of-state buyers 9.35% after a Square or settings change.
-- [ ] **KS tax at checkout — verify after deploy (Dec 6 2026):** create one Kansas test payment link (no charge) and confirm in Square that the USPS shipping replaces the $8 flat rate (not added on top), the Kansas tax shows and the address is prefilled (a 2022 forum report said names may not prefill), then delete the link.
 - [ ] **USPS prices change Jan 17 2027 (Claude):** replace `USPS_GA_RETAIL` in index.mjs with the new Notice 123 Ground Advantage — Retail table, and refresh `USPS_ZONES_662` from the zone chart (updated quarterly).
 - [ ] **Kansas tax rates refresh quarterly (Claude):** KDOR publishes new 5-digit ZIP rate files for Jan 1, Apr 1, Jul 1, Oct 1 (ksrevenue.gov/5digitzip.html). Next: Jan 1 2027. Replace `KS_RATES` and `KS_RATES_EFFECTIVE` in index.mjs.
 - [ ] **Watch Square** for destination-based tax on payment links / Checkout API. Revisit this decision if it ships.
