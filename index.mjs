@@ -784,9 +784,29 @@ async function guestbook(body) {
   return ok({ received: true });
 }
 
+// Kansas sales tax on prints shipped to Kansas (David, Dec 6 2026): the order gets Square's own "Kansas" catalog tax
+// (9.35%, Kansas location), so Square computes it; gallery.html shows the same rate before checkout (KS_TAX_PCT).
+// Shipping is Square's non-taxable flat-rate service charge, so the tax covers the prints only.
+const KS_TAX_CATALOG_ID = 'UFSO5WECEV7ERDZK3W2R2S2G';
+
+// Ship-to address from the gallery cart: trimmed, capped, US only. Returns null when absent, throws when invalid.
+function checkoutAddress(a) {
+  if (a == null) return null;
+  if (typeof a !== 'object') throw new Error('Enter your shipping address');
+  const t = (v, n) => String(v ?? '').trim().slice(0, n);
+  const out = { name: t(a.name, 100), line1: t(a.line1, 100), line2: t(a.line2, 100), city: t(a.city, 60), state: t(a.state, 2).toUpperCase(), zip: t(a.zip, 10) };
+  if (!out.name || !out.line1 || !out.city) throw new Error('Enter your name and street address');
+  if (!/^[A-Z]{2}$/.test(out.state)) throw new Error('Choose a state');
+  if (!/^\d{5}(-\d{4})?$/.test(out.zip)) throw new Error('Enter a 5-digit zip code');
+  return out;
+}
+
 async function checkout(body) {
   const { items } = body;
   if (!items || !items.length) return err('No items in cart', 400);
+  let address;
+  try { address = checkoutAddress(body.address); } catch (e) { return err(e.message, 400); }
+  const nameParts = address ? address.name.split(/\s+/) : [];
 
   const lineItems = items.map(item => ({
     quantity: '1',
@@ -800,11 +820,22 @@ async function checkout(body) {
     order: {
       location_id: SQUARE_LOC,
       line_items:  lineItems,
+      ...(address?.state === 'KS' ? { taxes: [{ uid: 'ks-sales-tax', catalog_object_id: KS_TAX_CATALOG_ID, scope: 'ORDER' }] } : {}),
     },
     checkout_options: {
       ask_for_shipping_address: true,
       redirect_url: 'https://davidnicholsonart.com/gallery.html?success=1',
     },
+    ...(address ? { pre_populated_data: { buyer_address: {
+      address_line_1: address.line1,
+      ...(address.line2 ? { address_line_2: address.line2 } : {}),
+      locality: address.city,
+      administrative_district_level_1: address.state,
+      postal_code: address.zip,
+      country: 'US',
+      first_name: nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : nameParts[0],
+      ...(nameParts.length > 1 ? { last_name: nameParts[nameParts.length - 1] } : {}),
+    } } } : {}),
   });
 
   if (linkRes.errors) {
@@ -855,6 +886,7 @@ async function logOnlineOrder(order) {
   for (const li of lineItems) {
     const qty = Math.max(1, parseInt(li.quantity, 10) || 1);
     const unitCents = li.base_price_money?.amount || 0;
+    const lineTaxCents = li.total_tax_money?.amount || 0;   // Kansas tax on KS-shipped orders (Dec 6 2026); 0 otherwise
     const size = regSizeOf(li.variation_name, unitCents);
     const itemId = itemIdByVar[li.catalog_object_id];
     const painting = (itemId && idx.bySquare[itemId]) || idx.byTitle[regNormTitle(li.name)];
@@ -867,6 +899,8 @@ async function logOnlineOrder(order) {
         type: size,
         channel: 'online',
         price: unitCents / 100,
+        // Split the line's tax across its units; the last unit takes the leftover cent so the rows add up to Square's figure
+        ...(lineTaxCents ? { tax: (u === qty - 1 ? lineTaxCents - Math.floor(lineTaxCents / qty) * (qty - 1) : Math.floor(lineTaxCents / qty)) / 100 } : {}),
         squareTxn: orderId,
         // Ship-to state, kept separate from `state` (which means the fair's state for fair sales)
         ...(shipState ? { shipState } : {}),

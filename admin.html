@@ -2615,7 +2615,7 @@ function renderTaxCollected() {
     if ((from && d < from) || (to && d > to)) continue;
     const t = Number(s.tax) || 0;
     total += t; n++;
-    const k = s.state || 'No state';
+    const k = s.state || s.shipState || 'No state';   // online rows carry the ship-to state (Dec 6 2026)
     byState[k] = (byState[k] || 0) + t;
   }
   val.textContent = '$' + total.toFixed(2);

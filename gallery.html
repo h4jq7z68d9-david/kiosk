@@ -217,7 +217,7 @@ a { color: inherit; text-decoration: none; }
 /* CART MODAL */
 #cart-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,0.88); backdrop-filter: blur(6px); visibility: hidden; opacity: 0; transition: opacity 0.25s, visibility 0s linear 0.25s; display: flex; align-items: center; justify-content: center; padding: 24px; }
 #cart-overlay.on { visibility: visible; opacity: 1; transition: opacity 0.25s, visibility 0s; }
-#cart-sheet { background: #ffffff; border-radius: 16px; width: 100%; max-width: 520px; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 32px 100px rgba(0,0,0,0.7); }
+#cart-sheet { background: #ffffff; border-radius: 16px; width: 100%; max-width: 520px; max-height: 88vh; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 32px 100px rgba(0,0,0,0.7); }
 @media (max-width: 600px) {
   #cart-overlay { padding: 0; align-items: flex-end; }
   #cart-sheet { border-radius: 20px 20px 0 0; max-height: 90dvh; max-width: 100%; }
@@ -225,7 +225,7 @@ a { color: inherit; text-decoration: none; }
 .cart-header { display: flex; align-items: center; padding: 22px 22px 14px; flex-shrink: 0; border-bottom: 1px solid rgba(0,0,0,0.07); }
 .cart-header h2 { font-family: var(--font); font-size: 20px; font-weight: 700; color: #2b3640; flex: 1; }
 .cart-close { width: 30px; height: 30px; border-radius: 50%; background: rgba(0,0,0,0.07); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #697480; }
-.cart-items { flex: 1; overflow-y: auto; padding: 16px 22px; display: flex; flex-direction: column; gap: 12px; }
+.cart-items { flex: 0 0 auto; padding: 16px 22px; display: flex; flex-direction: column; gap: 12px; }
 .cart-items::-webkit-scrollbar { width: 0; }
 .cart-item { display: flex; align-items: center; gap: 14px; background: rgba(0,0,0,0.03); border-radius: 10px; padding: 12px; border: 1px solid rgba(0,0,0,0.06); }
 .cart-item-img { width: 56px; height: 56px; object-fit: contain; border-radius: 6px; background: #e8e4df; flex-shrink: 0; }
@@ -243,6 +243,17 @@ a { color: inherit; text-decoration: none; }
 .btn-checkout { display: block; width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 16px; text-align: center; font-family: var(--font); font-size: 15px; font-weight: 500; letter-spacing: 0.02em; cursor: pointer; transition: opacity 0.15s; }
 .btn-checkout:hover { opacity: 0.85; }
 .btn-checkout:disabled { opacity: 0.4; cursor: default; }
+.ship { display: flex; flex-direction: column; gap: 8px; }
+.ship-label { font-size: 13px; font-weight: 500; letter-spacing: 0.08em; color: #697480; }
+.ship input, .ship select { width: 100%; font-family: var(--font); font-size: 15px; font-weight: 300; color: #2b3640; background: #fff; border: 1px solid #cfd6dd; border-radius: 8px; padding: 10px 12px; }
+.ship input:focus, .ship select:focus { outline: none; border-color: var(--accent); }
+.ship-row { display: flex; gap: 8px; }
+.ship-row > :first-child { flex: 1; min-width: 0; }
+.ship-row select { width: 84px; flex-shrink: 0; }
+.ship-row input[name="zip"] { width: 100px; flex-shrink: 0; }
+.ship-err { font-size: 13px; color: #a33; display: none; }
+.ship-err.on { display: block; }
+.cart-line { display: flex; justify-content: space-between; font-size: 14px; color: #697480; }
 
 /* FOOTER */
 footer { border-top: 1px solid var(--border); padding: 64px 20px 48px; }
@@ -303,6 +314,19 @@ footer { border-top: 1px solid var(--border); padding: 64px 20px 48px; }
     </div>
     <div class="cart-items" id="cart-items"></div>
     <div class="cart-footer" id="cart-footer" style="display:none">
+      <form class="ship" id="ship" autocomplete="on" onsubmit="event.preventDefault(); checkout();" oninput="shipChanged()" onchange="shipChanged()">
+        <span class="ship-label">ship to</span>
+        <input name="name" autocomplete="shipping name" placeholder="full name" required>
+        <input name="line1" autocomplete="shipping address-line1" placeholder="street address" required>
+        <input name="line2" autocomplete="shipping address-line2" placeholder="apt, suite (optional)">
+        <div class="ship-row">
+          <input name="city" autocomplete="shipping address-level2" placeholder="city" required>
+          <select name="state" autocomplete="shipping address-level1" required><option value="">state</option><option>AL</option><option>AK</option><option>AZ</option><option>AR</option><option>CA</option><option>CO</option><option>CT</option><option>DE</option><option>DC</option><option>FL</option><option>GA</option><option>HI</option><option>ID</option><option>IL</option><option>IN</option><option>IA</option><option>KS</option><option>KY</option><option>LA</option><option>ME</option><option>MD</option><option>MA</option><option>MI</option><option>MN</option><option>MS</option><option>MO</option><option>MT</option><option>NE</option><option>NV</option><option>NH</option><option>NJ</option><option>NM</option><option>NY</option><option>NC</option><option>ND</option><option>OH</option><option>OK</option><option>OR</option><option>PA</option><option>RI</option><option>SC</option><option>SD</option><option>TN</option><option>TX</option><option>UT</option><option>VT</option><option>VA</option><option>WA</option><option>WV</option><option>WI</option><option>WY</option></select>
+          <input name="zip" autocomplete="shipping postal-code" placeholder="zip" inputmode="numeric" required>
+        </div>
+        <div class="ship-err" id="ship-err"></div>
+      </form>
+      <div class="cart-line" id="cart-tax-line" style="display:none"><span>kansas sales tax 9.35%</span><span id="cart-tax">$0.00</span></div>
       <div class="cart-total">
         <span class="cart-total-label">total</span>
         <span class="cart-total-amount" id="cart-total">$0</span>
@@ -338,6 +362,42 @@ function gaEvent(name, params, done) {
   } catch {}
   if (done) setTimeout(finish, 800);
 }
+// Kansas sales tax on prints shipped to Kansas (David, Dec 6 2026). Display only: the Lambda adds Square's own
+// "Kansas" catalog tax to the order, and Square works out the amount. Keep this rate in step with that tax.
+const KS_TAX_PCT = 9.35;
+const SHIP_KEY = 'dna_ship';
+function cartSubtotal() { return cart.reduce((sum, item) => sum + item.price, 0); }
+function shipForm() { return document.getElementById('ship'); }
+function readShip() {
+  const f = shipForm(); const v = k => (f.elements[k].value || '').trim();
+  return { name: v('name'), line1: v('line1'), line2: v('line2'), city: v('city'), state: v('state'), zip: v('zip') };
+}
+function shipProblem(a) {
+  if (!a.name || !a.line1 || !a.city) return 'enter your name and street address';
+  if (!a.state) return 'choose a state';
+  if (!/^\d{5}(-\d{4})?$/.test(a.zip)) return 'enter a 5-digit zip code';
+  return '';
+}
+function money(n) { return '$' + n.toFixed(2).replace(/\.00$/, ''); }
+function shipChanged() {
+  try { sessionStorage.setItem(SHIP_KEY, JSON.stringify(readShip())); } catch {}
+  document.getElementById('ship-err').classList.remove('on');
+  renderTotals();
+}
+function renderTotals() {
+  const sub = cartSubtotal();
+  const ks = shipForm().elements.state.value === 'KS';
+  const tax = ks ? Math.round(sub * KS_TAX_PCT) / 100 : 0;
+  document.getElementById('cart-tax-line').style.display = ks ? 'flex' : 'none';
+  document.getElementById('cart-tax').textContent = '$' + tax.toFixed(2);
+  document.getElementById('cart-total').textContent = ks ? money(sub + tax) : '$' + sub;
+}
+(function restoreShip() {
+  try {
+    const a = JSON.parse(sessionStorage.getItem(SHIP_KEY) || 'null');
+    if (a) for (const k of Object.keys(a)) if (shipForm().elements[k]) shipForm().elements[k].value = a[k];
+  } catch {}
+})();
 function gaItems(lines) {
   return lines.map(item => ({ item_id: item.id, item_name: item.title, item_variant: item.variationName, item_category: 'print', price: item.price, quantity: 1 }));
 }
@@ -521,7 +581,7 @@ function fillPrintInfo(p, info) {
   info.appendChild(el('div', 'ac-note', 'giclée print, signed and dated, matted and ready to frame.'));
   const add = el('button', 'ac-btn', 'add to cart');
   add.type = 'button';
-  add.onclick = addToCart;
+  add.onclick = () => addToCart(info);
   info.appendChild(add);
 
   const foot = el('div', 'ac-foot');
@@ -542,7 +602,7 @@ if (window.ArtCard) ArtCard.init({
   onOpen: p => { if (p && p.id) pintrk('track', 'pagevisit', { product_id: p.id, click_id: getEpik() }); },
 });
 
-function addToCart() {
+function addToCart(info) {
   const p = ArtCard.current();
   if (!p) return;
   if (!curVariationId) { toast('choose a size first'); return; }
@@ -559,8 +619,25 @@ function addToCart() {
   });
   saveCart();
   updateCartCount();
-  closeDetail();
-  toast(p.title + ' added to cart');
+  // Confirm in place (David, Dec 6 2026): the painting stays in view; checkout opens the cart, continue shopping closes the card.
+  if (info) {
+    const el = ArtCard.el;
+    const pick = parseVariationName(variation.name);
+    info.innerHTML = '';
+    info.appendChild(el('div', 'ac-title', 'added to cart'));
+    info.appendChild(el('div', 'ac-facts', [p.title, pick ? pick.print + ' matted to ' + pick.mat : variation.name, '$' + curVariationPrice].join(' · ')));
+    const go = el('button', 'ac-btn', 'checkout');
+    go.type = 'button';
+    go.onclick = () => { closeDetail(); openCart(); };
+    info.appendChild(go);
+    const more = el('button', 'ac-btn2', 'continue shopping');
+    more.type = 'button';
+    more.onclick = closeDetail;
+    info.appendChild(more);
+  } else {
+    closeDetail();
+    toast(p.title + ' added to cart');
+  }
   gaEvent('add_to_cart', { currency: 'USD', value: curVariationPrice, items: gaItems([cart[cart.length - 1]]) });
   pintrk('track', 'addtocart', {
     product_id:       p.id,
@@ -606,8 +683,7 @@ function renderCart() {
       <button class="cart-item-remove" onclick="removeFromCart(${i})">✕</button>
     </div>
   `).join('');
-  const total = cart.reduce((sum, item) => sum + item.price, 0);
-  document.getElementById('cart-total').textContent = '$' + total;
+  renderTotals();
 }
 
 function removeFromCart(idx) {
@@ -640,6 +716,13 @@ function refreshCartFromCatalog() {
 
 async function checkout() {
   if (!cart.length) return;
+  const address = readShip();
+  const problem = shipProblem(address);
+  if (problem) {
+    const e = document.getElementById('ship-err');
+    e.textContent = problem; e.classList.add('on');
+    return;
+  }
   const btn = document.getElementById('btn-checkout');
   btn.disabled = true;
   btn.textContent = 'one moment…';
@@ -653,10 +736,17 @@ async function checkout() {
           item_id:      item.id,
           title:        item.title,
           price:        item.price,
-        }))
+        })),
+        address,
       }),
     });
     const data = await r.json();
+    if (!r.ok && data.error) {
+      const e = document.getElementById('ship-err');
+      e.textContent = String(data.error).toLowerCase(); e.classList.add('on');
+      btn.disabled = false; btn.textContent = 'checkout';
+      return;
+    }
     if (data.checkout_url) {
       const total = cart.reduce((sum, item) => sum + item.price, 0);
       pintrk('track', 'checkout', {

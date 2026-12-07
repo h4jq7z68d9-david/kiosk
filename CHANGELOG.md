@@ -10,7 +10,11 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 - index.mjs: the `original` Etsy draft task now sets Surface (stretched canvas), Framing (framed), Width and Height (canvas inches) and Depth 2.25 in; Mat included skipped. Failures are reported in the result, not thrown. IDs and names checked against Etsy's Acrylic category (taxonomy task).
 - Lambda tests: the Etsy stub now keeps a PATCHed state (like Etsy); new checks for the read-only re-check and the five attributes. 655 pass.
 - Square SEO descriptions (David approved): Outside of Town now says acrylic; Apparition no longer calls itself "Dirt Road". All 53 items read; no other medium mismatch.
-- KS sales tax: David confirmed tax applies only to prints shipped to Kansas, and none have been so far; approach for future KS shipments proposed (Pending).
+- KS sales tax: tax applies to prints shipped to Kansas (David). Square shows two earlier KS-shipped orders with $0 tax (Sep 12 and Oct 21 2026, Prairie Village, $40 each before shipping).
+- Cart (David, Dec 6 2026): the cart now has ship-to fields (name, street, apt, city, state dropdown, zip) under the items, a "kansas sales tax 9.35%" line when the state is KS, and the total with tax. `/checkout` takes the address, prefills it on Square's page (`pre_populated_data.buyer_address`), and for KS adds Square's own "Kansas" catalog tax (`UFSO5WECEV7ERDZK3W2R2S2G`, ORDER scope). Without an address (legacy shop.html) nothing changes; a bad address gets a 400 and no Square call. Address kept in sessionStorage only. Shipping stays Square's $8 non-taxable flat-rate charge.
+- Add to cart (David): the print card's info side changes to "added to cart" with checkout (opens the cart) and continue shopping, instead of closing at once.
+- Cart sheet scrolls as one piece at every size, so the checkout button stays reachable with several prints and the address fields.
+- Online sale sync: rows now carry `tax` from Square's line tax (split across units); admin's taxes-collected report groups online rows by ship-to state.
 
 ### Completed This Session (Dec 6 2026, GA4 sales tracking)
 

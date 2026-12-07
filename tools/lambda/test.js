@@ -166,6 +166,30 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
   // Quantity on /cart expands to one line item per unit.
   { const b = square.at(-1) ? JSON.parse(square.at(-1).body) : null; check(b?.order?.line_items?.length === 2, `/cart qty 2: ${b?.order?.line_items?.length} line items, expected 2`); }
 
+  // ── 3b. ship-to address (Dec 6 2026): prefilled on Square's page; Kansas gets Square's catalog Kansas tax ──
+  {
+    const post = async (address) => {
+      square.length = 0; stubs.reset();
+      const r = await call('POST', '/checkout', { body: { items: [{ variation_id: 'VAR1' }], address } });
+      const s = square.find((x) => x.method === 'POST' && x.path === '/v2/online-checkout/payment-links');
+      return { r, b: s ? JSON.parse(s.body) : null };
+    };
+    const ks = await post({ name: 'Ann Q Buyer', line1: '1 Main St', line2: 'Apt 2', city: 'Lawrence', state: 'ks', zip: '66044' });
+    check(ks.r.statusCode === 200 && ks.b?.order?.taxes?.length === 1 && ks.b.order.taxes[0].catalog_object_id === 'UFSO5WECEV7ERDZK3W2R2S2G' && ks.b.order.taxes[0].scope === 'ORDER',
+      `checkout KS: expected the Kansas catalog tax on the order, got ${JSON.stringify(ks.b?.order?.taxes)}`);
+    const ba = ks.b?.pre_populated_data?.buyer_address || {};
+    check(ba.address_line_1 === '1 Main St' && ba.address_line_2 === 'Apt 2' && ba.locality === 'Lawrence' && ba.administrative_district_level_1 === 'KS' && ba.postal_code === '66044' && ba.country === 'US' && ba.first_name === 'Ann Q' && ba.last_name === 'Buyer',
+      `checkout KS: address not prefilled as sent: ${JSON.stringify(ba)}`);
+    check(ks.b?.order?.location_id === ENV.SQUARE_LOC, 'checkout KS: must stay on the Kansas location');
+    const mo = await post({ name: 'Bo', line1: '2 Elm', city: 'Kansas City', state: 'MO', zip: '64111-1234' });
+    check(mo.r.statusCode === 200 && !mo.b?.order?.taxes && mo.b?.pre_populated_data?.buyer_address?.administrative_district_level_1 === 'MO' && mo.b.pre_populated_data.buyer_address.first_name === 'Bo',
+      `checkout MO: no tax, address prefilled: ${JSON.stringify(mo.b)}`);
+    const none = await post(undefined);
+    check(none.r.statusCode === 200 && !none.b?.order?.taxes && !none.b?.pre_populated_data, 'checkout without an address (legacy shop page): no tax, no prefill');
+    const bad = await post({ name: 'X', line1: '3 Oak', city: 'Topeka', state: 'KS', zip: '6604' });
+    check(bad.r.statusCode === 400 && !bad.b, `checkout with a bad zip: expected 400 and no Square call, got ${bad.r.statusCode}`);
+  }
+
   // ── 4. gallery sale → dna-gallery-stock only; fair sale → dna-paintings only ──
   {
     stubs.reset();
