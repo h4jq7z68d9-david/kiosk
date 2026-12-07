@@ -327,7 +327,7 @@ footer { border-top: 1px solid var(--border); padding: 64px 20px 48px; }
         <div class="ship-err" id="ship-err"></div>
       </form>
       <div class="cart-line" id="cart-ship-line"><span>shipping (usps)</span><span id="cart-ship">enter zip</span></div>
-      <div class="cart-line" id="cart-tax-line" style="display:none"><span>kansas sales tax 9.35%</span><span id="cart-tax">$0.00</span></div>
+      <div class="cart-line" id="cart-tax-line" style="display:none"><span id="cart-tax-label">kansas sales tax</span><span id="cart-tax">$0.00</span></div>
       <div class="cart-total">
         <span class="cart-total-label">total</span>
         <span class="cart-total-amount" id="cart-total">$0</span>
@@ -389,12 +389,13 @@ function renderTotals() {
   const sub = cartSubtotal();
   const a = readShip();
   const shipEl = document.getElementById('cart-ship'), taxLine = document.getElementById('cart-tax-line');
-  const key = JSON.stringify([cart.map(i => i.variationId), a.zip, a.state]);
+  const key = JSON.stringify([cart.map(i => i.variationId), a.zip, a.state, a.state === 'KS' ? a.city.toLowerCase() : '']);
   const okZip = /^\d{5}(-\d{4})?$/.test(a.zip);
   if (lastQuote && lastQuote.key === key) {
     shipEl.textContent = cents$(lastQuote.shipping);
     taxLine.style.display = lastQuote.tax ? 'flex' : 'none';
     document.getElementById('cart-tax').textContent = cents$(lastQuote.tax);
+    document.getElementById('cart-tax-label').textContent = 'kansas sales tax' + (lastQuote.taxRate ? ' ' + lastQuote.taxRate + '%' : '');
     document.getElementById('cart-total').textContent = cents$(lastQuote.total);
     return;
   }
@@ -407,7 +408,7 @@ function renderTotals() {
   quoteT = setTimeout(async () => {
     try {
       const r = await fetch(LAMBDA + '/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: cart.map(i => ({ variation_id: i.variationId })), zip: a.zip, state: a.state }) });
+        body: JSON.stringify({ items: cart.map(i => ({ variation_id: i.variationId })), zip: a.zip, state: a.state, city: a.city }) });
       const q = await r.json();
       if (seq !== quoteSeq || !r.ok) { if (seq === quoteSeq) shipEl.textContent = 'at checkout'; return; }
       lastQuote = { key, ...q };

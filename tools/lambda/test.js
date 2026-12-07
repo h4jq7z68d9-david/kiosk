@@ -182,8 +182,8 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
       return { r, b: s ? JSON.parse(s.body) : null };
     };
     const ks = await post({ name: 'Ann Q Buyer', line1: '1 Main St', line2: 'Apt 2', city: 'Lawrence', state: 'ks', zip: '66044' });
-    check(ks.r.statusCode === 200 && ks.b?.order?.taxes?.length === 1 && ks.b.order.taxes[0].catalog_object_id === 'UFSO5WECEV7ERDZK3W2R2S2G' && ks.b.order.taxes[0].scope === 'ORDER',
-      `checkout KS: expected the Kansas catalog tax on the order, got ${JSON.stringify(ks.b?.order?.taxes)}`);
+    check(ks.r.statusCode === 200 && ks.b?.order?.taxes?.length === 1 && ks.b.order.taxes[0].percentage === '9.35' && ks.b.order.taxes[0].scope === 'ORDER',
+      `checkout KS (Lawrence 66044): expected 9.35% order tax, got ${JSON.stringify(ks.b?.order?.taxes)}`);
     const ba = ks.b?.pre_populated_data?.buyer_address || {};
     check(ba.address_line_1 === '1 Main St' && ba.address_line_2 === 'Apt 2' && ba.locality === 'Lawrence' && ba.administrative_district_level_1 === 'KS' && ba.postal_code === '66044' && ba.country === 'US' && ba.first_name === 'Ann Q' && ba.last_name === 'Buyer',
       `checkout KS: address not prefilled as sent: ${JSON.stringify(ba)}`);
@@ -199,11 +199,17 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
 
   // ── 3c. USPS shipping by zone and weight (Dec 6 2026) ──
   {
-    const q = async (items, zip, state) => { square.length = 0; return call('POST', '/quote', { body: { items: items.map((v) => ({ variation_id: v })), zip, state } }); };
-    let r = await q(['VSM'], '66044', 'KS');   // 4 oz, zone 1 (660-662 → zone 1), $8.40; tax 9.35% of $25 = 234
+    const q = async (items, zip, state, city) => { square.length = 0; return call('POST', '/quote', { body: { items: items.map((v) => ({ variation_id: v })), zip, state, city } }); };
+    let r = await q(['VSM'], '66044', 'KS', 'Lawrence');   // 4 oz, zone 1, $8.40; Lawrence 9.35% of $25 = 234
     let b = JSON.parse(r.body);
-    check(r.statusCode === 200 && b.weightOz === 4 && b.zone === 1 && b.shipping === 840 && b.tax === 234 && b.subtotal === 2500 && b.total === 3574,
-      `quote small to 66044 KS: ${r.body}`);
+    check(r.statusCode === 200 && b.weightOz === 4 && b.zone === 1 && b.shipping === 840 && b.tax === 234 && b.taxRate === '9.35' && b.subtotal === 2500 && b.total === 3574,
+      `quote small to Lawrence 66044 KS: ${r.body}`);
+    // destination rates from the KDOR table (Oct 1 2026)
+    check(JSON.parse((await q(['VLG'], '66205', 'KS', 'Roeland Park')).body).taxRate === '9.475', 'quote: Roeland Park must be 9.475%');
+    check(JSON.parse((await q(['VLG'], '66208', 'KS', 'prairie village')).body).taxRate === '8.975', 'quote: Prairie Village 66208 must be 8.975%');
+    check(JSON.parse((await q(['VLG'], '66213', 'KS', 'Overland Park')).body).taxRate === '9.35', 'quote: Overland Park must be 9.35%');
+    check(JSON.parse((await q(['VLG'], '66205', 'KS', 'Nowhere')).body).taxRate === '9.975', 'quote: unknown city in 66205 takes the ZIP highest (Fairway 9.975%)');
+    check(JSON.parse((await q(['VLG'], '64111', 'MO', 'Kansas City')).body).tax === 0, 'quote: Missouri address has no tax');
     r = await q(['VSM', 'VLG'], '90210', 'CA');   // 2 + 3 + 6 = 11 oz → 12 oz row, zone 6 → $12.10; no tax
     b = JSON.parse(r.body);
     check(b.weightOz === 11 && b.zone === 6 && b.shipping === 1210 && b.tax === 0 && b.total === 6500 + 1210, `quote small+large to 90210: ${r.body}`);
