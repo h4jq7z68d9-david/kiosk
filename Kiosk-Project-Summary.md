@@ -447,7 +447,6 @@ David photographs prints and framed originals and weighs packages in one go; the
 
 ### From November 29 2026 (Etsy connect)
 
-- [ ] **David: delete `For Printing/_to_delete/`** in iCloud (temporary 4000 px JPEGs used for the videos).
 - [x] **Cross-post to the Facebook Page and Threads: live Dec 6 2026.** Facebook Page "David Nicholson, Art" comes with the Instagram login (configuration 1164631086325875 now has the Pages asset and pages_show_list / pages_manage_posts / pages_read_engagement; no publish_video offered, so a Reel may fall back or fail: watch the first video run). Threads connected as @dave_nichol_son (connect from a Mac browser; on iPad Safari the sign-in hands off to the Threads app and never returns). Threads text drops the hashtag line, topic tag #kcart (David). Claude checks all three after the Tue Dec 8 11:00 run.
 - [ ] **Later (Claude):** Saatchi details, sold-original alert. (Pinterest automation dropped by David, Dec 1 2026.)
 
