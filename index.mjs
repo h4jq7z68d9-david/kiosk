@@ -3496,6 +3496,8 @@ async function fbGraph(path, opts) {
 // Drafts are rows `ad_<id>` in dna-instagram, written by Claude (status 'draft'). Nothing reaches Meta until David
 // presses "Approve and launch" in admin; launch builds campaign → ad set → creative → ad, all PAUSED, then turns the
 // campaign on last, so a failure part-way never leaves anything spending (the half-built campaign is deleted).
+// A draft with `cards` [{ title, imgUrl, link, headline }] (2–10) launches as one carousel ad, in that order
+// (multi_share_optimized false, so Meta keeps the order); Edit can drop cards (`keep` = indexes) but not add them.
 // Settings row `ads_settings`: { adAccountId: 'act_…', monthlyLimit } (limit is display only; Meta enforces it).
 // Token: the `tokens` row's user token, which carries ads_management + ads_read since the Dec 7 2026 reconnect.
 async function adGraph(path, opts) {
@@ -3521,6 +3523,7 @@ const adPublic = (it) => ({
   id: it.id, status: it.status, title: it.title || '', imgUrl: it.imgUrl, link: it.link, primaryText: it.primaryText || '',
   headline: it.headline || '', placements: it.placements || 'instagram', audience: it.audience || '',
   dailyBudget: Number(it.dailyBudget) || 0, days: Number(it.days) || 0, campaignId: it.campaignId || null,
+  cards: Array.isArray(it.cards) ? it.cards.map(c => ({ title: c.title || '', imgUrl: c.imgUrl, link: c.link, headline: c.headline || '' })) : null,
   launchedAt: it.launchedAt || null, error: it.error || null,
 });
 
@@ -3556,6 +3559,11 @@ async function adsEdit(id, body, cors) {
   for (const k of AD_EDITABLE) if (body?.[k] !== undefined) it[k] = (k === 'dailyBudget' || k === 'days') ? Number(body[k]) : String(body[k]).slice(0, 600);
   if (!(it.dailyBudget >= 1 && it.dailyBudget <= 50)) return err('Daily budget must be $1–$50', 400, cors);
   if (!(Number.isInteger(it.days) && it.days >= 1 && it.days <= 30)) return err('Days must be 1–30', 400, cors);
+  if (Array.isArray(body?.keep) && Array.isArray(it.cards)) {
+    const keep = [...new Set(body.keep.map(Number))].filter(i => Number.isInteger(i) && i >= 0 && i < it.cards.length).sort((a, b) => a - b);
+    if (keep.length < 2) return err('A carousel needs at least 2 paintings', 400, cors);
+    it.cards = keep.map(i => it.cards[i]);
+  }
   await igPut(it);
   return ok(adPublic(it), cors);
 }
@@ -3577,12 +3585,20 @@ async function adsLaunch(id, cors) {
   const name = `${it.title} (${id})`;
   let campaignId = null;
   try {
-    const img = await fetch(it.imgUrl);
-    if (!img.ok) throw new Error(`Could not fetch the ad image (${img.status})`);
-    const bytes = Buffer.from(await img.arrayBuffer()).toString('base64');
-    const up = await adGraph(`/${act}/adimages`, { method: 'POST', params: { bytes }, token });
-    const hash = Object.values(up.images || {})[0]?.hash;
-    if (!hash) throw new Error('Meta returned no image hash');
+    const upload = async (url) => {
+      const img = await fetch(url);
+      if (!img.ok) throw new Error(`Could not fetch the ad image ${url} (${img.status})`);
+      const bytes = Buffer.from(await img.arrayBuffer()).toString('base64');
+      const up = await adGraph(`/${act}/adimages`, { method: 'POST', params: { bytes }, token });
+      const h = Object.values(up.images || {})[0]?.hash;
+      if (!h) throw new Error('Meta returned no image hash');
+      return h;
+    };
+    const cards = Array.isArray(it.cards) ? it.cards : null;
+    if (cards && (cards.length < 2 || cards.length > 10)) throw new Error('A carousel needs 2–10 paintings');
+    const hash = cards ? null : await upload(it.imgUrl);
+    const hashes = cards ? [] : null;
+    if (cards) for (const c of cards) hashes.push(await upload(c.imgUrl));
     const c = await adGraph(`/${act}/campaigns`, { method: 'POST', token, params: {
       name, objective: 'OUTCOME_TRAFFIC', status: 'PAUSED', special_ad_categories: '[]', is_adset_budget_sharing_enabled: 'false' } });
     campaignId = c.id;
@@ -3596,7 +3612,10 @@ async function adsLaunch(id, cors) {
       start_time: start.toISOString(), end_time: end.toISOString(), targeting: JSON.stringify(targeting) } });
     const cr = await adGraph(`/${act}/adcreatives`, { method: 'POST', token, params: { name, object_story_spec: JSON.stringify({
       page_id: tok.fbPageId, instagram_user_id: tok.igUserId,
-      link_data: { image_hash: hash, link: it.link, message: it.primaryText || '', name: it.headline || '', call_to_action: { type: 'SHOP_NOW', value: { link: it.link } } } }) } });
+      link_data: cards
+        ? { link: it.link, message: it.primaryText || '', multi_share_optimized: false, multi_share_end_card: false,
+            child_attachments: cards.map((c, i) => ({ link: c.link, image_hash: hashes[i], name: c.headline || c.title || '', call_to_action: { type: 'SHOP_NOW', value: { link: c.link } } })) }
+        : { image_hash: hash, link: it.link, message: it.primaryText || '', name: it.headline || '', call_to_action: { type: 'SHOP_NOW', value: { link: it.link } } } }) } });
     await adGraph(`/${act}/ads`, { method: 'POST', token, params: { name, adset_id: s.id, creative: JSON.stringify({ creative_id: cr.id }), status: 'ACTIVE' } });
     await adGraph(`/${s.id}`, { method: 'POST', token, params: { status: 'ACTIVE' } });
     await adGraph(`/${campaignId}`, { method: 'POST', token, params: { status: 'ACTIVE' } });

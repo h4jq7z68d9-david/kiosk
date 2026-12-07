@@ -1010,6 +1010,21 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     calls.length = 0;
     const pz = await handler(event('POST', `/admin/ads/${draft.id}/pause`, A));
     check(pz.statusCode === 200 && calls.some(c => c.m === 'POST' && /\/C1$/.test(c.u) && c.body.get('status') === 'PAUSED'), 'ads: pause sets the campaign PAUSED');
+    // carousel: one ad, cards in the drafted order, Meta not allowed to reorder; Edit can drop cards but never below 2
+    const car = { id: 'ad_20261207c', status: 'draft', title: 'Prints — carousel', link: 'https://davidnicholsonart.com/gallery.html', primaryText: 'prints',
+      placements: 'instagram', dailyBudget: 5, days: 7, cards: ['a', 'b', 'c'].map(x => ({ title: x, imgUrl: draft.imgUrl, link: `https://davidnicholsonart.com/gallery.html?view=${x}` })) };
+    ig.set(car.id, JSON.parse(JSON.stringify(car)));
+    const one = await handler(event('PUT', `/admin/ads/${car.id}`, { ...A, body: { keep: [0] } }));
+    check(one.statusCode === 400 && ig.get(car.id).cards.length === 3, 'ads: a carousel must keep at least 2 cards');
+    await handler(event('PUT', `/admin/ads/${car.id}`, { ...A, body: { keep: [0, 2] } }));
+    check(ig.get(car.id).cards.map(c => c.title).join() === 'a,c', 'ads: keep must drop the removed card and keep order');
+    calls.length = 0;
+    const cl = await handler(event('POST', `/admin/ads/${car.id}/launch`, A));
+    const crb = calls.find(c => c.m === 'POST' && /adcreatives$/.test(c.u));
+    const ld = crb && JSON.parse(crb.body.get('object_story_spec')).link_data;
+    check(cl.statusCode === 200 && ld?.child_attachments?.length === 2 && ld.multi_share_optimized === false && ld.child_attachments[1].link.endsWith('view=c')
+      && calls.filter(c => /adimages$/.test(c.u)).length === 2, `ads: carousel launch ${cl.statusCode} ${JSON.stringify(ld || {}).slice(0, 160)}`);
+    ig.delete(car.id);
     for (const k of ['tokens', 'ads_settings', draft.id]) ig.delete(k);
     global.fetch = realFetch;
   }

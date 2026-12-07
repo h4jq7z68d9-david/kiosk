@@ -264,6 +264,13 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   .ad-pill { display: inline-block; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 10px; white-space: nowrap; background: var(--bg3); color: var(--ink2); margin-top: 2px; }
   .ad-pill.run { background: #e3f1e9; color: var(--green); }
   .ad-err { font-size: 12px; color: var(--red); margin-top: 4px; }
+  .ad-strip { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+  .ad-card { position: relative; width: 72px; }
+  .ad-card img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; display: block; background: var(--bg2); }
+  .ad-card span { display: block; font-size: 11px; color: var(--ink2); line-height: 1.25; margin-top: 3px; overflow-wrap: anywhere; }
+  .ad-card.off img { opacity: 0.3; }
+  .ad-card.off span { text-decoration: line-through; color: var(--ink3); }
+  .ad-card button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 11px; border: 1px solid var(--border-mid); background: white; color: var(--ink2); font-size: 13px; line-height: 1; cursor: pointer; padding: 0; }
   @media (max-width: 600px) {
     .ad-cap, .ad-draft, .ad-row { padding-left: 14px; padding-right: 14px; }
     .ad-row { grid-template-columns: 44px 1fr auto auto; }
@@ -2082,10 +2089,23 @@ async function igRemove(id) {
 // ═══════════════════════════════════════════
 //  ADS TAB (Meta) — drafts are written by Claude; nothing spends until Approve and launch
 // ═══════════════════════════════════════════
-let adState = null, adEditing = null, adBusy = null;
+let adState = null, adEditing = null, adBusy = null, adOff = new Set();
 const adMoney = n => '$' + (Number(n) || 0).toFixed(2);
 const adWhere = p => p === 'instagram+facebook' ? 'Instagram + Facebook feed' : 'Instagram feed';
 const adTotal = d => (Number(d.dailyBudget) || 0) * (Number(d.days) || 0);
+const adThumb = d => d.imgUrl || d.cards?.[0]?.imgUrl || '';
+function adStrip(d, editing) {
+  return `<div class="ad-strip">${d.cards.map((c, i) => `<div class="ad-card${editing && adOff.has(i) ? ' off' : ''}">
+    <img src="${igEsc(c.imgUrl)}" alt="">${editing ? `<button onclick="adToggle(${i})" aria-label="${adOff.has(i) ? 'Put back' : 'Remove'}">${adOff.has(i) ? '+' : '×'}</button>` : ''}
+    <span>${igEsc(c.title)}</span></div>`).join('')}</div>`;
+}
+function adToggle(i) {
+  const d = adState.drafts.find(x => x.id === adEditing);
+  if (adOff.has(i)) adOff.delete(i);
+  else if (d.cards.length - adOff.size > 2) adOff.add(i);
+  else { alert('A carousel needs at least 2 paintings.'); return; }
+  adRender();
+}
 
 async function adLoad() {
   try { adState = await api('GET', '/ads'); adRender(); }
@@ -2107,24 +2127,25 @@ function adRender() {
   }
   document.getElementById('ad-drafts').innerHTML = s.drafts.length ? s.drafts.map(d => `
     <div class="ad-draft">
-      <img src="${igEsc(d.imgUrl)}" alt="">
+      ${d.cards ? '' : `<img src="${igEsc(d.imgUrl)}" alt="">`}
       <div class="ad-draft-main">
         <div class="ad-t">${igEsc(d.title)}</div>
-        <div class="ad-s">${adWhere(d.placements)}${d.audience ? ' · ' + igEsc(d.audience) : ''} · $${d.dailyBudget}/day for ${d.days} days (${adMoney(adTotal(d))})</div>
+        <div class="ad-s">${d.cards ? `carousel of ${d.cards.length} · ` : ''}${adWhere(d.placements)}${d.audience ? ' · ' + igEsc(d.audience) : ''} · $${d.dailyBudget}/day for ${d.days} days (${adMoney(adTotal(d))})</div>
+        ${d.cards ? adStrip(d, adEditing === d.id) : ''}
         ${adEditing === d.id ? `
         <div class="ad-edit">
           <label>ad text<textarea id="ad-e-text" rows="3" maxlength="600">${igEsc(d.primaryText)}</textarea></label>
-          <label>headline<input id="ad-e-head" maxlength="80" value="${igEsc(d.headline)}"></label>
+          ${d.cards ? '' : `<label>headline<input id="ad-e-head" maxlength="80" value="${igEsc(d.headline)}"></label>`}
           <div class="ad-nums"><label>$ per day<input id="ad-e-daily" type="number" min="1" max="50" step="1" value="${d.dailyBudget}"></label>
           <label>days<input id="ad-e-days" type="number" min="1" max="30" step="1" value="${d.days}"></label></div>
-          <div class="ad-acts"><button class="btn-primary" onclick="adSave('${igEsc(d.id)}')">Save</button><button class="btn-sm" onclick="adEditing=null;adRender()">Cancel</button></div>
+          <div class="ad-acts"><button class="btn-primary" onclick="adSave('${igEsc(d.id)}')">Save</button><button class="btn-sm" onclick="adEditing=null;adOff.clear();adRender()">Cancel</button></div>
         </div>` : `
         <div class="ad-copy">${igEsc(d.primaryText)}${d.headline ? `\n<span class="ad-s">${igEsc(d.headline)}</span>` : ''}</div>
         <div class="ad-s"><a href="${igEsc(d.link)}" target="_blank" rel="noopener" style="color:inherit">${igEsc(d.link.replace(/^https:\/\//, '').split('?')[0])}</a></div>
         ${d.error ? `<div class="ad-err">Last try failed: ${igEsc(d.error)}</div>` : ''}
         <div class="ad-acts">
           <button class="btn-primary" onclick="adLaunch('${igEsc(d.id)}')"${adBusy || !s.connected ? ' disabled' : ''}>${adBusy === d.id ? 'Launching…' : 'Approve and launch'}</button>
-          <button class="btn-sm" onclick="adEditing='${igEsc(d.id)}';adRender()"${adBusy ? ' disabled' : ''}>Edit</button>
+          <button class="btn-sm" onclick="adEditing='${igEsc(d.id)}';adOff.clear();adRender()"${adBusy ? ' disabled' : ''}>Edit</button>
           <button class="btn-sm danger" onclick="adDiscard('${igEsc(d.id)}')"${adBusy ? ' disabled' : ''}>Discard</button>
         </div>`}
       </div>
@@ -2136,7 +2157,7 @@ function adRender() {
     const btn = running ? `<button class="btn-sm" onclick="adStatus('${igEsc(c.id)}','pause')">Pause</button>`
       : paused ? `<button class="btn-sm" onclick="adStatus('${igEsc(c.id)}','resume')">Resume</button>` : '<span></span>';
     return `<div class="ad-row">
-      <img src="${igEsc(c.imgUrl)}" alt="">
+      <img src="${igEsc(adThumb(c))}" alt="">
       <div><div class="ad-n">${igEsc(c.title)}</div><span class="ad-pill${running ? ' run' : ''}">${label}</span>
         <div class="ad-s">${igDate(c.launchedAt)} · ${adMoney(adTotal(c))} budget</div>${c.error ? `<div class="ad-err">${igEsc(c.error)}</div>` : ''}</div>
       <div class="ad-m">${adMoney(c.spend)}<b>spent</b></div>
@@ -2147,9 +2168,12 @@ function adRender() {
 }
 
 async function adSave(id) {
-  const body = { primaryText: document.getElementById('ad-e-text').value, headline: document.getElementById('ad-e-head').value,
-    dailyBudget: Number(document.getElementById('ad-e-daily').value), days: Number(document.getElementById('ad-e-days').value) };
-  try { await api('PUT', '/ads/' + encodeURIComponent(id), body); adEditing = null; await adLoad(); }
+  const d = adState.drafts.find(x => x.id === id);
+  const head = document.getElementById('ad-e-head');
+  const body = { primaryText: document.getElementById('ad-e-text').value, ...(head ? { headline: head.value } : {}),
+    dailyBudget: Number(document.getElementById('ad-e-daily').value), days: Number(document.getElementById('ad-e-days').value),
+    ...(d?.cards ? { keep: d.cards.map((_, i) => i).filter(i => !adOff.has(i)) } : {}) };
+  try { await api('PUT', '/ads/' + encodeURIComponent(id), body); adEditing = null; adOff.clear(); await adLoad(); }
   catch (e) { alert('Not saved: ' + e.message); }
 }
 
