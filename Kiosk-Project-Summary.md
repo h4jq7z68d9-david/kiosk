@@ -47,7 +47,6 @@ Content rule (David, Nov 19 2026; replaces the Nov 6 rule): this project runs ev
 The site is deployed and working. Push changes to GitHub — deploy is automatic.
 **Deploy:** Push to GitHub → GitHub Actions auto-deploys to S3, deploys Lambda, and invalidates both CloudFront distributions in ~60 seconds.
 
-
 -----
 
 ## AWS Infrastructure
@@ -88,7 +87,6 @@ The site is deployed and working. Push changes to GitHub — deploy is automatic
 1. GitHub Actions deploys to S3 + invalidates both CloudFront distributions automatically
 1. Live in ~60 seconds
 
-
 -----
 
 ## GitHub Actions Auto-Deploy
@@ -102,7 +100,6 @@ Fully configured. Push any file to the repo → live in ~60 seconds.
 - Zips and deploys `index.mjs` to Lambda function `dna-kiosk`
 - Invalidates both distributions: E31J8ASEUTGXD9 and E2EJH38GWGPEPG
 - **Generate print pages step:** runs `generate-prints.js` before S3 sync — fetches catalog from Lambda API Gateway URL directly (bypasses CloudFront), writes `prints/*.html` and `hero-pool.js` locally, S3 sync picks them up
-
 
 - **Site check gate (Nov 6 2026):** `tools/site/check.js` runs first when the push touched pages, study content/generator, shared chrome, the site/Lambda tools, `index.mjs` or the workflow; it fails the deploy before upload. Pushes that only change `admin-sw.js`, images or docs skip it (see the step comment in `deploy.yml`).
 -----
@@ -135,7 +132,6 @@ Rules for pricing, tax, gallery and fair sales, new prints, Etsy and originals: 
 **Product descriptions:** All 40 prints have customer-facing product descriptions and SEO descriptions entered in Square (completed 2025-03-23). Reference file: `painting-descriptions.md` in repo.
 - **Square Payment Links**: use `checkout_options: { ask_for_shipping_address: true }`
 
-
 -----
 
 ## Pinterest
@@ -155,7 +151,6 @@ Rules for pricing, tax, gallery and fair sales, new prints, Etsy and originals: 
 - Verified Merchant Program — ✓ verified April 2026
 - 3 dead Shopify catalogs exist on Pinterest account — harmless, can’t be deleted without Shopify app
 - Share button on product modal links to `/prints/{slug}.html` — Pinterest receives correct image URL and description
-
 
 -----
 
@@ -187,7 +182,6 @@ Static HTML files generated at build time by `generate-prints.js`. One file per 
 **Slug format:** `item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')` — matches between `generate-prints.js` and `openDetail()` share button logic.
 
 **Facebook share preview:** Shows product image and title correctly. Image may appear cropped because paintings are square and Facebook link previews are landscape (1200×630). Not fixable without creating custom cropped OG images per product.
-
 
 -----
 
@@ -272,7 +266,6 @@ PASSWORD      = admin.html PIN (see AWS console) — added June 11 2026
 
 **Email sender:** All emails send as `"David Nicholson Art" <david@davidnicholsonart.com>`. Display name set in code; address set via `SES_FROM` env var.
 
-
 -----
 
 ## Google Merchant Center
@@ -289,7 +282,6 @@ PASSWORD      = admin.html PIN (see AWS console) — added June 11 2026
 - `?v=1` query string required — Google’s URL validator rejected the bare URL without it; bump to `?v=2` etc. to force a re-fetch if needed
 - Missing GTIN warnings are expected and acceptable for handmade/art items
 
-
 -----
 
 ## SES (Email)
@@ -298,7 +290,6 @@ PASSWORD      = admin.html PIN (see AWS console) — added June 11 2026
 - **Production access approved ✓** — guestbook notifications and send-link emails are live
 - Sends from `david@davidnicholsonart.com` with display name “David Nicholson Art”
 
-
 -----
 
 ## SMS — retired (June 10 2026)
@@ -306,7 +297,6 @@ PASSWORD      = admin.html PIN (see AWS console) — added June 11 2026
 The toll-free SMS plan was dropped in favor of QR + email. Toll-free verification repeatedly rejected the opt-in as “mandatory not optional” — and for a “text me this link” feature there is no flow where the visitor gets the link *without* opting in, so it could never pass cleanly. The kiosk QR (already present) plus the existing SES email link cover the same need with no carrier dependency.
 
 Cleanup completed this session: toll-free number `+18444767251` released in AWS End User Messaging SMS; Lambda SNS code removed (import, client, `sendSMS`, the `sms` branch in `/send-link`); `AmazonSNSFullAccess` detached from `dna-kiosk-role`. No SMS code or infrastructure remains.
-
 
 -----
 
@@ -320,7 +310,6 @@ Set up via iCloud+ custom domain. DNS records added to Route 53:
 
 Sends and receives from Apple Mail on all devices.
 
-
 -----
 
 ## Favicon
@@ -329,7 +318,6 @@ Sends and receives from Apple Mail on all devices.
 - Admin uses the same café icon since Dec 5 2026 (`admin-icon.png` 512, `admin-icon-192.png`, `admin-favicon96.png`, all `?v=2` in admin.html, the manifest and the SW precache). Reason: Safari on David's iPhone kept showing the old admin icon for homepage bookmarks even after clearing history (Chrome was correct), so both now match.
 - Both files in repo root, deployed to S3 via GitHub Actions
 - Tags added to all HTML files
-
 
 -----
 
@@ -347,7 +335,6 @@ Sends and receives from Apple Mail on all devices.
 - **kiosk.html** — has `noindex, nofollow` meta tag; excluded from sitemap
 - **Product image alt text** — gallery.html uses Square product description as `alt` text on all images (falls back to title if no description)
 
-
 -----
 
 ## Shopify — Cancelled
@@ -356,7 +343,6 @@ Shopify has been cancelled. All product images were already in Square — no ima
 
 - Facebook/Instagram shops reconnected to Square ✓
 - Pinterest shop reconnected via custom feed ✓
-
 
 -----
 
@@ -382,7 +368,6 @@ Page-by-page reference (what each page does, how it is built, the artist bio tex
 
 All tables: PAY_PER_REQUEST, us-east-1.
 
-
 -----
 
 ## Receipt Storage (S3 + CloudFront)
@@ -395,7 +380,6 @@ All tables: PAY_PER_REQUEST, us-east-1.
 - Pre-signed PUT URL generated by Lambda `POST /admin/expenses/receipt-url`
 - Old Hurdlr receipt links (2024–2025) point to Hurdlr’s S3 — may expire eventually
 - 2026 receipts: add manually via admin, will get proper CloudFront URLs
-
 
 -----
 
@@ -412,7 +396,6 @@ All tables: PAY_PER_REQUEST, us-east-1.
 **`lambda-deploy` user** (local seed scripts):
 
 - Inline policy covering `dna-paintings`, `dna-sales`, `dna-expenses` — CreateTable, Describe, full CRUD
-
 
 -----
 
@@ -440,7 +423,6 @@ David photographs prints and framed originals and weighs packages in one go; the
 - [ ] **New prints:** fill Square Alt Text (literal) and a visible line only if David has one (no studio-note tool, David Dec 5).
 
 - [ ] **Steering cleanup (David, Dec 6 2026): done** except confidence tags on voice calls.
-
 
 ### From December 2 2026 (AWS notice)
 
@@ -470,44 +452,12 @@ David photographs prints and framed originals and weighs packages in one go; the
 
 _David's instruction: don't track his tax filings or remind him to log sales — this list is for build/verification work only._
 
-**Sales tax (online)**
-
-- [ ] **First print price change through Settings:** after "Yes, update Square", spot-check a few prints in the Square Dashboard and on gallery.html.
-- [ ] **Re-verify the Square doc claims** from the voice session (payment links can't do destination tax; auto-apply uses the location rate). Current orders show $0 tax, so also confirm *why* the Kansas tax isn't attaching to payment-link orders — so it doesn't start charging out-of-state buyers 9.35% after a Square or settings change.
 - [ ] **USPS prices change Jan 17 2027 (Claude):** replace `USPS_GA_RETAIL` in index.mjs with the new Notice 123 Ground Advantage — Retail table, and refresh `USPS_ZONES_662` from the zone chart (updated quarterly).
 - [ ] **Kansas tax rates refresh quarterly (Claude):** KDOR publishes new 5-digit ZIP rate files for Jan 1, Apr 1, Jul 1, Oct 1 (ksrevenue.gov/5digitzip.html). Next: Jan 1 2027. Replace `KS_RATES` and `KS_RATES_EFFECTIVE` in index.mjs.
-- [ ] **Watch Square** for destination-based tax on payment links / Checkout API. Revisit this decision if it ships.
-- [ ] Invariant to keep: online checkout must never pass the Missouri location `LHXVQB0QCW9R1`.
-
-**Gallery checkout (`gallery.html` + `index.mjs`)**
-
-- [ ] **First real online order after deploy:** open admin — the green "New online sale logged" banner should appear; confirm the Sales Log row (channel Online, right size/price) and stock went down. If nothing appears, check CloudWatch for `Online order sync` lines.
-- [ ] **Refund handling:** if an online order is refunded *after* it synced, delete its sale row(s) in admin and add the stock back by hand; the sync won't re-log it. Refunds before the first sync are skipped automatically.
-- [ ] **If you ever log an online sale by hand after Sept 22, it will double up** with the synced row (different IDs). Let the sync do online sales.
 
 **Originals page (`originals.html`)**
 
-- [ ] **Correct Square Width/Height values (David).** The dropdown picks up fixes automatically. David expected 30 × 40, 30 × 30, 22 × 28, 18 × 24, 11 × 14, and one oddball. Live `/originals` (2026-09-30) has 13 sizes:
-
-  |Size   |Count|Paintings|
-  |-------|-----|---------|
-  |30 × 40|6|Beer Drinker, Evening Walkers, Blue Goose, Umbrella Reverie, Side Street Suburbs; Yellow Umbrella (40 × 30)|
-  |33 × 37|1|Fast Eddy|
-  |30 × 30|2|U.S. 380; A Walk in Blue and Green|
-  |24 × 28|1|I-35 No. 1|
-  |22 × 28|12|Junction, Outside of Town, Terminal, KS Wind Farm No. 1, KS Wind Farm No. 2, The Tuntre, Waverly Church, Wayside, Johnson Drive 6 am, Johnson Drive 6:01 am; U.S. 50 East, I-435 Exit 81 (28 × 22)|
-  |20 × 24|2|Apparition; Errands (24 × 20)|
-  |18 × 28|1|U.S. 380, TX (28 × 18)|
-  |18 × 24|9|Off Maple Street, Shuttlecock No. 4, For the Next Hour, I-35 No. 2, Two Dogs, Birdhouse X-Mas 24, On Main, Strasser Hardware, Coming Home|
-  |16 × 20|1|Suburbs|
-  |14 × 18|3|Santa Fe Trail; Sunflower No. 1; Sunflower No. 2|
-  |16 × 16|1|Historic Marker, Eve Ball|
-  |11 × 14|1|Old Mission United|
-  |12 × 12|1|Resurrection Lilies|
-
-  Either some Square Width/Height values are wrong (fix in Square), or the dropdown lists every size present. Decide before building. Generating the list from the data would keep it correct as paintings sell.
-- [ ] **On an iPhone, check the color wheel pop-up from the menu bubble (Oct 31 2026), on a shop page and a study page:** drops down from the top, every control responds to one tap (especially "+ Mix" and the sliders), Back and Close return to the same lesson.
-- [ ] **Admin dimensions for Alley, Western Auto / Commuter / Fast Eddy** — fix in admin to match Square (16 × 20, 30 × 30, 37 × 33) if they're wrong there; originals.html reads Square, admin inventory reads `dna-paintings`.
+- [ ] **Confirm the unusual original sizes in Square (David; live `/originals`, Dec 6 2026):** standard sizes are 30 × 40, 30 × 30, 22 × 28 and 18 × 24. Unsold originals at other sizes: Resurrection Lilies 12 × 12, Santa Fe Trail, Burlington KS 14 × 18, Historic Marker, Eve Ball 16 × 16, Suburbs 16 × 20, Apparition and Errands 20 × 24. Fast Eddy 33 × 37 is confirmed. Sold originals don't matter.
 
 - [ ] **Move the main-site pages onto `site-tokens.css`** (David, Oct 26 2026). Today each main page carries its own `:root` colors inline; the study pages already read `site-tokens.css` (light only). Swap each page's inline token block for the shared file and check each page looks unchanged. After that, a site-wide color or font change is one edit. (Dark mode for the main site was dropped Oct 27 2026 — David changed his mind.)
 - [ ] **Move the main-site pages onto the shared top bar** (`<nav data-chrome-nav>` + `site-bar.js`), one page at a time. Index and gallery have their own bar variants (index pill + easter egg; gallery cart button opens the cart) — decide how the shared bar handles those first.
@@ -520,13 +470,11 @@ _David's instruction: don't track his tax filings or remind him to log sales —
 
 - **Newsletter + mailing list manager** — MailerLite vs. custom SES; `/unsubscribe` endpoint; low priority
 
-
 -----
 
 ## Cloudflare Note
 
 `davidnicholsonllc.com` was previously on Cloudflare. Cloudflare injects email obfuscation scripts. Workaround: all mailto links use split-string JS (`'mai'+'lto:...'`). **Do not use plain `href="mailto:..."` links anywhere.**
-
 
 -----
 
@@ -543,7 +491,6 @@ _David's instruction: don't track his tax filings or remind him to log sales —
 1. Opens full-screen as “DNA Admin” with orange DN icon
 1. Launches directly to Expenses & Mileage tab — tap + Add Expense to log immediately
 1. Full admin (all tabs) always available by opening admin.html in Safari directly
-
 
 -----
 

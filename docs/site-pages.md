@@ -258,3 +258,9 @@ An earlier "always draw from the largest remaining group" greedy was tried and *
 
 
 -----
+
+## Online sales sync — standing notes (moved from Pending, Dec 6 2026)
+
+- **Refund handling:** if an online order is refunded *after* it synced, delete its sale row(s) in admin and add the stock back by hand; the sync won't re-log it. Refunds before the first sync are skipped automatically.
+- **If you ever log an online sale by hand after Sept 22, it will double up** with the synced row (different IDs). Let the sync do online sales.
+- Online checkout always uses the Kansas location; the Missouri location `LHXVQB0QCW9R1` is never passed (enforced in index.mjs and the Lambda tests; also in `dna-catalog-and-sales`).
