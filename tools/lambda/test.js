@@ -26,6 +26,11 @@ const ENV = {
 };
 Object.assign(process.env, ENV);
 
+// Variations the fake catalog knows (batch-retrieve), for shipping and /quote
+const SQ_VARIATIONS = {
+  VSM: { name: '5 x 7 Matted to 8 x 10', price_money: { amount: 2500, currency: 'USD' } },
+  VLG: { name: '9 x 12 Matted to 12 x 16', price_money: { amount: 4000, currency: 'USD' } },
+};
 // ── fake Square: records every request, answers with a payment link ──
 const square = [];
 https.request = (opts, cb) => {
@@ -37,7 +42,9 @@ https.request = (opts, cb) => {
     end() {
       const res = { statusCode: 200, headers: {}, _h: {}, on(ev, fn) { this._h[ev] = fn; } };
       cb(res);
-      const reply = JSON.stringify({ payment_link: { url: 'https://square.link/u/test' }, related_resources: { orders: [{ id: 'ord1', location_id: opts.method === 'POST' ? JSON.parse(rec.body || '{}').order?.location_id : undefined }] } });
+      const reply = opts.path === '/v2/catalog/batch-retrieve'
+        ? JSON.stringify({ objects: (JSON.parse(rec.body || '{}').object_ids || []).filter((id) => SQ_VARIATIONS[id]).map((id) => ({ type: 'ITEM_VARIATION', id, item_variation_data: SQ_VARIATIONS[id] })) })
+        : JSON.stringify({ payment_link: { url: 'https://square.link/u/test' }, related_resources: { orders: [{ id: 'ord1', location_id: opts.method === 'POST' ? JSON.parse(rec.body || '{}').order?.location_id : undefined }] } });
       setImmediate(() => { res._h.data?.(reply); res._h.end?.(); });
     },
   };
@@ -188,6 +195,34 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(none.r.statusCode === 200 && !none.b?.order?.taxes && !none.b?.pre_populated_data, 'checkout without an address (legacy shop page): no tax, no prefill');
     const bad = await post({ name: 'X', line1: '3 Oak', city: 'Topeka', state: 'KS', zip: '6604' });
     check(bad.r.statusCode === 400 && !bad.b, `checkout with a bad zip: expected 400 and no Square call, got ${bad.r.statusCode}`);
+  }
+
+  // ── 3c. USPS shipping by zone and weight (Dec 6 2026) ──
+  {
+    const q = async (items, zip, state) => { square.length = 0; return call('POST', '/quote', { body: { items: items.map((v) => ({ variation_id: v })), zip, state } }); };
+    let r = await q(['VSM'], '66044', 'KS');   // 4 oz, zone 1 (660-662 → zone 1), $8.40; tax 9.35% of $25 = 234
+    let b = JSON.parse(r.body);
+    check(r.statusCode === 200 && b.weightOz === 4 && b.zone === 1 && b.shipping === 840 && b.tax === 234 && b.subtotal === 2500 && b.total === 3574,
+      `quote small to 66044 KS: ${r.body}`);
+    r = await q(['VSM', 'VLG'], '90210', 'CA');   // 2 + 3 + 6 = 11 oz → 12 oz row, zone 6 → $12.10; no tax
+    b = JSON.parse(r.body);
+    check(b.weightOz === 11 && b.zone === 6 && b.shipping === 1210 && b.tax === 0 && b.total === 6500 + 1210, `quote small+large to 90210: ${r.body}`);
+    r = await q(['VLG', 'VLG', 'VLG'], '99501', 'AK');   // 2 + 18 = 20 oz → 2 lb row, zone 8 → $19.80
+    b = JSON.parse(r.body);
+    check(b.weightOz === 20 && b.zone === 8 && b.shipping === 1980, `quote 3 large to 99501: ${r.body}`);
+    r = await q(['VLG'], '213', 'MD');
+    check(r.statusCode === 400, 'quote with a bad zip must be refused');
+    check(JSON.parse((await q(['VLG'], '21301', 'MD')).body).zone === 8, 'quote: an unassigned prefix (213) is charged as zone 8');
+    square.length = 0; stubs.reset();
+    r = await call('POST', '/checkout', { body: { items: [{ variation_id: 'VLG' }], address: { name: 'Cy D', line1: '9 Pine', city: 'Denver', state: 'CO', zip: '80202' } } });
+    const link = square.find((x) => x.path === '/v2/online-checkout/payment-links');
+    const fee = link && JSON.parse(link.body).checkout_options?.shipping_fee;
+    check(r.statusCode === 200 && fee?.charge?.amount === 880 && fee.charge.currency === 'USD',   // 8 oz, 802 → zone 4, $8.80
+      `checkout to 80202: shipping_fee must be $8.80, got ${JSON.stringify(fee)}`);
+    square.length = 0; stubs.reset();
+    await call('POST', '/checkout', { body: { items: [{ variation_id: 'VLG' }] } });
+    const legacy = square.find((x) => x.path === '/v2/online-checkout/payment-links');
+    check(legacy && !JSON.parse(legacy.body).checkout_options?.shipping_fee, 'checkout without an address: no shipping_fee (Square flat rate as before)');
   }
 
   // ── 4. gallery sale → dna-gallery-stock only; fair sale → dna-paintings only ──

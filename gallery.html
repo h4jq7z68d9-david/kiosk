@@ -326,6 +326,7 @@ footer { border-top: 1px solid var(--border); padding: 64px 20px 48px; }
         </div>
         <div class="ship-err" id="ship-err"></div>
       </form>
+      <div class="cart-line" id="cart-ship-line"><span>shipping (usps)</span><span id="cart-ship">enter zip</span></div>
       <div class="cart-line" id="cart-tax-line" style="display:none"><span>kansas sales tax 9.35%</span><span id="cart-tax">$0.00</span></div>
       <div class="cart-total">
         <span class="cart-total-label">total</span>
@@ -362,9 +363,8 @@ function gaEvent(name, params, done) {
   } catch {}
   if (done) setTimeout(finish, 800);
 }
-// Kansas sales tax on prints shipped to Kansas (David, Dec 6 2026). Display only: the Lambda adds Square's own
-// "Kansas" catalog tax to the order, and Square works out the amount. Keep this rate in step with that tax.
-const KS_TAX_PCT = 9.35;
+// Shipping (USPS by zone) and Kansas sales tax come from the Lambda's /quote, priced from Square, so the cart shows what
+// checkout will charge (David, Dec 6 2026). Nothing here sets a price: /checkout works it out again.
 const SHIP_KEY = 'dna_ship';
 function cartSubtotal() { return cart.reduce((sum, item) => sum + item.price, 0); }
 function shipForm() { return document.getElementById('ship'); }
@@ -378,7 +378,8 @@ function shipProblem(a) {
   if (!/^\d{5}(-\d{4})?$/.test(a.zip)) return 'enter a 5-digit zip code';
   return '';
 }
-function money(n) { return '$' + n.toFixed(2).replace(/\.00$/, ''); }
+function cents$(c) { return '$' + (c / 100).toFixed(2); }
+let quoteT, quoteSeq = 0, lastQuote = null;
 function shipChanged() {
   try { sessionStorage.setItem(SHIP_KEY, JSON.stringify(readShip())); } catch {}
   document.getElementById('ship-err').classList.remove('on');
@@ -386,11 +387,33 @@ function shipChanged() {
 }
 function renderTotals() {
   const sub = cartSubtotal();
-  const ks = shipForm().elements.state.value === 'KS';
-  const tax = ks ? Math.round(sub * KS_TAX_PCT) / 100 : 0;
-  document.getElementById('cart-tax-line').style.display = ks ? 'flex' : 'none';
-  document.getElementById('cart-tax').textContent = '$' + tax.toFixed(2);
-  document.getElementById('cart-total').textContent = ks ? money(sub + tax) : '$' + sub;
+  const a = readShip();
+  const shipEl = document.getElementById('cart-ship'), taxLine = document.getElementById('cart-tax-line');
+  const key = JSON.stringify([cart.map(i => i.variationId), a.zip, a.state]);
+  const okZip = /^\d{5}(-\d{4})?$/.test(a.zip);
+  if (lastQuote && lastQuote.key === key) {
+    shipEl.textContent = cents$(lastQuote.shipping);
+    taxLine.style.display = lastQuote.tax ? 'flex' : 'none';
+    document.getElementById('cart-tax').textContent = cents$(lastQuote.tax);
+    document.getElementById('cart-total').textContent = cents$(lastQuote.total);
+    return;
+  }
+  taxLine.style.display = 'none';
+  document.getElementById('cart-total').textContent = '$' + sub;
+  shipEl.textContent = okZip ? '…' : 'enter zip';
+  clearTimeout(quoteT);
+  if (!okZip || !cart.length) return;
+  const seq = ++quoteSeq;
+  quoteT = setTimeout(async () => {
+    try {
+      const r = await fetch(LAMBDA + '/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: cart.map(i => ({ variation_id: i.variationId })), zip: a.zip, state: a.state }) });
+      const q = await r.json();
+      if (seq !== quoteSeq || !r.ok) { if (seq === quoteSeq) shipEl.textContent = 'at checkout'; return; }
+      lastQuote = { key, ...q };
+      renderTotals();
+    } catch { if (seq === quoteSeq) shipEl.textContent = 'at checkout'; }
+  }, 350);
 }
 (function restoreShip() {
   try {

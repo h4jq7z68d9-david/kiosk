@@ -784,6 +784,62 @@ async function guestbook(body) {
   return ok({ received: true });
 }
 
+// ── Print shipping: USPS Ground Advantage, retail (post office counter) prices by zone (David, Dec 6 2026) ──
+// Every order ships in one package: the large mailer if it holds any large print, else the small one. Weight =
+// package + each print (David: small mailer 1 oz, small print 3 oz; large mailer 2 oz, large print 6 oz).
+// Zones: USPS Domestic Zone Chart for origin 662 (ships from 66205), effective Dec 1 2026; a prefix the chart leaves out
+// (unassigned) is charged as zone 8. Prices: Notice 123, USPS Ground Advantage — Retail, effective Oct 4 2026.
+// USPS changes prices Jan 17 2027 (and zones quarterly): replace USPS_ZONES_662 and USPS_GA_RETAIL then.
+const SHIP_PRINT_OZ = { small: 3, large: 6 };
+const SHIP_PACKAGE_OZ = { small: 1, large: 2 };
+const USPS_ZONES_662 = '005=6 006-009=8 010-045=6 046-047=7 048-089=6 090-099=6 100-130=6 131=5 132-139=6 140-179=5 180-185=6 186=5 187=6 188=5 189-199=6 200-212=5 214-215=5 216=6 217=5 218-219=6 220-232=5 233=6 234=5 235=6 236=5 237=6 238-268=5 270-278=5 279=6 280-284=5 285=6 286-306=5 307=4 308-326=5 327-342=6 344=5 346-347=6 349=6 350-352=4 354-359=4 360-368=5 369-372=4 373=5 374-375=4 376-379=5 380-393=4 394-395=5 396-397=4 398-399=5 400-407=4 408-409=5 410=4 411-418=5 420-427=4 430-434=5 435=4 436-449=5 450-455=4 456-457=5 458-479=4 480-487=5 488-495=4 496-499=5 500-507=3 508=2 509-511=3 512=4 513-515=3 516=2 520-521=4 522-528=3 530-532=4 534-535=4 537-551=4 553-555=4 556=5 557-565=4 566-567=5 570-577=4 580-581=4 582-583=5 584=4 585-588=5 590-593=5 594=6 595-596=5 597-599=6 600-611=4 612=3 613=4 614-616=3 617-619=4 620=3 622-623=3 624=4 625-627=3 628-629=4 630-631=3 633-634=3 635=2 636-637=3 638=4 639=3 640-641=1 644-648=2 649=1 650=3 651-653=2 654=3 655=2 656-657=3 658=2 660-662=1 664-668=2 669-672=3 673=2 674-676=3 677-679=4 680-681=3 683-686=3 687=4 688-689=3 690-693=4 700-701=5 703-705=5 706-707=4 708=5 710-714=4 716-723=4 724-729=3 730=4 731=3 733=5 734-736=4 737=3 738-739=4 740-741=3 743-746=3 747=4 748-749=3 750-768=4 769-770=5 772=5 773=4 774-775=5 776=4 777=5 778=4 779-789=5 790-796=4 797-799=5 800-803=4 804=5 805-810=4 811-816=5 820=4 821=5 822=4 823-831=5 832-833=6 834=5 835-838=6 840-847=5 850-853=6 855=5 856-857=6 859-860=5 863-864=6 865=5 870-871=5 873-876=5 877=4 878-880=5 881=4 882-883=5 884=4 885=5 889-891=6 893-895=6 897-898=6 900-908=6 910-928=6 930=6 931=7 932-933=6 934=7 935-938=6 939-941=7 942=6 943-951=7 952=6 953-956=7 957=6 958-960=7 961=6 962-966=7 967=8 968=8 969=9 970-975=7 976-979=6 980-986=7 988=7 989-994=6 995-999=8';
+const USPS_ZONE_BY_PREFIX = (() => {
+  const m = {};
+  for (const part of USPS_ZONES_662.split(' ')) {
+    const [range, zone] = part.split('=');
+    const [a, b] = range.split('-').map(Number);
+    for (let z = a; z <= (b ?? a); z++) m[String(z).padStart(3, '0')] = Number(zone);
+  }
+  return m;
+})();
+// [weight not over (oz), price for zones 1..9]
+const USPS_GA_RETAIL = [
+  [4,      [8.40, 8.55, 8.65, 8.80, 9.35, 9.50, 9.70, 10.20, 10.20]],
+  [8,      [8.40, 8.55, 8.65, 8.80, 9.35, 9.50, 9.70, 10.20, 10.20]],
+  [12,     [10.05, 10.45, 10.70, 11.10, 11.70, 12.10, 12.70, 13.65, 13.65]],
+  [15.999, [10.05, 10.45, 10.70, 11.10, 11.70, 12.10, 12.70, 13.65, 13.65]],
+  [32,     [11.30, 12.00, 12.70, 13.50, 14.85, 15.85, 17.20, 19.80, 19.80]],
+  [48,     [11.80, 12.50, 13.15, 14.20, 15.70, 17.20, 19.70, 23.15, 23.15]],
+  [64,     [13.05, 13.55, 14.45, 15.65, 17.80, 19.70, 22.30, 25.65, 25.65]],
+  [80,     [13.75, 14.35, 15.35, 16.60, 18.85, 21.00, 23.80, 27.45, 27.45]],
+];
+function uspsZone(zip) { return USPS_ZONE_BY_PREFIX[String(zip || '').slice(0, 3)] || 8; }
+function shipWeightOz(sizes) {
+  if (!sizes.length) return 0;
+  const pkg = sizes.includes('large') ? 'large' : 'small';
+  return SHIP_PACKAGE_OZ[pkg] + sizes.reduce((sum, sz) => sum + SHIP_PRINT_OZ[sz], 0);
+}
+// Shipping in cents for these print sizes to this ZIP. Over 5 lb (a very large order) is charged the 5 lb price.
+function shipCents(sizes, zip) {
+  const oz = shipWeightOz(sizes);
+  if (!oz) return 0;
+  const row = USPS_GA_RETAIL.find(([max]) => oz <= max) || USPS_GA_RETAIL[USPS_GA_RETAIL.length - 1];
+  return Math.round(row[1][uspsZone(zip) - 1] * 100);
+}
+// The cart's lines priced from Square (never from the browser): [{ variationId, cents, size }]
+async function checkoutLines(items) {
+  const ids = items.map((i) => String(i.variation_id || '')).filter(Boolean);
+  const uniq = [...new Set(ids)];
+  const cat = uniq.length ? await squarePost('/v2/catalog/batch-retrieve', { object_ids: uniq }) : { objects: [] };
+  const byId = {};
+  for (const o of (cat.objects || [])) if (o.type === 'ITEM_VARIATION') byId[o.id] = o.item_variation_data || {};
+  return ids.map((id) => {
+    const v = byId[id] || {};
+    const cents = Number(v.price_money?.amount) || 0;
+    return { variationId: id, cents, size: regSizeOf(v.name, cents) };
+  });
+}
+
 // Kansas sales tax on prints shipped to Kansas (David, Dec 6 2026): the order gets Square's own "Kansas" catalog tax
 // (9.35%, Kansas location), so Square computes it; gallery.html shows the same rate before checkout (KS_TAX_PCT).
 // Shipping is Square's non-taxable flat-rate service charge, so the tax covers the prints only.
@@ -801,12 +857,29 @@ function checkoutAddress(a) {
   return out;
 }
 
+// POST /quote { items: [{ variation_id }], zip, state } → the cart's shipping and Kansas tax, in cents, priced from
+// Square so the cart shows what checkout will charge. Kansas tax: Square's Kansas catalog tax rate (9.35%).
+async function quote(body) {
+  const items = Array.isArray(body?.items) ? body.items.slice(0, 50) : [];
+  const zip = String(body?.zip || '').trim();
+  const state = String(body?.state || '').trim().toUpperCase();
+  if (!items.length) return err('No items in cart', 400);
+  if (!/^\d{5}(-\d{4})?$/.test(zip)) return err('Enter a 5-digit zip code', 400);
+  const lines = await checkoutLines(items);
+  const subtotal = lines.reduce((sum, l) => sum + l.cents, 0);
+  const shipping = shipCents(lines.map((l) => l.size), zip);
+  const tax = state === 'KS' ? regTaxCents(subtotal, 9350) : 0;
+  return ok({ subtotal, shipping, tax, total: subtotal + shipping + tax, zone: uspsZone(zip), weightOz: shipWeightOz(lines.map((l) => l.size)) });
+}
+
 async function checkout(body) {
   const { items } = body;
   if (!items || !items.length) return err('No items in cart', 400);
   let address;
   try { address = checkoutAddress(body.address); } catch (e) { return err(e.message, 400); }
   const nameParts = address ? address.name.split(/\s+/) : [];
+  // With an address, shipping is worked out here (USPS by zone and weight) and passed to Square as the order's shipping.
+  const shipping = address ? shipCents((await checkoutLines(items)).map((l) => l.size), address.zip) : 0;
 
   const lineItems = items.map(item => ({
     quantity: '1',
@@ -825,6 +898,7 @@ async function checkout(body) {
     checkout_options: {
       ask_for_shipping_address: true,
       redirect_url: 'https://davidnicholsonart.com/gallery.html?success=1',
+      ...(shipping ? { shipping_fee: { name: 'USPS Ground Advantage', charge: { amount: shipping, currency: 'USD' } } } : {}),
     },
     ...(address ? { pre_populated_data: { buyer_address: {
       address_line_1: address.line1,
@@ -3693,6 +3767,7 @@ export const handler = async (event) => {
     if (method === 'POST' && path === '/send-link')                       return await sendLink(JSON.parse(event.body || '{}'));
     if (method === 'POST' && path === '/guestbook')                       return await guestbook(JSON.parse(event.body || '{}'));
     if (method === 'POST' && path === '/checkout')                        return await checkout(JSON.parse(event.body || '{}'));
+    if (method === 'POST' && path === '/quote')                           return await quote(JSON.parse(event.body || '{}'));
 
     // Register (register.html) — public; must come before the auth-gated /admin block.
     // Lives under /admin/ so it rides the existing CloudFront /admin/* behavior.
