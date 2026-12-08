@@ -2,6 +2,10 @@
 
 Session-by-session history of davidnicholsonart.com and the kiosk/admin system, newest first, moved here from `Kiosk-Project-Summary.md` on Nov 6 2026 (blocks unchanged). Current state lives in `Kiosk-Project-Summary.md`; each session adds its "Completed This Session (date)" block at the top of this file.
 
+### Completed This Session (Dec 8 2026, Instagram fallback)
+
+- index.mjs: the Instagram catalog fallback skips sold originals (David, Dec 8 2026, after Untitled Turbine, sold, was posted that morning), by the originals page's rule: Square "Original Available" off, not at a gallery, with dimensions. Live catalog check: 40 of 53 paintings stay eligible. Test added (781 pass).
+
 ### Completed This Session (Dec 7 2026, Search Console)
 
 - index.mjs: scheduled `{task:'search'}` (EventBridge Scheduler **`schedule_daily`**, 6:08 Central, made by David) re-submits `sitemap.xml` to Search Console every day (the Lambda has no S3 read on it, so no diff; harmless when unchanged), then URL-inspects up to 120 sitemap URLs a run, oldest-checked first (all ~260 every 3 days; quota 2,000/day), into row `gsc_index` of `dna-instagram` (pruned to the sitemap; `lastRun` keeps errors). Property: `ads_settings.gscSite`, else `sc-domain:davidnicholsonart.com`, else the https prefix property. `GET /admin/search?days=` (totals, top 25 searches and pages, index summary with not-indexed URLs and Google's reason, sitemap status); `POST /admin/search/run` runs the daily job on demand. The sitemap is fetched over the public URL with a User-Agent (the CloudFront WAF's common rule set blocks requests without one).

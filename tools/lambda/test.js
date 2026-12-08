@@ -619,7 +619,9 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
       if (/catalog\/list\?types=ITEM/.test(opts.path)) reply = JSON.stringify({ objects: [
         { id: 'SQ1', created_at: '2026-01-01', item_data: { name: 'Bad Shape', image_ids: ['I1'], variations: [] } },
         { id: 'SQ2', created_at: '2026-01-02', item_data: { name: 'Off Maple Street', image_ids: ['I2'], variations: [] },
-          custom_attribute_values: { a: { name: 'Medium', string_value: 'Oil on canvas' }, b: { name: 'Width', string_value: '18' }, c: { name: 'Height', string_value: '24' } } },
+          custom_attribute_values: { a: { name: 'Medium', string_value: 'Oil on canvas' }, b: { name: 'Width', string_value: '18' }, c: { name: 'Height', string_value: '24' }, d: { name: 'Original Available', boolean_value: true } } },
+        { id: 'SQ3', created_at: '2026-01-03', item_data: { name: 'Sold One', image_ids: ['I2'], variations: [] },
+          custom_attribute_values: { b: { name: 'Width', string_value: '30' }, c: { name: 'Height', string_value: '40' }, d: { name: 'Original Available', boolean_value: false } } },
       ] });
       else if (/catalog\/list\?types=IMAGE/.test(opts.path)) reply = JSON.stringify({ objects: [
         { id: 'I1', image_data: { url: 'https://img.example/bad.jpg' } }, { id: 'I2', image_data: { url: 'https://img.example/good.jpg' } }] });
@@ -631,6 +633,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const r3 = await handler({ task: 'instagram' });
     Math.random = realRandom; https.request = realReq;
     const logs = [...ig.values()].filter(i => i.id.startsWith('post_') && i.source === 'catalog');
+    check(!logs.some(l => l.squareId === 'SQ3'), 'instagram: catalog fallback skips sold originals');
     check(r3.posted === 'catalog' && r3.squareId === 'SQ2' && logs.some(l => l.squareId === 'SQ1' && l.skip) &&
       logs.some(l => l.squareId === 'SQ2' && l.caption === 'Off Maple Street\nOil on canvas, 18×24 in.\n\n#kcart #kansascityartist #oilpainting #cityscape'),
       `instagram: catalog fallback ${JSON.stringify(r3)} ${JSON.stringify(logs.map(l => [l.squareId, l.caption, l.error]))}`);

@@ -4186,7 +4186,10 @@ async function igPostNext({ force = false } = {}) {
   }
 
   // Catalog fallback: never-posted paintings first, then the longest since posted; random within the same rank.
-  const products = (await buildProductList()).filter(p => p.rawImg);
+  // Sold originals are skipped (David, Dec 8 2026), by the originals page's rule: Square "Original Available" off,
+  // not at a gallery, with dimensions.
+  const [allProducts, isAtGallery] = await Promise.all([buildProductList(), loadAtGalleryMatcher()]);
+  const products = allProducts.filter(p => p.rawImg && !(!p.originalAvail && p.width && p.height && !isAtGallery(p.id, p.title)));
   const lastBy = {};
   for (const p of items.filter(i => i.id.startsWith('post_') && i.squareId)) {
     const t = Date.parse(p.postedAt) || 0;
