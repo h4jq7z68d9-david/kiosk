@@ -51,6 +51,7 @@
     { href: '/gallery.html', label: 'gallery' },
     { href: '/originals.html', label: 'available originals' },
     { href: '/shipping.html', label: 'shipping & returns' },
+    { href: '/privacy.html', label: 'privacy' },
     { href: '/study.html', label: 'study' }
   ];
 

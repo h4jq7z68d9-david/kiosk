@@ -2,6 +2,10 @@
 
 Session-by-session history of davidnicholsonart.com and the kiosk/admin system, newest first, moved here from `Kiosk-Project-Summary.md` on Nov 6 2026 (blocks unchanged). Current state lives in `Kiosk-Project-Summary.md`; each session adds its "Completed This Session (date)" block at the top of this file.
 
+### Completed This Session (Dec 7 2026, privacy page)
+
+- New `privacy.html` (David approved the text): orders and Square, Google Analytics cookies, email, sharing (Square, USPS, Google), Etsy. Styled as shipping.html; in `sitemap.xml`; "privacy" added to the site footer (`FOOTER` in site-chrome.js, so `V.chrome` 34 → 35, `?v=35` on the main pages and the color wheel, every course rebuilt — cache strings only). Needed as the privacy policy link on the Google Auth Platform Branding page before the Google sign-in app (project "API Project") can be published.
+
 ### Completed This Session (Dec 6 2026, evening batch)
 
 - Market items: the card-arrow fix (`fix-card-market-items`) was already on `main` and live; Pending line removed.
