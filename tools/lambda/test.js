@@ -81,7 +81,7 @@ const ADMIN_ROUTES = [
   ['GET', '/admin/gallery-stock'], ['PUT', '/admin/gallery-stock'], ['DELETE', '/admin/gallery-stock/p1__Phoenix_Gallery'],
   ['GET', '/admin/checklists'], ['POST', '/admin/checklists'], ['PUT', '/admin/checklists/c1'], ['DELETE', '/admin/checklists/c1'],
   ['GET', '/admin/ads'], ['PUT', '/admin/ads/ad_1'], ['DELETE', '/admin/ads/ad_1'],
-  ['POST', '/admin/google/connect'], ['GET', '/admin/traffic'], ['POST', '/admin/ads/google/123/pause'], ['POST', '/admin/ads/google/123/resume'],
+  ['POST', '/admin/google/connect'], ['GET', '/admin/traffic'], ['GET', '/admin/search'], ['POST', '/admin/search/run'], ['POST', '/admin/ads/google/123/pause'], ['POST', '/admin/ads/google/123/resume'],
   ['POST', '/admin/ads/ad_1/launch'], ['POST', '/admin/ads/ad_1/pause'], ['POST', '/admin/ads/ad_1/resume'],
   ['GET', '/admin/nothing-here'],
 ];
@@ -1136,6 +1136,47 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(calls.every(c => c.method === 'GET' ? !c.u.includes('analyticsdata') : /:(batchRunReports|runReport)$/.test(c.u) || c.u.includes('oauth2')), 'traffic: read-only calls only');
     global.fetch = realFetch;
     ig.delete('google');
+  }
+
+  // ── 13. Search Console: daily submit + rolling index check; admin search report ──
+  {
+    stubs.secretValues['dna/google'] = { clientId: 'g-client', clientSecret: 'g-secret' };
+    const ig = stubs.table('dna-instagram');
+    ig.set('google', { id: 'google', refreshToken: 'r1' });
+    ig.set('gsc_index', { id: 'gsc_index', urls: { 'https://davidnicholsonart.com/': ['PASS', 'Submitted and indexed', '', '2026-12-01T00:00:00Z'], 'https://davidnicholsonart.com/gone.html': ['PASS', '', '', '2026-11-01'] } });
+    const realFetch = global.fetch; const calls = [];
+    global.fetch = async (u, o) => {
+      u = String(u); const body = o?.body ? (o.headers?.['Content-Type'] === 'application/json' ? JSON.parse(o.body) : String(o.body)) : null;
+      calls.push({ u, body, method: o?.method || 'GET', auth: o?.headers?.Authorization });
+      const j = (x, status = 200) => ({ ok: status < 300, status, json: async () => x, text: async () => (typeof x === 'string' ? x : JSON.stringify(x)) });
+      if (u.includes('oauth2.googleapis.com/token')) return j({ access_token: 'ga', expires_in: 3600 });
+      if (u.endsWith('/webmasters/v3/sites')) return j({ siteEntry: [{ siteUrl: 'https://davidnicholsonart.com/', permissionLevel: 'siteOwner' }, { siteUrl: 'sc-domain:davidnicholsonart.com', permissionLevel: 'siteOwner' }] });
+      if (u === 'https://davidnicholsonart.com/sitemap.xml') return j('<urlset><url><loc>https://davidnicholsonart.com/</loc></url><url><loc>https://davidnicholsonart.com/gallery.html</loc></url><url><loc>https://davidnicholsonart.com/study/a.html?x=1&amp;y=2</loc></url></urlset>');
+      if (u.includes('/sitemaps/') && o?.method === 'PUT') return j({});
+      if (u.includes('urlInspection')) return j({ inspectionResult: { indexStatusResult: body.inspectionUrl.includes('study') ? { verdict: 'NEUTRAL', coverageState: 'Crawled - currently not indexed' } : { verdict: 'PASS', coverageState: 'Submitted and indexed', lastCrawlTime: '2026-12-05T00:00:00Z' } } });
+      if (u.endsWith('/searchAnalytics/query')) {
+        if (!body.dimensions) return j({ rows: [{ clicks: 63, impressions: 2140, position: 17.04 }] });
+        if (body.dimensions[0] === 'query') return j({ rows: [{ keys: ['david nicholson art'], clicks: 41, impressions: 120, position: 1.23 }] });
+        return j({ rows: [{ keys: ['https://davidnicholsonart.com/gallery.html'], clicks: 9, impressions: 400, position: 8 }] });
+      }
+      if (u.includes('/sitemaps/')) return j({ lastSubmitted: '2026-12-07T12:00:00Z', lastDownloaded: '2026-12-07T13:00:00Z', errors: '0', warnings: '1' });
+      throw new Error('unexpected fetch ' + u);
+    };
+    const run = await handler({ task: 'search' });
+    const put = calls.find(c => c.method === 'PUT');
+    check(run.submitted && put?.u === 'https://www.googleapis.com/webmasters/v3/sites/sc-domain%3Adavidnicholsonart.com/sitemaps/https%3A%2F%2Fdavidnicholsonart.com%2Fsitemap.xml', `search: daily run submits the sitemap to the domain property (${put?.u})`);
+    const row = ig.get('gsc_index');
+    check(run.inspected === 3 && Object.keys(row.urls).length === 3 && !row.urls['https://davidnicholsonart.com/gone.html'] && row.urls['https://davidnicholsonart.com/study/a.html?x=1&y=2']?.[0] === 'NEUTRAL' && row.lastRun?.submitted,
+      `search: index check stores sitemap URLs only (${JSON.stringify(run)})`);
+    check(calls.filter(c => c.u.includes('urlInspection')).every(c => c.body.siteUrl === 'sc-domain:davidnicholsonart.com'), 'search: inspections name the property');
+    const r = JSON.parse((await handler(event('GET', '/admin/search', { token: ENV.ADMIN_TOKEN, query: { days: '7' } }))).body);
+    check(r.totals?.clicks === 63 && r.totals.rank === 17 && r.queries[0]?.query === 'david nicholson art' && r.queries[0].rank === 1.2 && r.pages[0]?.path === '/gallery.html',
+      `search: report totals, searches, pages (${JSON.stringify(r).slice(0, 200)})`);
+    check(r.index?.checked === 3 && r.index.indexed === 2 && r.index.notIndexed[0]?.state === 'Crawled - currently not indexed' && r.sitemap?.warnings === 1, 'search: index summary and sitemap status');
+    const tq = calls.find(c => c.u.endsWith('/searchAnalytics/query') && c.body.dimensions?.[0] === 'query');
+    check(tq && (Date.parse(tq.body.endDate) - Date.parse(tq.body.startDate)) / 864e5 === 6, 'search: 7-day range');
+    global.fetch = realFetch;
+    for (const k of ['google', 'gsc_index']) ig.delete(k);
   }
 
   // ── report ──

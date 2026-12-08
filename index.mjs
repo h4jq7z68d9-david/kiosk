@@ -3728,6 +3728,102 @@ async function trafficReport(q, cors) {
   return ok({ propertyId: prop, days, buckets: out, order: TRAFFIC_BUCKETS, sources: detail, printsBySource, warn: printWarn }, cors);
 }
 
+// ── Google Search Console (Dec 7 2026): daily sitemap submit, rolling index check, search reports for admin ──────
+// Scheduled `{task:'search'}` (EventBridge Scheduler `search_daily`, 6:00 Central) re-submits sitemap.xml every day
+// (harmless when unchanged; the Lambda has no S3 read on sitemap.xml, so it doesn't diff), then inspects the sitemap's
+// URLs oldest-checked first, GSC_INSPECT_PER_RUN a run (URL Inspection quota is 2,000/day), into row `gsc_index` of
+// dna-instagram: { urls: { url: [verdict, coverageState, lastCrawlTime, checkedAt] }, lastRun }. Site: `ads_settings.gscSite`
+// if set, else the sc-domain property, else the https prefix property, as listed for the connected Google account.
+const GSC = 'https://www.googleapis.com/webmasters/v3';
+const GSC_SITEMAP = 'https://davidnicholsonart.com/sitemap.xml';
+const GSC_INSPECT_PER_RUN = 120;
+let gscSiteCache = null;
+
+async function gscSite(set) {
+  if (set?.gscSite) return String(set.gscSite);
+  if (gscSiteCache) return gscSiteCache;
+  const j = await gApi(`${GSC}/sites`);
+  const sites = (j.siteEntry || []).filter(s => s.permissionLevel !== 'siteUnverifiedUser').map(s => s.siteUrl);
+  const pick = ['sc-domain:davidnicholsonart.com', 'https://davidnicholsonart.com/', 'https://www.davidnicholsonart.com/'].find(s => sites.includes(s));
+  if (!pick) throw new Error(`No Search Console property for davidnicholsonart.com on this Google sign-in (found: ${sites.join(', ') || 'none'})`);
+  return (gscSiteCache = pick);
+}
+
+async function gscPut(url) {
+  const token = await gToken();
+  const res = await fetch(url, { method: 'PUT', headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(`Search Console sitemap submit failed (${res.status}): ${j?.error?.message || ''}`); }
+}
+
+const gscLocs = (xml) => [...String(xml).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map(m => m[1].replace(/&amp;/g, '&'));
+
+async function gscDaily() {
+  const out = { at: new Date().toISOString(), submitted: false, inspected: 0, errors: [] };
+  const row = (await igGet('gsc_index')) || { id: 'gsc_index', urls: {} };
+  let site;
+  try {
+    site = await gscSite((await igGet('ads_settings')) || {});
+    await gscPut(`${GSC}/sites/${encodeURIComponent(site)}/sitemaps/${encodeURIComponent(GSC_SITEMAP)}`);
+    out.submitted = true;
+  } catch (e) { out.errors.push(e.message); }
+  if (site) {
+    try {
+      const res = await fetch(GSC_SITEMAP, { headers: { 'User-Agent': 'dna-kiosk-lambda (sitemap check)' } });
+      if (!res.ok) throw new Error(`sitemap.xml fetch failed (${res.status})`);
+      const locs = gscLocs(await res.text());
+      if (!locs.length) throw new Error('sitemap.xml has no URLs');
+      const keep = {}; for (const u of locs) keep[u] = row.urls?.[u] || null;
+      const due = locs.slice().sort((a, b) => String(keep[a]?.[3] || '').localeCompare(String(keep[b]?.[3] || ''))).slice(0, GSC_INSPECT_PER_RUN);
+      const token = await gToken();
+      for (let i = 0; i < due.length; i += 8) {
+        await Promise.all(due.slice(i, i + 8).map(async (u) => {
+          const r = await fetch('https://searchconsole.googleapis.com/v1/urlInspection/index:inspect', {
+            method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ inspectionUrl: u, siteUrl: site }) });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) { if (out.errors.length < 5) out.errors.push(`inspect ${r.status}: ${j?.error?.message || ''}`); return; }
+          const s = j.inspectionResult?.indexStatusResult || {};
+          keep[u] = [s.verdict || '', s.coverageState || '', s.lastCrawlTime || '', out.at];
+          out.inspected++;
+        }));
+      }
+      row.urls = keep;
+    } catch (e) { out.errors.push(e.message); }
+  }
+  row.lastRun = out;
+  await igPut(row);
+  console.log('Search Console:', JSON.stringify(out));
+  return out;
+}
+
+const gscDate = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString().slice(0, 10);
+
+async function searchReport(q, cors) {
+  const days = GA_DAYS.includes(Number(q?.days)) ? Number(q.days) : 30;
+  const site = await gscSite((await igGet('ads_settings')) || {});
+  const base = `${GSC}/sites/${encodeURIComponent(site)}`;
+  const range = { startDate: gscDate(days - 1), endDate: gscDate(0) };
+  const rows = (j) => (j.rows || []).map(r => ({ key: r.keys?.[0] || '', clicks: r.clicks || 0, shown: r.impressions || 0, rank: Math.round((r.position || 0) * 10) / 10 }));
+  const [tot, queries, pages, sm] = await Promise.all([
+    gApi(`${base}/searchAnalytics/query`, { ...range }),
+    gApi(`${base}/searchAnalytics/query`, { ...range, dimensions: ['query'], rowLimit: 25 }),
+    gApi(`${base}/searchAnalytics/query`, { ...range, dimensions: ['page'], rowLimit: 25 }),
+    gApi(`${base}/sitemaps/${encodeURIComponent(GSC_SITEMAP)}`).catch(e => ({ error: e.message })),
+  ]);
+  const t = rows(tot)[0] || { clicks: 0, shown: 0, rank: 0 };
+  const idx = (await igGet('gsc_index')) || { urls: {} };
+  const entries = Object.entries(idx.urls || {});
+  const checked = entries.filter(([, v]) => v);
+  const notIndexed = checked.filter(([, v]) => v[0] !== 'PASS').map(([url, v]) => ({ url, state: v[1] || v[0], lastCrawl: v[2] || null }))
+    .sort((a, b) => a.url.localeCompare(b.url));
+  return ok({ site, days, totals: { clicks: t.clicks, shown: t.shown, rank: t.rank },
+    queries: rows(queries).map(({ key, ...r }) => ({ query: key, ...r })),
+    pages: rows(pages).map(({ key, ...r }) => ({ path: key.replace(/^https?:\/\/[^/]+/, '') || '/', ...r })),
+    index: { total: entries.length, checked: checked.length, indexed: checked.length - notIndexed.length, notIndexed, lastRun: idx.lastRun || null },
+    sitemap: sm.error ? { error: sm.error } : { lastSubmitted: sm.lastSubmitted || null, lastDownloaded: sm.lastDownloaded || null, errors: Number(sm.errors || 0), warnings: Number(sm.warnings || 0) },
+  }, cors);
+}
+
 // ── Meta ads (Dec 7 2026) ───────────────────────────────────────────────────────
 // Drafts are rows `ad_<id>` in dna-instagram, written by Claude (status 'draft'). Nothing reaches Meta until David
 // presses "Approve and launch" in admin; launch builds campaign → ad set → creative → ad, all PAUSED, then turns the
@@ -4169,6 +4265,8 @@ export const handler = async (event) => {
     }
     return { generated: created.length, jillGenerated: jillCreated, seanGenerated: seanCreated, onlineLogged: online, etsyLogged: etsy };
   }
+  // EventBridge Scheduler `search_daily` → submit sitemap.xml to Search Console and check index status (Dec 7 2026)
+  if (event && event.task === 'search') return await gscDaily();
   // EventBridge Scheduler (twice a week) → post one Instagram item
   if (event && event.task === 'instagram-check') return await igCheck();
   if (event && event.task === 'instagram') {
@@ -4335,6 +4433,8 @@ export const handler = async (event) => {
       if (method === 'GET'  && path === '/admin/ads') return await adsAdminGet(cors);
       if (method === 'POST' && path === '/admin/google/connect') return await gConnect(cors);
       if (method === 'GET'  && path === '/admin/traffic') return await trafficReport(event.queryStringParameters || {}, cors);
+      if (method === 'GET'  && path === '/admin/search') return await searchReport(event.queryStringParameters || {}, cors);
+      if (method === 'POST' && path === '/admin/search/run') return ok(await gscDaily(), cors);
       const gcMatch = path.match(/^\/admin\/ads\/google\/(\d+)\/(pause|resume)$/);
       if (gcMatch && method === 'POST') return await googleSetStatus(gcMatch[1], gcMatch[2] === 'pause' ? 'PAUSED' : 'ENABLED', cors);
       const adMatch = path.match(/^\/admin\/ads\/(ad_[A-Za-z0-9_-]+)(?:\/(launch|pause|resume))?$/);
