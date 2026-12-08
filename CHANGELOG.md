@@ -11,6 +11,9 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 - Carousel ads (David chose them over one-painting ads and catalog ads, for control over which paintings run): a draft with `cards` (2–10 paintings) launches as one carousel ad in the drafted order (`multi_share_optimized` false); Edit can drop paintings (× on each, at least 2 kept).
 - Lambda tests: ad routes added to the auth-gate list; new launch-order, cleanup, edit-range, no-relaunch, carousel and Google callback checks. 731 pass.
 
+- Live on `main` Dec 7 2026 (David). Meta ad account check and Google sign-in both worked (Google: adwords, analytics.readonly, webmasters). `ads_settings` row written ({ act_1111710484053024, monthlyLimit 50 }).
+- `ad-images/`: the nine 2026 paintings (Square originals, whole, centred on white, 1080 × 1080, q88) for the first carousel draft `ad_20261207_2026prints`. David's picks: 2026 work, not Outside of Town or Fast Eddy.
+
 ### Completed This Session (Dec 7 2026, privacy page)
 
 - New `privacy.html` (David approved the text): orders and Square, Google Analytics cookies, email, sharing (Square, USPS, Google), Etsy. Styled as shipping.html; in `sitemap.xml`; "privacy" added to the site footer (`FOOTER` in site-chrome.js, so `V.chrome` 34 → 35, `?v=35` on the main pages and the color wheel, every course rebuilt — cache strings only). Needed as the privacy policy link on the Google Auth Platform Branding page before the Google sign-in app (project "API Project") can be published.
