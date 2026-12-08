@@ -2,6 +2,13 @@
 
 Session-by-session history of davidnicholsonart.com and the kiosk/admin system, newest first, moved here from `Kiosk-Project-Summary.md` on Nov 6 2026 (blocks unchanged). Current state lives in `Kiosk-Project-Summary.md`; each session adds its "Completed This Session (date)" block at the top of this file.
 
+### Completed This Session (Dec 7 2026, Search Console)
+
+- index.mjs: scheduled `{task:'search'}` (EventBridge Scheduler **`schedule_daily`**, 6:08 Central, made by David) re-submits `sitemap.xml` to Search Console every day (the Lambda has no S3 read on it, so no diff; harmless when unchanged), then URL-inspects up to 120 sitemap URLs a run, oldest-checked first (all ~260 every 3 days; quota 2,000/day), into row `gsc_index` of `dna-instagram` (pruned to the sitemap; `lastRun` keeps errors). Property: `ads_settings.gscSite`, else `sc-domain:davidnicholsonart.com`, else the https prefix property. `GET /admin/search?days=` (totals, top 25 searches and pages, index summary with not-indexed URLs and Google's reason, sitemap status); `POST /admin/search/run` runs the daily job on demand. The sitemap is fetched over the public URL with a User-Agent (the CloudFront WAF's common rule set blocks requests without one).
+- admin.html: Analytics tab gets a "visitors | google search" switch (direction B, David's pick). Search view: clicks, times shown, avg rank; searches or pages; indexed count with the not-indexed pages and reasons (5, then show all); sitemap last sent / last read by Google and any daily-run error.
+- David enabled the Search Console API on project 101350896106.
+- Lambda tests: search routes in the auth-gate list; daily submit URL, index rows pruned to the sitemap, inspection property, report totals, index summary, range. 780 pass.
+
 ### Completed This Session (Dec 7 2026, Analytics tab)
 
 - admin.html: new **Analytics** tab (direction B, David's pick from three mockups): range chips (7 / 30 / 90 days, year), source chips, "from visit to sale" funnel for the chosen source (visitors → viewed a print → add to cart → checkout → sales with revenue), "where visitors came from" table (tap a row to filter), prints or pages for that source. `#analytics` opens it. Class prefix `tf-` (content blockers hide "ad"/"analytics" class names).

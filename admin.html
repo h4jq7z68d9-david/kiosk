@@ -283,6 +283,17 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   .tf-chip.on { background: var(--accent); border-color: var(--accent); color: white; }
   .tf-chip:disabled { opacity: 0.4; cursor: default; }
   .tf-body { padding: 16px 24px; }
+  .tf-seg { display: flex; border: 1px solid var(--border-mid); border-radius: 8px; overflow: hidden; max-width: 420px; }
+  .tf-seg button { flex: 1; font-family: var(--font); font-size: 13px; padding: 7px; border: 0; background: white; color: var(--ink2); cursor: pointer; }
+  .tf-seg button.on { background: var(--accent); color: white; }
+  .tf-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 560px; }
+  .tf-kpi { background: var(--bg2); border-radius: 6px; padding: 10px 12px; }
+  .tf-kpi b { display: block; font-size: 20px; font-weight: 500; }
+  .tf-kpi span { font-size: 12px; color: var(--ink2); }
+  .sc-ix { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .sc-ix .bad { color: var(--red); }
+  .sc-ix .u { color: var(--ink2); overflow-wrap: anywhere; }
+  .sc-ix .u i { font-style: normal; color: var(--ink3); }
   .tf-fun { display: flex; flex-direction: column; gap: 6px; }
   .tf-step { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink2); }
   .tf-step .b { background: var(--accent); color: white; border-radius: 4px; padding: 3px 8px; font-size: 12px; white-space: nowrap; min-width: 34px; box-sizing: border-box; }
@@ -1231,8 +1242,10 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
 
     <div class="tab-panel" id="tab-traffic">
       <div class="ig-wrap">
+        <div class="tf-seg" id="tf-seg"><button class="on" onclick="tfView('visitors')">visitors</button><button onclick="tfView('search')">google search</button></div>
         <div class="tf-chips" id="tf-range"></div>
         <div class="ig-status" id="tf-status">Loading…</div>
+        <div id="tf-v" style="display:contents">
         <div class="tf-chips" id="tf-src"></div>
         <div class="table-section">
           <div class="table-header"><div class="section-title" style="margin:0" id="tf-fun-title">From visit to sale</div></div>
@@ -1247,6 +1260,19 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
           <div id="tf-list"></div>
         </div>
         <div class="ig-note" id="tf-foot"></div>
+        </div>
+        <div id="tf-s" style="display:none;flex-direction:column;gap:20px">
+          <div class="tf-kpis" id="sc-kpis"></div>
+          <div class="table-section">
+            <div class="table-header"><div class="section-title" style="margin:0" id="sc-list-title">Searches</div><button class="tf-link" id="sc-list-toggle" onclick="scShowPages=!scShowPages;scRender()"></button></div>
+            <div id="sc-list"></div>
+          </div>
+          <div class="table-section">
+            <div class="table-header"><div class="section-title" style="margin:0">Indexed by Google</div></div>
+            <div class="tf-body" id="sc-index"></div>
+          </div>
+          <div class="ig-note" id="sc-foot"></div>
+        </div>
       </div>
     </div>
 
@@ -2165,9 +2191,19 @@ const TF_LABEL = { all: 'all sources', meta: 'meta ads', google: 'google ads', s
 const TF_CHIP = { all: 'all', meta: 'meta ads', google: 'google ads', social: 'social', card: 'card', search: 'search', direct: 'direct', other: 'other' };
 let tfDays = 30, tfSrc = 'all', tfShowPages = false, tfData = {}, tfBusy = false;
 
+let tfMode = 'visitors';
+function tfView(m) {
+  tfMode = m;
+  document.querySelectorAll('#tf-seg button').forEach((b, i) => b.classList.toggle('on', (i === 1) === (m === 'search')));
+  document.getElementById('tf-v').style.display = m === 'search' ? 'none' : 'contents';
+  document.getElementById('tf-s').style.display = m === 'search' ? 'flex' : 'none';
+  document.getElementById('tf-src').style.display = m === 'search' ? 'none' : '';
+  tfLoad();
+}
 async function tfLoad(days) {
   if (days) tfDays = days;
   tfRenderRange();
+  if (tfMode === 'search') return scLoad();
   if (tfData[tfDays]) { tfRender(); return; }
   tfBusy = true;
   document.getElementById('tf-status').textContent = 'Loading…';
@@ -2233,6 +2269,47 @@ function tfRender() {
   document.getElementById('tf-list').innerHTML = list;
   document.getElementById('tf-foot').innerHTML = 'Online print sales only: fair, gallery, and Etsy sales aren’t in Google Analytics, and a buyer who closes Square before returning isn’t counted.'
     + (t.warn ? `<div class="mk-err">${igEsc(t.warn)}</div>` : '');
+}
+
+// ── Google search view (Dec 7 2026, direction B): Search Console numbers from /admin/search ──
+let scData = {}, scShowPages = false, scAllIdx = false;
+async function scLoad() {
+  const st = document.getElementById('tf-status');
+  if (scData[tfDays]) { scRender(); return; }
+  st.textContent = 'Loading…';
+  try { scData[tfDays] = await api('GET', '/search?days=' + tfDays); scRender(); }
+  catch (e) { st.textContent = /not connected/i.test(e.message) ? 'Google is not connected. Connect it in the Ads tab.' : 'Could not load: ' + e.message; }
+}
+function scRender() {
+  const r = scData[tfDays]; if (!r || tfMode !== 'search') return;
+  const range = TF_RANGES.find(x => x[0] === tfDays)[1];
+  document.getElementById('tf-status').textContent = 'Google search, last ' + (tfDays === 365 ? '12 months' : range);
+  const t = r.totals;
+  document.getElementById('sc-kpis').innerHTML = `<div class="tf-kpi"><b>${tfN(t.clicks)}</b><span>clicks</span></div><div class="tf-kpi"><b>${tfN(t.shown)}</b><span>times shown</span></div><div class="tf-kpi"><b>${t.shown ? t.rank : '—'}</b><span>avg rank</span></div>`;
+  document.getElementById('sc-list-title').textContent = scShowPages ? 'Pages' : 'Searches';
+  document.getElementById('sc-list-toggle').textContent = scShowPages ? 'searches ›' : 'pages ›';
+  const list = scShowPages ? r.pages.map(p => [p.path, p]) : r.queries.map(q => [q.query, q]);
+  document.getElementById('sc-list').innerHTML = list.length ? `<table class="tf-table"><tr><th></th><th>clicks</th><th>shown</th><th>rank</th></tr>${list.map(([k, v]) =>
+    `<tr><td>${igEsc(k)}</td><td>${tfN(v.clicks)}</td><td>${tfN(v.shown)}</td><td>${v.rank}</td></tr>`).join('')}</table>` : '<div class="ig-empty">Nothing from Google search in this range.</div>';
+  const ix = r.index;
+  let h;
+  if (!ix.checked) h = '<span class="u">Not checked yet. The first check runs at the next daily run (6:08 am).</span>';
+  else {
+    const n = ix.notIndexed;
+    h = `<span>${tfN(ix.indexed)} of ${tfN(ix.checked)} pages indexed${ix.checked < ix.total ? ` <span style="color:var(--ink3)">(${tfN(ix.total - ix.checked)} still to check)</span>` : ''}</span>`;
+    if (n.length) {
+      h += `<span class="bad">not indexed: ${n.length}</span>` + (scAllIdx ? n : n.slice(0, 5)).map(u =>
+        `<span class="u">${igEsc(u.url.replace(/^https?:\/\/[^/]+/, '') || '/')} <i>· ${igEsc(String(u.state || '').toLowerCase())}</i></span>`).join('');
+      if (n.length > 5) h += `<button class="tf-link" style="text-align:left" onclick="scAllIdx=!scAllIdx;scRender()">${scAllIdx ? 'show fewer' : `show all ${n.length} ›`}</button>`;
+    }
+  }
+  document.getElementById('sc-index').innerHTML = `<div class="sc-ix">${h}</div>`;
+  const sm = r.sitemap || {}, run = ix.lastRun;
+  const d = s => s ? new Date(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  document.getElementById('sc-foot').innerHTML = 'Search numbers run 2–3 days behind. Sitemap sent daily'
+    + (sm.lastSubmitted ? ', last ' + d(sm.lastSubmitted) : '') + (sm.lastDownloaded ? '; Google read it ' + d(sm.lastDownloaded) : '') + '.'
+    + (sm.errors ? `<div class="mk-err">Sitemap errors: ${sm.errors}</div>` : '')
+    + (run?.errors?.length ? `<div class="mk-err">Last daily run: ${igEsc(run.errors.join(' · '))}</div>` : '');
 }
 
 async function adLoad() {
