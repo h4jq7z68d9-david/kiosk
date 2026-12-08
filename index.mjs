@@ -3608,6 +3608,126 @@ async function googleSetStatus(campaignId, status, cors) {
   return ok({ ok: true }, cors);
 }
 
+// ── Google Analytics reports (Dec 7 2026): admin Analytics tab (direction B, David's pick). Read-only, GA4 Data API.
+// Route is /admin/traffic, not /analytics: privacy blockers drop request URLs containing "analytics".
+// Property: `ads_settings.gaPropertyId` if set, else found once per container through the Admin API by the
+// stream's measurement id. Sources are grouped into buckets by trafficBucket(); "all" uses GA's own de-duplicated
+// totals, while per-bucket visitor counts are sums over source rows (a person who came twice by two routes counts twice).
+const GA_MEASUREMENT = 'G-FL5BKJFVXF';
+const GA_EVENTS = ['view_item', 'add_to_cart', 'begin_checkout', 'purchase'];
+const GA_DAYS = [7, 30, 90, 365];
+const TRAFFIC_BUCKETS = ['meta', 'google', 'social', 'card', 'search', 'direct', 'other'];
+let gaPropCache = null;
+
+async function gApi(url, body) {
+  const token = await gToken();
+  const res = await fetch(url, body
+    ? { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+    : { headers: { Authorization: `Bearer ${token}` } });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Google Analytics ${url.split('/').pop().split('?')[0]} failed (${res.status}): ${j?.error?.message || ''}`);
+  return j;
+}
+
+async function gaProperty(set) {
+  const fixed = String(set?.gaPropertyId || '').replace(/\D/g, '');
+  if (fixed) return fixed;
+  if (gaPropCache) return gaPropCache;
+  const s = await gApi('https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=200');
+  const props = (s.accountSummaries || []).flatMap(a => (a.propertySummaries || []).map(p => p.property)).filter(Boolean);
+  for (const p of props) {
+    const d = await gApi(`https://analyticsadmin.googleapis.com/v1beta/${p}/dataStreams?pageSize=50`);
+    if ((d.dataStreams || []).some(x => x.webStreamData?.measurementId === GA_MEASUREMENT)) return (gaPropCache = p.split('/')[1]);
+  }
+  throw new Error(`No Analytics property this Google sign-in can read has the stream ${GA_MEASUREMENT}`);
+}
+
+// meta: our ad links (utm_source=meta, utm_medium=paid_social) or any paid Facebook/Instagram tag.
+// google: Google Ads auto-tagging (google / cpc). card: business-card QR (card.html adds utm_source=business_card).
+// social: Instagram bio (ig / social), Facebook, Threads posts and referrals. search: any organic search engine.
+function trafficBucket(source, medium) {
+  const s = String(source || '').toLowerCase().trim(), m = String(medium || '').toLowerCase().trim();
+  const paid = /(^|_)(cpc|ppc|cpm|paid|paidsocial|ads?)($|_)|paid_social|^display$/.test(m);
+  const metaSrc = /^(meta|fb|ig|facebook|instagram|threads)$|(^|\.)(facebook|instagram|threads)\.(com|net)$/.test(s);
+  if (s === 'business_card') return 'card';
+  if (s === 'meta' || (metaSrc && paid)) return 'meta';
+  if (s === 'google' && paid) return 'google';
+  if (metaSrc || m === 'social') return 'social';
+  if (m === 'organic') return 'search';
+  if (s === '(direct)' && (m === '(none)' || m === '(not set)' || !m)) return 'direct';
+  return 'other';
+}
+
+const gaRows = (rep) => (rep?.rows || []).map(r => ({ d: (r.dimensionValues || []).map(v => v.value), m: (r.metricValues || []).map(v => Number(v.value) || 0) }));
+const gaEmpty = () => ({ visitors: 0, sessions: 0, printViewers: 0, printViews: 0, carts: 0, checkouts: 0, sales: 0, revenue: 0, prints: [], pages: [] });
+const gaTop = (map, n) => [...map.entries()].map(([k, v]) => ({ name: k, ...v })).sort((a, b) => (b.views - a.views) || (b.carts || 0) - (a.carts || 0)).slice(0, n);
+
+async function trafficReport(q, cors) {
+  const days = GA_DAYS.includes(Number(q?.days)) ? Number(q.days) : 30;
+  const set = (await igGet('ads_settings')) || {};
+  const prop = await gaProperty(set);
+  const base = `https://analyticsdata.googleapis.com/v1beta/properties/${prop}`;
+  const dateRanges = [{ startDate: `${days - 1}daysAgo`, endDate: 'today' }];
+  const src = [{ name: 'sessionSource' }, { name: 'sessionMedium' }];
+  const evFilter = { filter: { fieldName: 'eventName', inListFilter: { values: GA_EVENTS } } };
+  const batch = await gApi(`${base}:batchRunReports`, { requests: [
+    { dateRanges, dimensions: src, metrics: [{ name: 'activeUsers' }, { name: 'sessions' }, { name: 'purchaseRevenue' }], limit: 1000 },
+    { dateRanges, dimensions: [...src, { name: 'eventName' }], metrics: [{ name: 'activeUsers' }, { name: 'eventCount' }], dimensionFilter: evFilter, limit: 5000 },
+    { dateRanges, dimensions: [{ name: 'pagePath' }, ...src], metrics: [{ name: 'screenPageViews' }], limit: 5000 },
+    { dateRanges, dimensions: [{ name: 'eventName' }], metrics: [{ name: 'activeUsers' }, { name: 'eventCount' }], dimensionFilter: evFilter },
+    { dateRanges, metrics: [{ name: 'activeUsers' }, { name: 'sessions' }, { name: 'purchaseRevenue' }] },
+  ] });
+  const [rSrc, rEv, rPages, rAllEv, rAll] = (batch.reports || []).map(gaRows);
+  const out = Object.fromEntries(['all', ...TRAFFIC_BUCKETS].map(k => [k, gaEmpty()]));
+  const sources = new Map();   // bucket → raw source / medium pairs, for the "what's in this group" line
+  const put = (b, f) => { f(out[b]); };
+  for (const r of rSrc || []) {
+    const b = trafficBucket(r.d[0], r.d[1]);
+    put(b, o => { o.visitors += r.m[0]; o.sessions += r.m[1]; o.revenue += r.m[2]; });
+    const key = `${r.d[0]} / ${r.d[1]}`;
+    if (!sources.has(b)) sources.set(b, new Map());
+    sources.get(b).set(key, (sources.get(b).get(key) || 0) + r.m[1]);
+  }
+  const evApply = (o, ev, users, count) => {
+    if (ev === 'view_item') { o.printViewers += users; o.printViews += count; }
+    else if (ev === 'add_to_cart') o.carts += count;
+    else if (ev === 'begin_checkout') o.checkouts += count;
+    else if (ev === 'purchase') o.sales += count;
+  };
+  for (const r of rEv || []) put(trafficBucket(r.d[0], r.d[1]), o => evApply(o, r.d[2], r.m[0], r.m[1]));
+  for (const r of rAllEv || []) evApply(out.all, r.d[0], r.m[0], r.m[1]);
+  const a = rAll?.[0]?.m || [0, 0, 0];
+  Object.assign(out.all, { visitors: a[0], sessions: a[1], revenue: a[2] });
+
+  const pageMaps = Object.fromEntries(Object.keys(out).map(k => [k, new Map()]));
+  const bump = (m, k, f) => { const v = m.get(k) || { views: 0, carts: 0 }; f(v); m.set(k, v); };
+  for (const r of rPages || []) {
+    const path = r.d[0] || '/';
+    for (const k of ['all', trafficBucket(r.d[1], r.d[2])]) bump(pageMaps[k], path, v => { v.views += r.m[0]; });
+  }
+  for (const k of Object.keys(out)) out[k].pages = gaTop(pageMaps[k], 10).map(({ name, views }) => ({ path: name, views }));
+
+  // Prints: item-scoped metrics. Split by source when GA allows that combination; otherwise all sources only.
+  let printsBySource = true, printWarn = null;
+  const itemMetrics = [{ name: 'itemsViewed' }, { name: 'itemsAddedToCart' }];
+  const printMaps = Object.fromEntries(Object.keys(out).map(k => [k, new Map()]));
+  try {
+    const rep = gaRows(await gApi(`${base}:runReport`, { dateRanges, dimensions: [{ name: 'itemName' }, ...src], metrics: itemMetrics, limit: 5000 }));
+    for (const r of rep) for (const k of ['all', trafficBucket(r.d[1], r.d[2])]) bump(printMaps[k], r.d[0], v => { v.views += r.m[0]; v.carts += r.m[1]; });
+  } catch (e) {
+    printsBySource = false;
+    try {
+      const rep = gaRows(await gApi(`${base}:runReport`, { dateRanges, dimensions: [{ name: 'itemName' }], metrics: itemMetrics, limit: 1000 }));
+      for (const r of rep) bump(printMaps.all, r.d[0], v => { v.views += r.m[0]; v.carts += r.m[1]; });
+    } catch (e2) { printWarn = e2.message; console.error('Traffic prints:', e2.message); }
+  }
+  for (const k of Object.keys(out)) out[k].prints = gaTop(printMaps[k], 10).filter(p => p.name && p.name !== '(not set)');
+  for (const k of Object.keys(out)) out[k].revenue = Math.round(out[k].revenue * 100) / 100;
+
+  const detail = Object.fromEntries([...sources.entries()].map(([b, m]) => [b, [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([s]) => s)]));
+  return ok({ propertyId: prop, days, buckets: out, order: TRAFFIC_BUCKETS, sources: detail, printsBySource, warn: printWarn }, cors);
+}
+
 // ── Meta ads (Dec 7 2026) ───────────────────────────────────────────────────────
 // Drafts are rows `ad_<id>` in dna-instagram, written by Claude (status 'draft'). Nothing reaches Meta until David
 // presses "Approve and launch" in admin; launch builds campaign → ad set → creative → ad, all PAUSED, then turns the
@@ -4214,6 +4334,7 @@ export const handler = async (event) => {
       // Meta ads
       if (method === 'GET'  && path === '/admin/ads') return await adsAdminGet(cors);
       if (method === 'POST' && path === '/admin/google/connect') return await gConnect(cors);
+      if (method === 'GET'  && path === '/admin/traffic') return await trafficReport(event.queryStringParameters || {}, cors);
       const gcMatch = path.match(/^\/admin\/ads\/google\/(\d+)\/(pause|resume)$/);
       if (gcMatch && method === 'POST') return await googleSetStatus(gcMatch[1], gcMatch[2] === 'pause' ? 'PAUSED' : 'ENABLED', cors);
       const adMatch = path.match(/^\/admin\/ads\/(ad_[A-Za-z0-9_-]+)(?:\/(launch|pause|resume))?$/);

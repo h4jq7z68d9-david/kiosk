@@ -2,6 +2,15 @@
 
 Session-by-session history of davidnicholsonart.com and the kiosk/admin system, newest first, moved here from `Kiosk-Project-Summary.md` on Nov 6 2026 (blocks unchanged). Current state lives in `Kiosk-Project-Summary.md`; each session adds its "Completed This Session (date)" block at the top of this file.
 
+### Completed This Session (Dec 7 2026, Analytics tab)
+
+- admin.html: new **Analytics** tab (direction B, David's pick from three mockups): range chips (7 / 30 / 90 days, year), source chips, "from visit to sale" funnel for the chosen source (visitors → viewed a print → add to cart → checkout → sales with revenue), "where visitors came from" table (tap a row to filter), prints or pages for that source. `#analytics` opens it. Class prefix `tf-` (content blockers hide "ad"/"analytics" class names).
+- index.mjs: `GET /admin/traffic?days=7|30|90|365` (not `/analytics`: privacy blockers drop those URLs). Finds the GA4 property by the stream's measurement id through the Admin API (cached per container; `ads_settings.gaPropertyId` overrides), then one Data API `batchRunReports` plus a prints `runReport` (falls back to all sources if GA refuses item metrics with session source). Buckets by `trafficBucket()`: meta (utm_source=meta or paid FB/IG), google (google / cpc), social (ig, facebook, threads), card (business_card), search (organic), direct, other. Read-only.
+- gallery.html and originals.html: `view_item` GA event when a painting card opens — the funnel's "viewed a print" step and the print list count from this deploy on (nothing earlier exists).
+- New `card.html` (noindex, not in the sitemap): redirects to `/?utm_source=business_card&utm_medium=qr`. Current business cards point at the bare homepage, so past card scans read as direct and can't be separated. Next card order: QR code to `https://davidnicholsonart.com/card.html` (David).
+- Kiosk QR codes left untagged: the kiosk isn't used (David).
+- Lambda tests: `/admin/traffic` in the auth-gate list; new property lookup, grouping, funnel, totals, pages, prints split and fallback checks. 762 pass.
+
 ### Completed This Session (Dec 7 2026)
 
 - Meta ads connected (David): ad account 1111710484053024 in the David Nicholson LLC portfolio, payment method, $50 monthly spending limit; `ads_management` + `ads_read` and the Ad accounts asset added to Login configuration 1164631086325875; reconnected from admin 5:19 pm (Instagram and Facebook Page still on the `tokens` row).

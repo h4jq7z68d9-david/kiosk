@@ -81,7 +81,7 @@ const ADMIN_ROUTES = [
   ['GET', '/admin/gallery-stock'], ['PUT', '/admin/gallery-stock'], ['DELETE', '/admin/gallery-stock/p1__Phoenix_Gallery'],
   ['GET', '/admin/checklists'], ['POST', '/admin/checklists'], ['PUT', '/admin/checklists/c1'], ['DELETE', '/admin/checklists/c1'],
   ['GET', '/admin/ads'], ['PUT', '/admin/ads/ad_1'], ['DELETE', '/admin/ads/ad_1'],
-  ['POST', '/admin/google/connect'], ['POST', '/admin/ads/google/123/pause'], ['POST', '/admin/ads/google/123/resume'],
+  ['POST', '/admin/google/connect'], ['GET', '/admin/traffic'], ['POST', '/admin/ads/google/123/pause'], ['POST', '/admin/ads/google/123/resume'],
   ['POST', '/admin/ads/ad_1/launch'], ['POST', '/admin/ads/ad_1/pause'], ['POST', '/admin/ads/ad_1/resume'],
   ['GET', '/admin/nothing-here'],
 ];
@@ -1085,6 +1085,57 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(pz.statusCode === 200 && m?.body?.operations?.[0]?.updateMask === 'status' && m.body.operations[0].update.status === 'PAUSED' && m.body.operations[0].update.resourceName === 'customers/3796797636/campaigns/555', 'google ads: pause is a status-only update');
     global.fetch = realFetch;
     for (const k of ['google', 'ads_settings']) ig.delete(k);
+  }
+
+  // ── 12. Analytics tab: finds the GA property by stream, groups sources, prints split by source with a fallback ──
+  {
+    stubs.secretValues['dna/google'] = { clientId: 'g-client', clientSecret: 'g-secret' };
+    const ig = stubs.table('dna-instagram');
+    ig.set('google', { id: 'google', refreshToken: 'r1' });
+    const realFetch = global.fetch; const calls = []; let itemsSplitFails = false;
+    const R = (rows) => ({ rows: rows.map(([d, m]) => ({ dimensionValues: d.map(value => ({ value })), metricValues: m.map(v => ({ value: String(v) })) })) });
+    global.fetch = async (u, o) => {
+      u = String(u); const body = o?.body ? (o.headers?.['Content-Type'] === 'application/json' ? JSON.parse(o.body) : String(o.body)) : null;
+      calls.push({ u, body, auth: o?.headers?.Authorization, method: o?.method || 'GET' });
+      const j = (x, status = 200) => ({ ok: status < 300, status, json: async () => x, text: async () => JSON.stringify(x) });
+      if (u.includes('oauth2.googleapis.com/token')) return j({ access_token: 'ga', expires_in: 3600 });
+      if (u.includes('/accountSummaries')) return j({ accountSummaries: [{ propertySummaries: [{ property: 'properties/111' }, { property: 'properties/222' }] }] });
+      if (u.includes('properties/111/dataStreams')) return j({ dataStreams: [{ webStreamData: { measurementId: 'G-OTHER' } }] });
+      if (u.includes('properties/222/dataStreams')) return j({ dataStreams: [{ webStreamData: { measurementId: 'G-FL5BKJFVXF' } }] });
+      if (u.endsWith('properties/222:batchRunReports')) return j({ reports: [
+        R([[['google', 'organic'], [100, 120, 0]], [['meta', 'paid_social'], [40, 44, 40]], [['google', 'cpc'], [30, 31, 0]], [['(direct)', '(none)'], [50, 60, 40]],
+           [['ig', 'social'], [20, 22, 0]], [['business_card', 'qr'], [5, 5, 0]], [['etsy.com', 'referral'], [3, 3, 0]]]),
+        R([[['meta', 'paid_social', 'view_item'], [25, 60]], [['meta', 'paid_social', 'add_to_cart'], [3, 3]], [['meta', 'paid_social', 'purchase'], [1, 1]],
+           [['google', 'organic', 'view_item'], [30, 50]], [['(direct)', '(none)', 'purchase'], [1, 1]], [['(direct)', '(none)', 'begin_checkout'], [2, 2]]]),
+        R([[['/gallery.html', 'meta', 'paid_social'], [80]], [['/', 'google', 'organic'], [90]], [['/gallery.html', 'google', 'organic'], [20]]]),
+        R([[['view_item'], [50, 110]], [['add_to_cart'], [3, 3]], [['begin_checkout'], [2, 2]], [['purchase'], [2, 2]]]),
+        R([[[], [230, 285, 80]]]),
+      ] });
+      if (u.endsWith('properties/222:runReport')) {
+        if (body.dimensions.length > 1 && itemsSplitFails) return j({ error: { message: 'incompatible' } }, 400);
+        if (body.dimensions.length > 1) return j(R([[['Errands', 'meta', 'paid_social'], [30, 2]], [['Errands', 'google', 'organic'], [10, 0]], [['Fluffy', 'meta', 'paid_social'], [12, 1]]]));
+        return j(R([[['Errands'], [40, 2]], [['Fluffy'], [12, 1]]]));
+      }
+      throw new Error('unexpected fetch ' + u);
+    };
+    const res = await handler(event('GET', '/admin/traffic', { token: ENV.ADMIN_TOKEN, query: { days: '90' } }));
+    const t = JSON.parse(res.body), B = t.buckets || {};
+    check(res.statusCode === 200 && t.propertyId === '222' && t.days === 90, `traffic: property found by stream id (${res.statusCode} ${String(res.body).slice(0, 160)})`);
+    const batch = calls.find(c => c.u.endsWith(':batchRunReports'));
+    check(batch?.body?.requests?.[0]?.dateRanges?.[0]?.startDate === '89daysAgo' && calls.filter(c => c.u.includes('googleapis.com/v1beta')).every(c => c.auth === 'Bearer ga'), 'traffic: 90-day range, bearer token');
+    check(B.search?.visitors === 100 && B.meta?.visitors === 40 && B.google?.visitors === 30 && B.direct?.visitors === 50 && B.social?.visitors === 20 && B.card?.visitors === 5 && B.other?.visitors === 3,
+      `traffic: sources grouped ${JSON.stringify(Object.fromEntries(Object.entries(B).map(([k, v]) => [k, v.visitors])))}`);
+    check(B.meta.printViewers === 25 && B.meta.carts === 3 && B.meta.sales === 1 && B.meta.revenue === 40 && B.direct.checkouts === 2, 'traffic: funnel per source');
+    check(B.all.visitors === 230 && B.all.printViewers === 50 && B.all.sales === 2 && B.all.revenue === 80, 'traffic: "all" uses GA totals');
+    check(B.all.pages[0]?.path === '/gallery.html' && B.all.pages[0].views === 100 && B.meta.pages[0]?.views === 80, 'traffic: pages summed per source');
+    check(t.printsBySource === true && B.all.prints[0]?.name === 'Errands' && B.all.prints[0].views === 40 && B.meta.prints.length === 2 && B.search.prints[0]?.views === 10, 'traffic: prints split by source');
+    itemsSplitFails = true; calls.length = 0;
+    const t2 = JSON.parse((await handler(event('GET', '/admin/traffic', { token: ENV.ADMIN_TOKEN }))).body);
+    check(t2.days === 30 && t2.printsBySource === false && t2.buckets.all.prints[0]?.views === 40 && t2.buckets.meta.prints.length === 0 && !calls.some(c => c.u.includes('accountSummaries')),
+      'traffic: prints fall back to all sources; default 30 days; property cached');
+    check(calls.every(c => c.method === 'GET' ? !c.u.includes('analyticsdata') : /:(batchRunReports|runReport)$/.test(c.u) || c.u.includes('oauth2')), 'traffic: read-only calls only');
+    global.fetch = realFetch;
+    ig.delete('google');
   }
 
   // ── report ──

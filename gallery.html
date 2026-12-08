@@ -623,7 +623,12 @@ function fillPrintInfo(p, info) {
 if (window.ArtCard) ArtCard.init({
   mediaKind: 'print',
   fillInfo: fillPrintInfo,
-  onOpen: p => { if (p && p.id) pintrk('track', 'pagevisit', { product_id: p.id, click_id: getEpik() }); },
+  // view_item (Dec 7 2026) feeds the admin Analytics tab's "viewed a print" step and print list.
+  onOpen: p => {
+    if (!p || !p.id) return;
+    pintrk('track', 'pagevisit', { product_id: p.id, click_id: getEpik() });
+    gaEvent('view_item', { currency: 'USD', items: [{ item_id: p.id, item_name: p.title, item_category: 'print', quantity: 1 }] });
+  },
 });
 
 function addToCart(info) {

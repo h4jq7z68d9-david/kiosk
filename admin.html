@@ -277,6 +277,30 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
     .mk-row { grid-template-columns: 44px 1fr auto auto; }
     .mk-row .mk-hide-m { display: none; }
   }
+  /* ── ANALYTICS TAB (Dec 7 2026) — tf- prefix: content blockers hide class names with "ad"/"analytics" ── */
+  .tf-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tf-chip { font-family: var(--font); font-size: 12px; color: var(--ink2); background: white; border: 1px solid var(--border-mid); border-radius: 14px; padding: 4px 11px; cursor: pointer; }
+  .tf-chip.on { background: var(--accent); border-color: var(--accent); color: white; }
+  .tf-chip:disabled { opacity: 0.4; cursor: default; }
+  .tf-body { padding: 16px 24px; }
+  .tf-fun { display: flex; flex-direction: column; gap: 6px; }
+  .tf-step { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink2); }
+  .tf-step .b { background: var(--accent); color: white; border-radius: 4px; padding: 3px 8px; font-size: 12px; white-space: nowrap; min-width: 34px; box-sizing: border-box; }
+  .tf-step .b.zero { background: var(--bg3); color: var(--ink2); }
+  .tf-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tf-table th { font-weight: 500; font-size: 11px; color: var(--ink2); text-align: right; padding: 8px 24px 6px 6px; }
+  .tf-table th:first-child, .tf-table td:first-child { text-align: left; padding-left: 24px; }
+  .tf-table td { padding: 7px 24px 7px 6px; text-align: right; border-top: 1px solid var(--border); font-family: var(--mono); font-size: 12px; }
+  .tf-table td:first-child { font-family: var(--font); font-size: 13px; overflow-wrap: anywhere; }
+  .tf-table tr.pick { cursor: pointer; }
+  .tf-table tr.on td { background: var(--accent-pale); }
+  .tf-link { background: none; border: 0; padding: 0; font-family: var(--font); font-size: 12px; color: var(--accent-ink); cursor: pointer; }
+  .tf-note { font-size: 12px; color: var(--ink3); padding: 10px 24px 14px; }
+  @media (max-width: 600px) {
+    .tf-body, .tf-note { padding-left: 14px; padding-right: 14px; }
+    .tf-table th, .tf-table td { padding-right: 14px; }
+    .tf-table th:first-child, .tf-table td:first-child { padding-left: 14px; }
+  }
   /* ── TABLE SECTION ── */
   .table-section { background: white; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
   .table-header {
@@ -738,6 +762,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
       <button class="tab-btn" id="tab-dashboard-btn" onclick="switchTab('dashboard')">Reports</button>
       <button class="tab-btn" id="tab-instagram-btn" onclick="switchTab('instagram')">Instagram</button>
       <button class="tab-btn" id="tab-ads-btn" onclick="switchTab('ads')">Ads</button>
+      <button class="tab-btn" id="tab-traffic-btn" onclick="switchTab('traffic')">Analytics</button>
     </div>
     <select class="tab-select" id="tab-select" onchange="switchTab(this.value)">
       <option value="expenses" selected>Expenses &amp; Mileage</option>
@@ -746,6 +771,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
       <option value="dashboard">Reports</option>
       <option value="instagram">Instagram</option>
       <option value="ads">Ads</option>
+      <option value="traffic">Analytics</option>
     </select>
 
     <!-- ══ TAB: DASHBOARD ══ -->
@@ -1200,6 +1226,27 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
           <div class="table-header"><div class="section-title" style="margin:0">Campaigns</div></div>
           <div id="mk-campaigns"></div>
         </div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-traffic">
+      <div class="ig-wrap">
+        <div class="tf-chips" id="tf-range"></div>
+        <div class="ig-status" id="tf-status">Loading…</div>
+        <div class="tf-chips" id="tf-src"></div>
+        <div class="table-section">
+          <div class="table-header"><div class="section-title" style="margin:0" id="tf-fun-title">From visit to sale</div></div>
+          <div class="tf-body"><div class="tf-fun" id="tf-fun"></div></div>
+        </div>
+        <div class="table-section">
+          <div class="table-header"><div class="section-title" style="margin:0">Where visitors came from</div></div>
+          <div id="tf-sources"></div>
+        </div>
+        <div class="table-section">
+          <div class="table-header"><div class="section-title" style="margin:0" id="tf-list-title">Prints</div><button class="tf-link" id="tf-list-toggle" onclick="tfShowPages=!tfShowPages;tfRender()"></button></div>
+          <div id="tf-list"></div>
+        </div>
+        <div class="ig-note" id="tf-foot"></div>
       </div>
     </div>
 
@@ -1861,6 +1908,7 @@ async function checkPassword(e) {
     init();
     if (location.hash === '#instagram') switchTab('instagram');
     else if (location.hash === '#ads') switchTab('ads');
+    else if (location.hash === '#analytics') switchTab('traffic');
   } catch (err) {
     errorEl.textContent = err.message === 'Failed to fetch' ? 'Network error — try again.' : (err.message || 'Incorrect password.');
     input.value = '';
@@ -2111,6 +2159,82 @@ function adToggle(i) {
   adRender();
 }
 
+// ── Analytics tab (Dec 7 2026, direction B): GA4 numbers by source, from /admin/traffic (read-only) ──
+const TF_RANGES = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, 'year']];
+const TF_LABEL = { all: 'all sources', meta: 'meta ads', google: 'google ads', social: 'instagram & facebook', card: 'business card', search: 'search', direct: 'direct', other: 'other sites' };
+const TF_CHIP = { all: 'all', meta: 'meta ads', google: 'google ads', social: 'social', card: 'card', search: 'search', direct: 'direct', other: 'other' };
+let tfDays = 30, tfSrc = 'all', tfShowPages = false, tfData = {}, tfBusy = false;
+
+async function tfLoad(days) {
+  if (days) tfDays = days;
+  tfRenderRange();
+  if (tfData[tfDays]) { tfRender(); return; }
+  tfBusy = true;
+  document.getElementById('tf-status').textContent = 'Loading…';
+  try { tfData[tfDays] = await api('GET', '/traffic?days=' + tfDays); tfBusy = false; tfRender(); }
+  catch (e) {
+    tfBusy = false;
+    const msg = /not connected/i.test(e.message) ? 'Google is not connected. Connect it in the Ads tab.' : 'Could not load: ' + e.message;
+    document.getElementById('tf-status').textContent = msg;
+  }
+}
+function tfRenderRange() {
+  document.getElementById('tf-range').innerHTML = TF_RANGES.map(([d, l]) =>
+    `<button class="tf-chip${d === tfDays ? ' on' : ''}" onclick="tfLoad(${d})">${l}</button>`).join('');
+}
+const tfN = n => Number(n || 0).toLocaleString();
+function tfPick(k) { tfSrc = k; tfRender(); }
+
+function tfRender() {
+  const t = tfData[tfDays]; if (!t) return;
+  const B = t.buckets, b = B[tfSrc] || B.all;
+  const range = TF_RANGES.find(r => r[0] === tfDays)[1];
+  document.getElementById('tf-status').textContent = tfN(B.all.visitors) + ' visitors in the last ' + (tfDays === 365 ? '12 months' : range);
+  const live = ['all', ...t.order.filter(k => B[k].visitors > 0 || k === tfSrc)];
+  document.getElementById('tf-src').innerHTML = live.map(k =>
+    `<button class="tf-chip${k === tfSrc ? ' on' : ''}" onclick="tfPick('${k}')">${TF_CHIP[k]}</button>`).join('');
+
+  document.getElementById('tf-fun-title').textContent = 'From visit to sale · ' + TF_LABEL[tfSrc];
+  const top = Math.max(b.visitors, 1);
+  const pct = (a, of) => of ? Math.round(a / of * 100) + '% of ' : '';
+  const steps = [
+    [b.visitors, 'visitors', ''],
+    [b.printViewers, 'viewed a print', b.visitors ? pct(b.printViewers, b.visitors) + 'visitors' : ''],
+    [b.carts, 'add to cart', b.printViewers ? pct(b.carts, b.printViewers) + 'print viewers' : ''],
+    [b.checkouts, 'checkout', ''],
+    [b.sales, 'sales', b.revenue ? '$' + tfN(Math.round(b.revenue)) : ''],
+  ];
+  document.getElementById('tf-fun').innerHTML = steps.map(([n, label, note], i) => {
+    const w = Math.max(n / top * 100, 0);
+    const inside = i < 2 && w > 45;
+    return `<div class="tf-step"><span class="b${n ? '' : ' zero'}" style="width:${n ? `max(34px, ${w}%)` : '34px'}">${tfN(n)}${inside ? ' ' + label : ''}</span>${inside ? '' : `<span>${label}</span>`}${note ? `<span style="color:var(--ink3)">${note}</span>` : ''}</div>`;
+  }).join('');
+
+  const rows = t.order.filter(k => B[k].visitors > 0);
+  document.getElementById('tf-sources').innerHTML = rows.length ? `<table class="tf-table">
+    <tr><th></th><th>visitors</th><th>carts</th><th>sales</th></tr>
+    ${rows.map(k => `<tr class="pick${k === tfSrc ? ' on' : ''}" onclick="tfPick('${k === tfSrc ? 'all' : k}')" title="${igEsc((t.sources?.[k] || []).join(', '))}">
+      <td>${TF_LABEL[k]}</td><td>${tfN(B[k].visitors)}</td><td>${tfN(B[k].carts)}</td><td>${tfN(B[k].sales)}</td></tr>`).join('')}
+  </table>` : '<div class="ig-empty">No visits in this range.</div>';
+
+  document.getElementById('tf-list-title').textContent = (tfShowPages ? 'Pages · ' : 'Prints · ') + TF_LABEL[tfSrc];
+  document.getElementById('tf-list-toggle').textContent = tfShowPages ? 'prints ›' : 'pages ›';
+  let list;
+  if (tfShowPages) {
+    list = b.pages.length ? `<table class="tf-table"><tr><th></th><th>views</th></tr>${b.pages.map(p =>
+      `<tr><td>${igEsc(p.path)}</td><td>${tfN(p.views)}</td></tr>`).join('')}</table>` : '<div class="ig-empty">No page views.</div>';
+  } else if (tfSrc !== 'all' && !t.printsBySource) {
+    list = '<div class="ig-empty">Google doesn\'t split prints by source. Choose “all” to see them.</div>';
+  } else {
+    list = b.prints.length ? `<table class="tf-table"><tr><th></th><th>views</th><th>carts</th></tr>${b.prints.map(p =>
+      `<tr><td>${igEsc(p.name)}</td><td>${tfN(p.views)}</td><td>${tfN(p.carts)}</td></tr>`).join('')}</table>`
+      : '<div class="ig-empty">No print views yet. Counting started Dec 7 2026.</div>';
+  }
+  document.getElementById('tf-list').innerHTML = list;
+  document.getElementById('tf-foot').innerHTML = 'Online print sales only: fair, gallery, and Etsy sales aren’t in Google Analytics, and a buyer who closes Square before returning isn’t counted.'
+    + (t.warn ? `<div class="mk-err">${igEsc(t.warn)}</div>` : '');
+}
+
 async function adLoad() {
   try { adState = await api('GET', '/ads'); adRender(); }
   catch (e) { document.getElementById('mk-status').textContent = 'Could not load: ' + e.message; }
@@ -2237,7 +2361,7 @@ async function adStatus(id, act) {
 }
 
 function switchTab(tab) {
-  ['dashboard','inventory','expenses','booth','instagram','ads'].forEach(t => {
+  ['dashboard','inventory','expenses','booth','instagram','ads','traffic'].forEach(t => {
     document.getElementById('tab-' + t).classList.toggle('active', t === tab);
     document.getElementById('tab-' + t + '-btn').classList.toggle('active', t === tab);
   });
@@ -2248,6 +2372,7 @@ function switchTab(tab) {
   else if (tab === 'inventory') { if (invView === 'gallery') renderGalleryStock(); else renderTable(); }
   else if (tab === 'instagram') igLoad();
   else if (tab === 'ads') adLoad();
+  else if (tab === 'traffic') tfLoad();
   else if (tab === 'booth') {
     const ifr = document.getElementById('booth-iframe');
     if (ifr && !ifr.src) ifr.src = '/booth.html';

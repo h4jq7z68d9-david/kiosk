@@ -432,7 +432,8 @@ function fillDelivery(p, info) {
 }
 
 // Guard: if art-card.js has not loaded (e.g. mid-deploy) the grid still draws; taps just do nothing.
-if (window.ArtCard) ArtCard.init({ mediaKind: 'original', fillInfo: fillOriginalInfo });
+// view_item (Dec 7 2026) feeds the admin Analytics tab's "viewed a print" step and painting list.
+if (window.ArtCard) ArtCard.init({ mediaKind: 'original', fillInfo: fillOriginalInfo, onOpen: p => { if (p && p.id) gaOriginal('view_item', p); } });
 
 function openCard(i) { if (window.ArtCard) ArtCard.open(shown, i); }
 
