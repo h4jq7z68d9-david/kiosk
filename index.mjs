@@ -3853,7 +3853,7 @@ async function adToken() {
 async function adCtx() {
   const tok = await igGet('tokens');
   const own = await adToken();
-  if (!tok?.accessToken && !own) throw new Error('Meta is not connected. Reconnect from the Instagram tab.');
+  if (!tok?.accessToken && !own) throw new Error('Meta is not connected. Reconnect from the Social tab.');
   const set = (await igGet('ads_settings')) || {};
   let act = set.adAccountId;
   if (!act) {
@@ -3935,7 +3935,7 @@ async function adsLaunch(id, cors) {
   const it = await igGet(id);
   if (!it || it.status !== 'draft') return err('That draft is gone or already launched', 409, cors);
   const { tok, token, act } = await adCtx();
-  if (!tok.fbPageId) return err('No Facebook Page on the Meta connection. Reconnect from the Instagram tab.', 409, cors);
+  if (!tok.fbPageId) return err('No Facebook Page on the Meta connection. Reconnect from the Social tab.', 409, cors);
   const daily = Number(it.dailyBudget), days = Number(it.days);
   if (!(daily >= 1 && daily <= 50) || !(Number.isInteger(days) && days >= 1 && days <= 30)) return err('Budget or days out of range', 400, cors);
   const name = `${it.title} (${id})`;
@@ -4238,7 +4238,7 @@ async function igFailureEmail(r) {
     if (bad.length) {
       const body = ['The post went out on Instagram, but not on ' + bad.map(([n]) => n).join(' or ') + '.', '',
         ...bad.map(([n, x]) => `${n} said: ${x.error}`), '',
-        'If it says access is blocked, the token is invalid, or the connection expired, reconnect: davidnicholsonart.com/admin.html, Instagram tab.'].join('\n');
+        'If it says access is blocked, the token is invalid, or the connection expired, reconnect: davidnicholsonart.com/admin.html, Social tab.'].join('\n');
       try { await sendEmail({ to: NOTIFY_EMAIL, subject: `${bad.map(([n]) => n).join(' and ')} post failed`, body }); } catch (e) { console.error('Cross-post failure email:', e.message); }
     }
   }
@@ -4247,7 +4247,7 @@ async function igFailureEmail(r) {
     : r.failed === 'upload' ? `Your uploaded post failed (attempt ${r.attempts}); it will be tried again at the next scheduled time.`
     : 'Today\'s Instagram post did not go out.';
   const body = [what, '', r.error ? `Meta said: ${r.error}` : '', '',
-    'If Meta says access is blocked or the token is invalid, reconnect: davidnicholsonart.com/admin.html, Instagram tab, Connect.'].filter((l, i, a) => l || a[i - 1]).join('\n');
+    'If Meta says access is blocked or the token is invalid, reconnect: davidnicholsonart.com/admin.html, Social tab, Connect.'].filter((l, i, a) => l || a[i - 1]).join('\n');
   try { await sendEmail({ to: NOTIFY_EMAIL, subject: 'Instagram post failed', body }); } catch (e) { console.error('Instagram failure email:', e.message); }
 }
 
