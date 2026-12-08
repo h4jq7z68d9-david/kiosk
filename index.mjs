@@ -3606,7 +3606,7 @@ async function adsAdminGet(cors) {
     account = await adGraph(`/${ctx.act}`, { params: { fields: 'name,account_status,currency' }, token: ctx.token });
     const m = (await adGraph(`/${ctx.act}/insights`, { params: { fields: 'spend', date_preset: 'this_month' }, token: ctx.token })).data || [];
     monthSpend = Number(m[0]?.spend || 0);
-  } catch (e) { warn = e.message; }
+  } catch (e) { warn = e.message; console.error('Ads tab Meta read:', e.message); }
   const drafts = items.filter(i => i.status === 'draft').sort((a, b) => a.id.localeCompare(b.id)).map(adPublic);
   const launched = items.filter(i => i.status !== 'draft').sort((a, b) => b.id.localeCompare(a.id));
   const campaigns = await Promise.all(launched.map(async (it) => {

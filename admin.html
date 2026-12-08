@@ -2118,7 +2118,7 @@ async function adLoad() {
 function adRender() {
   const s = adState;
   document.getElementById('ad-status').innerHTML = s.connected
-    ? `<span>Ad account ${igEsc(s.account.id)}${s.account.name ? ' · ' + igEsc(s.account.name) : ''}</span>`
+    ? `<span>Ad account ${igEsc(s.account.id)}${s.account.name ? ' · ' + igEsc(s.account.name) : ''}</span>${s.warn ? `<span class="ad-err">Meta: ${igEsc(s.warn)}</span>` : ''}`
     : `<span>Not connected${s.warn ? ': ' + igEsc(s.warn) : ''}</span>`;
   const g = s.google || {};
   document.getElementById('ad-status-g').innerHTML = g.connected
