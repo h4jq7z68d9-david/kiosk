@@ -3275,9 +3275,14 @@ async function igAdminGet(cors) {
   const posts = items.filter(i => i.id.startsWith('post_')).sort((a, b) => b.id.localeCompare(a.id)).slice(0, 10)
     .map(({ id, source, kind, title, imgUrl, permalink, postedAt, caption, error, fb, th, bs }) => ({ id, source, kind: kind || 'image', title: title || '', imgUrl, permalink: permalink || null, postedAt, caption: caption || '', error: error || null, fb: fb || null, th: th || null, bs: bs || null }));
   const th = items.find(i => i.id === 'threads');
+  // Bluesky has no sign-in flow here: "connected" means the dna/bluesky secret is readable and complete.
+  let bluesky;
+  try { const k = JSON.parse((await secrets.send(new GetSecretValueCommand({ SecretId: BS_SECRET }))).SecretString || '{}'); bluesky = k.handle && k.appPassword ? { handle: k.handle } : { error: 'secret incomplete' }; }
+  catch (e) { bluesky = { error: /AccessDenied/i.test(e.name || e.message) ? 'no permission to read the secret' : /ResourceNotFound/i.test(e.name || e.message) ? 'not set up' : e.message }; }
   return ok({ connected: !!tok?.accessToken, username: tok?.username || '', queue, posts,
     facebook: fbPage(tok) ? { page: fbPage(tok).name } : null,
-    threads: th?.accessToken ? { username: th.username || '', expiresAt: th.expiresAt || null, expired: !!th.expiresAt && th.expiresAt < Date.now() } : null }, cors);
+    threads: th?.accessToken ? { username: th.username || '', expiresAt: th.expiresAt || null, expired: !!th.expiresAt && th.expiresAt < Date.now() } : null,
+    bluesky }, cors);
 }
 
 const IG_UPLOAD_TYPES = { 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'video/quicktime': 'mov' };

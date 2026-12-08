@@ -696,6 +696,12 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   .set-sec { padding: 14px 0 6px; border-top: 1px solid var(--border); }
   .set-sec:first-child { border-top: none; padding-top: 0; }
   .set-sec h3 { font-size: 13px; font-weight: 600; color: var(--ink); margin: 0 0 2px; }
+  .conn-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px; }
+  .conn-row:first-child { border-top: none; }
+  .conn-row .sub { color: var(--ink3); font-size: 12px; margin-left: 4px; }
+  .conn-row .ok { color: var(--green, #2d7a4f); font-size: 12px; white-space: nowrap; }
+  .conn-row .bad { color: var(--red); font-size: 12px; }
+  .conn-row button { flex: none; }
   .set-note { font-size: 12px; color: var(--ink3); margin: 0 0 10px; line-height: 1.4; }
   .set-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
   .set-row > label { font-size: 13px; color: var(--ink2); min-width: 84px; }
@@ -1583,6 +1589,10 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
     </div>
     <div class="modal-body">
       <div class="set-sec">
+        <h3>Connections</h3>
+        <div id="set-conn" class="set-note">Loading…</div>
+      </div>
+      <div class="set-sec">
         <h3>Original pricing</h3>
         <p class="set-note">Price of an original = width × height × rate, rounded up to $50. Use a painting's price override for one-offs.</p>
         <div class="set-row"><label for="rate-input">$ per sq in</label>
@@ -1967,18 +1977,35 @@ async function igLoad() {
   catch (e) { document.getElementById('ig-status').textContent = 'Could not load: ' + e.message; }
 }
 
+const igBroken = s => [!s.connected && 'Instagram', s.connected && !s.facebook && 'Facebook', (!s.threads || s.threads.expired) && 'Threads', s.bluesky?.error && 'Bluesky'].filter(Boolean);
+
+// ── Settings → Connections: every account the admin signs in to, in one list ──
+async function connLoad() {
+  const el = document.getElementById('set-conn');
+  const [ig, ad] = await Promise.all([api('GET', '/instagram').catch(e => ({ _err: e.message })), api('GET', '/ads').catch(e => ({ _err: e.message }))]);
+  if (!ig._err) igState = ig;
+  if (!ad._err) adState = ad;
+  const row = (name, sub, ok, btn, bad) => `<div class="conn-row"><span>${name}${sub ? `<span class="sub">${igEsc(sub)}</span>` : ''}${bad ? ` <span class="bad">${igEsc(bad)}</span>` : ''}</span>${btn || (ok ? '<span class="ok">connected</span>' : '')}</div>`;
+  const b = (fn, label) => `<button class="btn-sm" onclick="${fn}">${label}</button>`;
+  const th = ig.threads, bs = ig.bluesky || {}, g = ad.google || {};
+  el.className = '';
+  el.innerHTML = [
+    ig._err ? row('Instagram + Facebook', '', false, '', 'could not load') : row('Instagram + Facebook', ig.connected ? `@${ig.username}${ig.facebook ? ' · ' + ig.facebook.page : ''}` : '', ig.connected, b('igConnect()', ig.connected ? 'Reconnect' : 'Connect'), ig.connected && !ig.facebook ? 'no Facebook Page' : ''),
+    ig._err ? '' : row('Threads', th && !th.expired ? '@' + th.username : '', th && !th.expired, b('thConnect()', th && !th.expired ? 'Reconnect' : 'Connect'), th?.expired ? 'expired' : ''),
+    ig._err ? '' : row('Bluesky', bs.handle ? '@' + bs.handle : '', !!bs.handle, '', bs.error || ''),
+    ad._err ? row('Google', 'ads, analytics, search', false, '', 'could not load') : row('Google', 'ads, analytics, search', g.connected, b('gConnect()', g.connected ? 'Reconnect' : 'Connect'), g.error ? 'connection failed' : ''),
+    ad._err ? '' : row('Meta ads', ad.connected && ad.account ? ad.account.name || ad.account.id : 'ad account', ad.connected, '', ad.connected ? '' : (ad.warn || 'not connected')),
+  ].join('');
+}
+
 function igRender() {
   const st = document.getElementById('ig-status');
-  st.innerHTML = igState.connected
-    ? `<span>Connected as @${igEsc(igState.username)}</span><button class="btn-sm" id="ig-post-now" onclick="igPostNow()"${igPosting ? ' disabled' : ''}>${igPosting ? 'Posting…' : 'Post now'}</button><button class="btn-sm" onclick="igConnect()">Reconnect</button>`
-    : `<span>Not connected</span><button class="btn-primary" onclick="igConnect()">Connect Instagram</button>`;
-  document.getElementById('ig-status-fb').innerHTML = !igState.connected ? ''
-    : igState.facebook ? `<span>Facebook: ${igEsc(igState.facebook.page)}</span>`
-    : `<span class="ig-note">Facebook: not connected</span>`;
-  const th = igState.threads;
-  document.getElementById('ig-status-th').innerHTML = th && !th.expired
-    ? `<span>Threads: @${igEsc(th.username)}</span><button class="btn-sm" onclick="thConnect()">Reconnect</button>`
-    : `<span>Threads: ${th?.expired ? 'connection expired' : 'not connected'}</span><button class="btn-sm" onclick="thConnect()">Connect Threads</button>`;
+  // Connect and reconnect buttons live in Settings → Connections (Dec 8 2026); here only Post now and a warning.
+  const broken = igBroken(igState);
+  st.innerHTML = (igState.connected ? `<button class="btn-sm" id="ig-post-now" onclick="igPostNow()"${igPosting ? ' disabled' : ''}>${igPosting ? 'Posting…' : 'Post now'}</button>` : '')
+    + (broken.length ? `<span class="mk-err">${igEsc(broken.join(', '))} not connected · <button class="tf-link" onclick="openSettings()">fix in settings</button></span>` : '');
+  document.getElementById('ig-status-fb').innerHTML = '';
+  document.getElementById('ig-status-th').innerHTML = '';
   const q = igState.queue;
   document.getElementById('ig-queue').innerHTML = q.length ? q.map(it => `
     <div class="ig-row">
@@ -2328,8 +2355,8 @@ function adRender() {
     : `<span>Not connected${s.warn ? ': ' + igEsc(s.warn) : ''}</span>`;
   const g = s.google || {};
   document.getElementById('mk-status-g').innerHTML = g.connected
-    ? `<span>Google: connected</span><button class="btn-sm" onclick="gConnect()">Reconnect</button>`
-    : `<span>Google: ${g.error ? 'connection failed' : 'not connected'}</span><button class="btn-sm" onclick="gConnect()">Connect Google</button>`;
+    ? `<span>Google: connected</span>`
+    : `<span class="mk-err">Google: ${g.error ? 'connection failed' : 'not connected'} · <button class="tf-link" onclick="openSettings()">fix in settings</button></span>`;
   const cap = document.getElementById('mk-cap');
   const ga = g.ads || null;
   if (ga?.warn) document.getElementById('mk-status-g').insertAdjacentHTML('beforeend', `<span class="mk-err">${igEsc(ga.warn)}</span>`);
@@ -2919,6 +2946,7 @@ async function init() {
 //  SETTINGS (gear in top bar)
 // ═══════════════════════════════════════════
 function openSettings() {
+  connLoad();
   renderSellDefaults();
   const ri = document.getElementById('rate-input');
   if (ri && document.activeElement !== ri) ri.value = Number(db.rate || 0).toFixed(2);

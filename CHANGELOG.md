@@ -9,6 +9,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 - Bluesky-size copies: new `tools/site/bsky-images.mjs`, run by a deploy step with sharp (`continue-on-error`), makes `bsky/<squareId>-<sha1(rawImg)[0:10]>.jpg` (≤ 2000 px, < 950 KB) for catalog images not already in S3; the main sync excludes `bsky/*` so `--delete` never removes them. The Lambda tries the copy, then the Square original if ≤ 1 MB (10 of 53 originals are over). Local run Dec 8: 51 copies, largest 667 KB.
 - admin.html: Social tab rows show a Bluesky link (or the reason) beside Facebook and Threads.
 - Needs (David, AWS console): inline policy on role `dna-kiosk-role` allowing `secretsmanager:GetSecretValue` on `arn:aws:secretsmanager:us-east-1:892204037842:secret:dna/bluesky-ZiRabN` (name `bluesky-secret-read`). Until then, posts show "Bluesky not posted" with the access error.
+- admin.html: **Settings → Connections** (option A, David's pick Dec 8 2026) lists Instagram + Facebook, Threads, Bluesky, Google, and Meta ads with their Connect/Reconnect buttons; the Social tab keeps only Post now plus a red "… not connected · fix in settings" line when something is broken, and the Ads tab's Google line does the same. `GET /admin/instagram` now returns `bluesky` ({ handle } when the secret reads, else { error }).
 - Lambda tests: Bluesky post, record shape, facets, failure path. 784 pass.
 
 ### Completed This Session (Dec 8 2026, Instagram fallback)
