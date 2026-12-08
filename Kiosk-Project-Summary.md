@@ -414,13 +414,13 @@ Voice, captions, hashtags, ads and spending rules: the `dna-voice-and-marketing`
   - **Google Analytics read (Dec 7 2026):** admin Analytics tab built (direction B) on branch `analytics-panel`, `GET /admin/traffic`; see CHANGELOG. Print views count from its deploy (`view_item`). Business-card scans: next card order points its QR at `card.html` (David). Live Dec 7 2026; David enabled the Analytics Admin and Data APIs on project 101350896106 and the tab loaded live numbers. Prints-by-source split still unconfirmed until print views arrive. Next: Search Console sitemap submits.
   - **Google Search Console (Dec 7 2026):** built on branch `search-console` (see CHANGELOG): daily sitemap submit + rolling index check (scheduler `schedule_daily`, 6:08 Central, `{task:'search'}`), Analytics tab "google search" view. After deploy: confirm the first daily run's result in the search view (sitemap sent, pages checked, no errors; if the sitemap fetch is blocked by the WAF, give the Lambda role `s3:GetObject` on `sitemap.xml` instead). Course installs no longer need a manual sitemap resubmit.
   - Before any ad spend: GA4 key events (above), and review the Google Ads account (702 google / cpc sessions in the last year, no tracked sales).
-- [ ] **Review the Google Analytics setup, and walk David through what GA can tell him** (added Oct 26 2026). Check that every public page (including the new study pages) reports to `G-FL5BKJFVXF`, that the stream and Search Console link are healthy, then a short guided tour: traffic sources, which pages and prints get looked at, art-fair QR scans, and whether ad clicks show up. Teach-as-you-go, not a report.
 - [ ] **Master record, SSD and Mac (David, Dec 6 2026: priority with Google):** fill the master-record tags; drop-folder automation on the SSD; a Mac home-folder space audit.
 
 ### Waiting on a date or event (David, Dec 6 2026)
 
 Can't be done before the date or event named. Scheduled tasks run on their own and message David.
 
+- [ ] **After Dec 8 (Claude, 7 am reminder set):** check the first `schedule_daily` Search Console run (`gsc_index.lastRun`).
 - [ ] **Dec 9 (scheduled):** **GA4 key events — follow-up (Dec 6 2026; live on `main` Dec 6 2026):** after the deploy, once `begin_checkout`, `etsy_click` and `generate_lead` first show in GA (Admin → Data display → Events → Recent events, up to a day after the first one), star each as a key event. GA's new UI has no way to add a key event by name before it arrives. `purchase` is already a key event (GA default).
 - [ ] **After Dec 8:** **Claude: after the Tue Dec 8 11:00 run,** check the log and that the Reel shows in the Reels tab.
 - [ ] **Jan 3 2027, then quarterly (scheduled):** **Kansas tax rates refresh quarterly (Claude):** KDOR publishes new 5-digit ZIP rate files for Jan 1, Apr 1, Jul 1, Oct 1 (ksrevenue.gov/5digitzip.html). Next: Jan 1 2027. Replace `KS_RATES` and `KS_RATES_EFFECTIVE` in index.mjs.
