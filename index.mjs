@@ -3577,17 +3577,30 @@ async function adGraph(path, opts) {
 }
 const AD_EDITABLE = ['primaryText', 'headline', 'dailyBudget', 'days'];
 
+// Ads use their own never-expiring token (system user "DNA Ads", secret `dna/meta-ads` { token }, Dec 7 2026): the posting
+// login is a business-integration system user, which Meta would not grant ads_management. Falls back to the posting token.
+let adTokenCache = null;
+async function adToken() {
+  if (adTokenCache !== null) return adTokenCache;
+  try {
+    const r = await secrets.send(new GetSecretValueCommand({ SecretId: 'dna/meta-ads' }));
+    adTokenCache = String(JSON.parse(r.SecretString || '{}').token || '').trim();
+  } catch (e) { console.log('dna/meta-ads not readable:', e.name || e.message); adTokenCache = ''; }
+  return adTokenCache;
+}
+
 async function adCtx() {
   const tok = await igGet('tokens');
-  if (!tok?.accessToken) throw new Error('Meta is not connected. Reconnect from the Instagram tab.');
+  const own = await adToken();
+  if (!tok?.accessToken && !own) throw new Error('Meta is not connected. Reconnect from the Instagram tab.');
   const set = (await igGet('ads_settings')) || {};
   let act = set.adAccountId;
   if (!act) {
-    const a = ((await adGraph('/me/adaccounts', { params: { fields: 'id,name' }, token: tok.accessToken })).data || [])[0];
+    const a = ((await adGraph('/me/adaccounts', { params: { fields: 'id,name' }, token: own || tok.accessToken })).data || [])[0];
     if (!a?.id) throw new Error('No ad account came with the Meta login. Reconnect and tick the ad account.');
     act = a.id;
   }
-  return { tok, token: tok.accessToken, act: act.startsWith('act_') ? act : `act_${act}`, set };
+  return { tok: tok || {}, token: own || tok.accessToken, act: act.startsWith('act_') ? act : `act_${act}`, set };
 }
 
 const adPublic = (it) => ({

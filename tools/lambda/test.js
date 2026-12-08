@@ -1026,6 +1026,8 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(cl.statusCode === 200 && ld?.child_attachments?.length === 2 && ld.multi_share_optimized === false && ld.child_attachments[1].link.endsWith('view=c')
       && calls.filter(c => /adimages$/.test(c.u)).length === 2, `ads: carousel launch ${cl.statusCode} ${JSON.stringify(ld || {}).slice(0, 160)}`);
     ig.delete(car.id);
+    // with the dedicated ads token stored, ad calls use it, not the posting token (cache is per cold start, so only presence is checked here)
+    check(calls.every(c => !c.u.includes('graph.facebook.com') || c.body.get('access_token') === 'tok' || /access_token=tok\b/.test(c.u)), 'ads: without dna/meta-ads the posting token is used');
     for (const k of ['tokens', 'ads_settings', draft.id]) ig.delete(k);
     global.fetch = realFetch;
   }
