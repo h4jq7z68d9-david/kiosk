@@ -3492,6 +3492,77 @@ async function fbGraph(path, opts) {
   catch (e) { throw new Error(e.message.replace(/^Instagram /, 'Facebook ')); }
 }
 
+// ── Google connection (Dec 7 2026): one sign-in for Google Ads, Analytics (read) and Search Console ──────────
+// OAuth client "DNA Admin Lambda" in Cloud project "API Project" (api-project-101350896106, Ads API at Explorer access);
+// keys in Secrets Manager `dna/google` { clientId, clientSecret }; the refresh token lives on the `google` row of dna-instagram.
+const G_SECRET   = 'dna/google';
+const G_REDIRECT = 'https://davidnicholsonart.com/admin/google/callback';
+const G_SCOPES   = ['https://www.googleapis.com/auth/adwords', 'https://www.googleapis.com/auth/analytics.readonly', 'https://www.googleapis.com/auth/webmasters'];
+let gKeysCache = null;
+async function gKeys() {
+  if (gKeysCache) return gKeysCache;
+  const r = await secrets.send(new GetSecretValueCommand({ SecretId: G_SECRET }));
+  const j = JSON.parse(r.SecretString || '{}');
+  if (!j.clientId || !j.clientSecret) throw new Error('dna/google secret is missing clientId or clientSecret');
+  gKeysCache = { clientId: String(j.clientId).trim(), clientSecret: String(j.clientSecret).trim() };
+  return gKeysCache;
+}
+
+async function gConnect(cors) {
+  const { clientId } = await gKeys();
+  const state = b64url(randomBytes(24));
+  await igPut({ id: `gpending_${state}`, createdAt: Date.now() });
+  const qs = new URLSearchParams({ client_id: clientId, redirect_uri: G_REDIRECT, response_type: 'code', scope: G_SCOPES.join(' '),
+    access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state });
+  return ok({ url: `https://accounts.google.com/o/oauth2/v2/auth?${qs}` }, cors);
+}
+
+const gPage = (status, title, lines) => {
+  const page = etsyPage(status, title, lines);
+  page.body = page.body.replace('</body>', '<p><a href="/admin.html#ads">Back to admin</a></p></body>');
+  return page;
+};
+
+// Public (a browser navigation carries no admin token) but inert without an unexpired, unused pending row.
+async function gCallback(q) {
+  if (q?.error) return gPage(400, 'Google did not connect', [`Google returned: ${q.error}`]);
+  const state = q?.state;
+  if (!state || !ETSY_STATE_RE.test(state) || !q?.code) return gPage(400, 'Link expired', ['This connect attempt is invalid or has expired. Try again from admin.']);
+  const p = await igGet(`gpending_${state}`);
+  if (!p || !(Date.now() - Number(p.createdAt || 0) < IG_PENDING_MS)) return gPage(400, 'Link expired', ['This connect attempt is invalid or has expired. Try again from admin.']);
+  await igDel(`gpending_${state}`);
+  const { clientId, clientSecret } = await gKeys();
+  const res = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ code: q.code, client_id: clientId, client_secret: clientSecret, redirect_uri: G_REDIRECT, grant_type: 'authorization_code' }).toString() });
+  const t = await res.json().catch(() => ({}));
+  if (!res.ok || !t.refresh_token) throw new Error(`Google token exchange failed (${res.status}): ${t.error_description || t.error || 'no refresh token'}`);
+  const granted = String(t.scope || '').split(' ').filter(Boolean);
+  await igPut({ id: 'google', refreshToken: t.refresh_token, scope: granted, connectedAt: new Date().toISOString() });
+  const missing = G_SCOPES.filter(s => !granted.includes(s)).map(s => s.split('/').pop());
+  return gPage(200, 'Google connected', missing.length ? [`Connected, but these were not allowed: ${missing.join(', ')}. Connect again and tick every box.`] : ['Ads, Analytics and Search Console are connected.']);
+}
+
+let gAccess = null;
+async function gToken() {
+  if (gAccess && gAccess.exp > Date.now() + 60000) return gAccess.token;
+  const row = await igGet('google');
+  if (!row?.refreshToken) throw new Error('Google is not connected');
+  const { clientId, clientSecret } = await gKeys();
+  const res = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ refresh_token: row.refreshToken, client_id: clientId, client_secret: clientSecret, grant_type: 'refresh_token' }).toString() });
+  const t = await res.json().catch(() => ({}));
+  if (!res.ok || !t.access_token) throw new Error(`Google token refresh failed (${res.status}): ${t.error_description || t.error || ''}`);
+  gAccess = { token: t.access_token, exp: Date.now() + (Number(t.expires_in) || 3600) * 1000 };
+  return gAccess.token;
+}
+
+async function gStatus() {
+  const row = await igGet('google');
+  if (!row?.refreshToken) return { connected: false };
+  try { await gToken(); return { connected: true, connectedAt: row.connectedAt, scope: (row.scope || []).map(s => s.split('/').pop()) }; }
+  catch (e) { return { connected: false, error: e.message }; }
+}
+
 // ── Meta ads (Dec 7 2026) ───────────────────────────────────────────────────────
 // Drafts are rows `ad_<id>` in dna-instagram, written by Claude (status 'draft'). Nothing reaches Meta until David
 // presses "Approve and launch" in admin; launch builds campaign → ad set → creative → ad, all PAUSED, then turns the
@@ -3548,7 +3619,8 @@ async function adsAdminGet(cors) {
     } catch (e) { out.error = e.message; }
     return out;
   }));
-  return ok({ connected: !!ctx, account: ctx ? { id: ctx.act.replace(/^act_/, ''), name: account?.name || '', currency: account?.currency || 'USD' } : null,
+  const google = await gStatus().catch((e) => ({ connected: false, error: e.message }));
+  return ok({ google, connected: !!ctx, account: ctx ? { id: ctx.act.replace(/^act_/, ''), name: account?.name || '', currency: account?.currency || 'USD' } : null,
     monthSpend, monthlyLimit: Number(ctx?.set.monthlyLimit) || null, warn, drafts, campaigns }, cors);
 }
 
@@ -3956,6 +4028,7 @@ export const handler = async (event) => {
 
     // Instagram connect return — public, but inert without an unexpired pending row in dna-instagram; see igCallback.
     if (method === 'GET'  && path === '/admin/threads/callback') return await thCallback(event.queryStringParameters || {}).catch((e) => { console.error('Threads callback:', e); return igPage(502, 'Threads did not connect', [e.message || 'Unknown error']); });
+    if (method === 'GET'  && path === '/admin/google/callback') return await gCallback(event.queryStringParameters || {}).catch((e) => { console.error('Google callback:', e); return gPage(502, 'Google did not connect', [e.message || 'Unknown error']); });
     if (method === 'GET'  && path === '/admin/instagram/callback') return await igCallback(event.queryStringParameters || {}).catch((e) => { console.error('Instagram callback:', e); return igPage(502, 'Instagram did not connect', [e.message || 'Unknown error']); });
 
     // Jill Nicholson expenses (expenses-jill-nicholson.html) — own password/token/table; must come before
@@ -4072,6 +4145,7 @@ export const handler = async (event) => {
 
       // Meta ads
       if (method === 'GET'  && path === '/admin/ads') return await adsAdminGet(cors);
+      if (method === 'POST' && path === '/admin/google/connect') return await gConnect(cors);
       const adMatch = path.match(/^\/admin\/ads\/(ad_[A-Za-z0-9_-]+)(?:\/(launch|pause|resume))?$/);
       if (adMatch) {
         const [, adId, act] = adMatch;

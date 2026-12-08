@@ -1183,7 +1183,10 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
 
     <div class="tab-panel" id="tab-ads">
       <div class="ig-wrap">
-        <div class="ig-status" id="ad-status">Loading…</div>
+        <div class="ig-status-wrap">
+          <div class="ig-status" id="ad-status">Loading…</div>
+          <div class="ig-status" id="ad-status-g"></div>
+        </div>
         <div class="table-section" id="ad-cap" hidden></div>
         <div class="table-section">
           <div class="table-header">
@@ -2117,6 +2120,10 @@ function adRender() {
   document.getElementById('ad-status').innerHTML = s.connected
     ? `<span>Ad account ${igEsc(s.account.id)}${s.account.name ? ' · ' + igEsc(s.account.name) : ''}</span>`
     : `<span>Not connected${s.warn ? ': ' + igEsc(s.warn) : ''}</span>`;
+  const g = s.google || {};
+  document.getElementById('ad-status-g').innerHTML = g.connected
+    ? `<span>Google: connected</span><button class="btn-sm" onclick="gConnect()">Reconnect</button>`
+    : `<span>Google: ${g.error ? 'connection failed' : 'not connected'}</span><button class="btn-sm" onclick="gConnect()">Connect Google</button>`;
   const cap = document.getElementById('ad-cap');
   cap.hidden = s.monthSpend == null;
   if (s.monthSpend != null) {
@@ -2165,6 +2172,11 @@ function adRender() {
       ${btn}
     </div>`;
   }).join('') : '<div class="ig-empty">Nothing launched yet.</div>';
+}
+
+async function gConnect() {
+  try { const r = await api('POST', '/google/connect'); location.href = r.url; }
+  catch (e) { alert('Could not start: ' + e.message); }
 }
 
 async function adSave(id) {

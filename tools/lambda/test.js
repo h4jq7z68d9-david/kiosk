@@ -81,6 +81,7 @@ const ADMIN_ROUTES = [
   ['GET', '/admin/gallery-stock'], ['PUT', '/admin/gallery-stock'], ['DELETE', '/admin/gallery-stock/p1__Phoenix_Gallery'],
   ['GET', '/admin/checklists'], ['POST', '/admin/checklists'], ['PUT', '/admin/checklists/c1'], ['DELETE', '/admin/checklists/c1'],
   ['GET', '/admin/ads'], ['PUT', '/admin/ads/ad_1'], ['DELETE', '/admin/ads/ad_1'],
+  ['POST', '/admin/google/connect'],
   ['POST', '/admin/ads/ad_1/launch'], ['POST', '/admin/ads/ad_1/pause'], ['POST', '/admin/ads/ad_1/resume'],
   ['GET', '/admin/nothing-here'],
 ];
@@ -1027,6 +1028,26 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     ig.delete(car.id);
     for (const k of ['tokens', 'ads_settings', draft.id]) ig.delete(k);
     global.fetch = realFetch;
+  }
+
+  // ── 10. Google connect: callback is inert without a pending row; with one it stores only the refresh token row ──
+  {
+    stubs.secretValues['dna/google'] = { clientId: 'g-client', clientSecret: 'g-secret' };
+    const ig = stubs.table('dna-instagram');
+    const bad = await handler(event('GET', '/admin/google/callback', { query: { state: 'y'.repeat(30), code: 'c' } }));
+    check(bad.statusCode === 400 && !ig.has('google'), 'google: callback with unknown state must do nothing');
+    const con = JSON.parse((await handler(event('POST', '/admin/google/connect', { token: ENV.ADMIN_TOKEN }))).body);
+    check(/^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/.test(con.url) && /access_type=offline/.test(con.url) && /adwords/.test(con.url), 'google: connect url');
+    const st = [...ig.keys()].find(k => k.startsWith('gpending_')).slice(9);
+    const realFetch = global.fetch; let body = null;
+    global.fetch = async (u, o) => { body = new URLSearchParams(o.body); return { ok: true, status: 200, json: async () => ({ access_token: 'a', refresh_token: 'r1', expires_in: 3600, scope: 'https://www.googleapis.com/auth/adwords' }) }; };
+    const cb = await handler(event('GET', '/admin/google/callback', { query: { state: st, code: 'c' } }));
+    global.fetch = realFetch;
+    check(cb.statusCode === 200 && ig.get('google')?.refreshToken === 'r1' && !ig.has(`gpending_${st}`) && body.get('client_secret') === 'g-secret' && /not allowed/.test(cb.body),
+      `google: callback stores the token and names missing permissions (${cb.statusCode})`);
+    const again = await handler(event('GET', '/admin/google/callback', { query: { state: st, code: 'c' } }));
+    check(again.statusCode === 400, 'google: a used state must not work twice');
+    ig.delete('google');
   }
 
   // ── report ──
