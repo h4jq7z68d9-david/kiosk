@@ -3563,6 +3563,51 @@ async function gStatus() {
   catch (e) { return { connected: false, error: e.message }; }
 }
 
+// ── Google Ads (Dec 7 2026): read spend and campaigns, pause/resume. REST v26; Explorer access on "API Project";
+// customer id and the monthly budget David uses as a yardstick live on `ads_settings` (googleCustomerId, googleMonthly).
+// Google retired developer tokens for Cloud-project access (Sept 2026), so none is sent.
+const GADS = 'https://googleads.googleapis.com/v26';
+async function gAds(path, body) {
+  const token = await gToken();
+  const res = await fetch(GADS + path, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const d = j?.error?.details?.[0]?.errors?.[0]?.message || j?.error?.message || '';
+    throw new Error(`Google Ads ${path.split('/').pop()} failed (${res.status}): ${d}`);
+  }
+  return j;
+}
+const gSearch = async (cid, query) => (await gAds(`/customers/${cid}/googleAds:search`, { query })).results || [];
+const micros = (m) => Math.round(Number(m || 0) / 10000) / 100;
+
+async function googleAdsSummary(set) {
+  const cid = String(set.googleCustomerId || '').replace(/\D/g, '');
+  if (!cid) return null;
+  const out = { customerId: cid, monthlyBudget: Number(set.googleMonthly) || null, monthSpend: null, campaigns: [], warn: null };
+  try {
+    const [cust, list, month] = await Promise.all([
+      gSearch(cid, 'SELECT metrics.cost_micros FROM customer WHERE segments.date DURING THIS_MONTH'),
+      gSearch(cid, "SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign_budget.amount_micros FROM campaign WHERE campaign.status != 'REMOVED'"),
+      gSearch(cid, "SELECT campaign.id, metrics.cost_micros, metrics.clicks FROM campaign WHERE campaign.status != 'REMOVED' AND segments.date DURING THIS_MONTH"),
+    ]);
+    out.monthSpend = micros(cust[0]?.metrics?.costMicros);
+    const m = Object.fromEntries(month.map(r => [String(r.campaign?.id), r.metrics || {}]));
+    out.campaigns = list.map(r => ({ id: String(r.campaign?.id), name: r.campaign?.name || '', status: r.campaign?.status || '',
+      channel: r.campaign?.advertisingChannelType || '', dailyBudget: micros(r.campaignBudget?.amountMicros),
+      spend: micros(m[String(r.campaign?.id)]?.costMicros), clicks: Number(m[String(r.campaign?.id)]?.clicks || 0) }));
+  } catch (e) { out.warn = e.message; console.error('Ads tab Google read:', e.message); }
+  return out;
+}
+
+async function googleSetStatus(campaignId, status, cors) {
+  const set = (await igGet('ads_settings')) || {};
+  const cid = String(set.googleCustomerId || '').replace(/\D/g, '');
+  if (!cid) return err('No Google Ads customer id', 409, cors);
+  if (!/^\d+$/.test(campaignId)) return err('Bad campaign id', 400, cors);
+  await gAds(`/customers/${cid}/campaigns:mutate`, { operations: [{ update: { resourceName: `customers/${cid}/campaigns/${campaignId}`, status }, updateMask: 'status' }] });
+  return ok({ ok: true }, cors);
+}
+
 // ── Meta ads (Dec 7 2026) ───────────────────────────────────────────────────────
 // Drafts are rows `ad_<id>` in dna-instagram, written by Claude (status 'draft'). Nothing reaches Meta until David
 // presses "Approve and launch" in admin; launch builds campaign → ad set → creative → ad, all PAUSED, then turns the
@@ -3642,6 +3687,7 @@ async function adsAdminGet(cors) {
     return out;
   }));
   const google = await gStatus().catch((e) => ({ connected: false, error: e.message }));
+  if (google.connected) google.ads = await googleAdsSummary(ctx?.set || (await igGet('ads_settings')) || {});
   return ok({ google, connected: !!ctx, account: ctx ? { id: ctx.act.replace(/^act_/, ''), name: account?.name || '', currency: account?.currency || 'USD' } : null,
     monthSpend, monthlyLimit: Number(ctx?.set.monthlyLimit) || null, warn, drafts, campaigns }, cors);
 }
@@ -4168,6 +4214,8 @@ export const handler = async (event) => {
       // Meta ads
       if (method === 'GET'  && path === '/admin/ads') return await adsAdminGet(cors);
       if (method === 'POST' && path === '/admin/google/connect') return await gConnect(cors);
+      const gcMatch = path.match(/^\/admin\/ads\/google\/(\d+)\/(pause|resume)$/);
+      if (gcMatch && method === 'POST') return await googleSetStatus(gcMatch[1], gcMatch[2] === 'pause' ? 'PAUSED' : 'ENABLED', cors);
       const adMatch = path.match(/^\/admin\/ads\/(ad_[A-Za-z0-9_-]+)(?:\/(launch|pause|resume))?$/);
       if (adMatch) {
         const [, adId, act] = adMatch;

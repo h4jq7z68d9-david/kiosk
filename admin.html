@@ -264,6 +264,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   .mk-pill { display: inline-block; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 10px; white-space: nowrap; background: var(--bg3); color: var(--ink2); margin-top: 2px; }
   .mk-pill.run { background: #e3f1e9; color: var(--green); }
   .mk-err { font-size: 12px; color: var(--red); margin-top: 4px; }
+  .mk-gtile { width: 44px; height: 44px; border-radius: 5px; background: var(--bg2); display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--ink2); }
   .mk-strip { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
   .mk-card { position: relative; width: 72px; }
   .mk-card img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; display: block; background: var(--bg2); }
@@ -2125,12 +2126,16 @@ function adRender() {
     ? `<span>Google: connected</span><button class="btn-sm" onclick="gConnect()">Reconnect</button>`
     : `<span>Google: ${g.error ? 'connection failed' : 'not connected'}</span><button class="btn-sm" onclick="gConnect()">Connect Google</button>`;
   const cap = document.getElementById('mk-cap');
-  cap.hidden = s.monthSpend == null;
-  if (s.monthSpend != null) {
+  const ga = g.ads || null;
+  if (ga?.warn) document.getElementById('mk-status-g').insertAdjacentHTML('beforeend', `<span class="mk-err">${igEsc(ga.warn)}</span>`);
+  const gSpend = ga && ga.monthSpend != null ? ga.monthSpend : null;
+  cap.hidden = s.monthSpend == null && gSpend == null;
+  if (!cap.hidden) {
     const month = new Date().toLocaleDateString(undefined, { month: 'long' });
-    const pct = s.monthlyLimit ? Math.min(100, s.monthSpend / s.monthlyLimit * 100) : 0;
-    cap.innerHTML = `<div class="mk-cap"><div class="mk-cap-row"><span>${month} spend</span><span><b>${adMoney(s.monthSpend)}</b>${s.monthlyLimit ? ` of $${s.monthlyLimit} monthly limit` : ''}</span></div>
-      ${s.monthlyLimit ? `<div class="mk-bar"><i style="width:${pct}%"${pct >= 100 ? ' class="over"' : ''}></i></div>` : ''}</div>`;
+    const bar = (v, of) => of ? `<div class="mk-bar"><i style="width:${Math.min(100, v / of * 100)}%"${v >= of ? ' class="over"' : ''}></i></div>` : '';
+    const meta = s.monthSpend != null ? `<div class="mk-cap-row"><span>meta</span><span><b>${adMoney(s.monthSpend)}</b>${s.monthlyLimit ? ` of $${s.monthlyLimit} monthly limit` : ''}</span></div>${bar(s.monthSpend, s.monthlyLimit)}` : '';
+    const goog = gSpend != null ? `<div class="mk-cap-row" style="margin-top:6px"><span>google</span><span><b>${adMoney(gSpend)}</b>${ga.monthlyBudget ? ` of about $${ga.monthlyBudget} budgeted` : ''}</span></div>${bar(gSpend, ga.monthlyBudget)}` : '';
+    cap.innerHTML = `<div class="mk-cap"><div class="mk-cap-row"><span>${month} spend</span><span><b>${adMoney((s.monthSpend || 0) + (gSpend || 0))}</b> total</span></div>${meta}${goog}</div>`;
   }
   document.getElementById('mk-drafts').innerHTML = s.drafts.length ? s.drafts.map(d => `
     <div class="mk-draft">
@@ -2157,7 +2162,7 @@ function adRender() {
         </div>`}
       </div>
     </div>`).join('') : '<div class="ig-empty">No drafts. Ask Claude for one.</div>';
-  document.getElementById('mk-campaigns').innerHTML = s.campaigns.length ? s.campaigns.map(c => {
+  document.getElementById('mk-campaigns').innerHTML = (s.campaigns.map(c => {
     const st = (c.metaStatus || '').toUpperCase();
     const running = st === 'ACTIVE', paused = st === 'PAUSED' || st === 'CAMPAIGN_PAUSED';
     const label = running ? 'running' : paused ? 'paused' : st ? st.toLowerCase().replace(/_/g, ' ') : 'unknown';
@@ -2166,12 +2171,24 @@ function adRender() {
     return `<div class="mk-row">
       <img src="${igEsc(adThumb(c))}" alt="">
       <div><div class="mk-n">${igEsc(c.title)}</div><span class="mk-pill${running ? ' run' : ''}">${label}</span>
-        <div class="mk-s">${igDate(c.launchedAt)} · ${adMoney(adTotal(c))} budget</div>${c.error ? `<div class="mk-err">${igEsc(c.error)}</div>` : ''}</div>
+        <div class="mk-s">meta · ${igDate(c.launchedAt)} · ${adMoney(adTotal(c))} budget</div>${c.error ? `<div class="mk-err">${igEsc(c.error)}</div>` : ''}</div>
       <div class="mk-m">${adMoney(c.spend)}<b>spent</b></div>
       <div class="mk-m mk-hide-m">${c.clicks ?? '—'}<b>clicks</b></div>
       ${btn}
     </div>`;
-  }).join('') : '<div class="ig-empty">Nothing launched yet.</div>';
+  }).join('') + (ga?.campaigns || []).map(c => {
+    const running = c.status === 'ENABLED', paused = c.status === 'PAUSED';
+    const btn = running ? `<button class="btn-sm" onclick="gCampStatus('${igEsc(c.id)}','pause')">Pause</button>`
+      : paused ? `<button class="btn-sm" onclick="gCampStatus('${igEsc(c.id)}','resume')">Resume</button>` : '<span></span>';
+    return `<div class="mk-row">
+      <div class="mk-gtile">G</div>
+      <div><div class="mk-n">${igEsc(c.name)}</div><span class="mk-pill${running ? ' run' : ''}">${running ? 'running' : paused ? 'paused' : igEsc(c.status.toLowerCase())}</span>
+        <div class="mk-s">google${c.dailyBudget ? ` · ${adMoney(c.dailyBudget)}/day` : ''}</div></div>
+      <div class="mk-m">${adMoney(c.spend)}<b>this month</b></div>
+      <div class="mk-m mk-hide-m">${c.clicks}<b>clicks</b></div>
+      ${btn}
+    </div>`;
+  }).join('')) || '<div class="ig-empty">Nothing launched yet.</div>';
 }
 
 async function gConnect() {
@@ -2206,6 +2223,12 @@ async function adDiscard(id) {
   if (!confirm('Discard this draft?')) return;
   try { await api('DELETE', '/ads/' + encodeURIComponent(id)); await adLoad(); }
   catch (e) { alert('Not discarded: ' + e.message); }
+}
+
+async function gCampStatus(id, act) {
+  if (act === 'pause' && !confirm('Pause this Google campaign?')) return;
+  try { await api('POST', '/ads/google/' + encodeURIComponent(id) + '/' + act); await adLoad(); }
+  catch (e) { alert((act === 'pause' ? 'Not paused: ' : 'Not resumed: ') + e.message); }
 }
 
 async function adStatus(id, act) {

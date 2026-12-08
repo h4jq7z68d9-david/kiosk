@@ -81,7 +81,7 @@ const ADMIN_ROUTES = [
   ['GET', '/admin/gallery-stock'], ['PUT', '/admin/gallery-stock'], ['DELETE', '/admin/gallery-stock/p1__Phoenix_Gallery'],
   ['GET', '/admin/checklists'], ['POST', '/admin/checklists'], ['PUT', '/admin/checklists/c1'], ['DELETE', '/admin/checklists/c1'],
   ['GET', '/admin/ads'], ['PUT', '/admin/ads/ad_1'], ['DELETE', '/admin/ads/ad_1'],
-  ['POST', '/admin/google/connect'],
+  ['POST', '/admin/google/connect'], ['POST', '/admin/ads/google/123/pause'], ['POST', '/admin/ads/google/123/resume'],
   ['POST', '/admin/ads/ad_1/launch'], ['POST', '/admin/ads/ad_1/pause'], ['POST', '/admin/ads/ad_1/resume'],
   ['GET', '/admin/nothing-here'],
 ];
@@ -1050,6 +1050,41 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const again = await handler(event('GET', '/admin/google/callback', { query: { state: st, code: 'c' } }));
     check(again.statusCode === 400, 'google: a used state must not work twice');
     ig.delete('google');
+  }
+
+  // ── 11. Google Ads: Ads tab reads spend and campaigns; pause sends a status-only update ──
+  {
+    stubs.secretValues['dna/google'] = { clientId: 'g-client', clientSecret: 'g-secret' };
+    const ig = stubs.table('dna-instagram');
+    ig.set('google', { id: 'google', refreshToken: 'r1' });
+    ig.set('ads_settings', { id: 'ads_settings', googleCustomerId: '379-679-7636', googleMonthly: 60 });
+    const realFetch = global.fetch; const calls = [];
+    global.fetch = async (u, o) => {
+      u = String(u); const body = o?.body ? (o.headers?.['Content-Type'] === 'application/json' ? JSON.parse(o.body) : String(o.body)) : null;
+      calls.push({ u, body, auth: o?.headers?.Authorization });
+      const j = (x) => ({ ok: true, status: 200, json: async () => x, text: async () => JSON.stringify(x) });
+      if (u.includes('oauth2.googleapis.com/token')) return j({ access_token: 'ga', expires_in: 3600 });
+      if (u.endsWith(':search')) {
+        const q = body.query;
+        if (q.includes('FROM customer')) return j({ results: [{ metrics: { costMicros: '38000000' } }] });
+        if (q.includes('segments.date')) return j({ results: [{ campaign: { id: '555' }, metrics: { costMicros: '38000000', clicks: '214' } }] });
+        return j({ results: [{ campaign: { id: '555', name: 'PMax prints', status: 'ENABLED', advertisingChannelType: 'PERFORMANCE_MAX' }, campaignBudget: { amountMicros: '2000000' } }] });
+      }
+      if (u.endsWith('campaigns:mutate')) return j({ results: [{}] });
+      if (u.includes('graph.facebook.com')) return { ok: false, status: 400, text: async () => JSON.stringify({ error: { message: 'no meta in this test' } }) };
+      throw new Error('unexpected fetch ' + u);
+    };
+    const g = JSON.parse((await handler(event('GET', '/admin/ads', { token: ENV.ADMIN_TOKEN }))).body);
+    const ga = g.google?.ads;
+    check(ga && ga.customerId === '3796797636' && ga.monthSpend === 38 && ga.campaigns[0]?.dailyBudget === 2 && ga.campaigns[0]?.clicks === 214 && ga.campaigns[0]?.spend === 38,
+      `google ads: summary ${JSON.stringify(ga).slice(0, 200)}`);
+    check(calls.filter(c => c.u.includes('googleads')).every(c => c.u.startsWith('https://googleads.googleapis.com/v26/customers/3796797636/') && c.auth === 'Bearer ga'), 'google ads: v26, right customer, bearer token');
+    calls.length = 0;
+    const pz = await handler(event('POST', '/admin/ads/google/555/pause', { token: ENV.ADMIN_TOKEN }));
+    const m = calls.find(c => c.u.endsWith('campaigns:mutate'));
+    check(pz.statusCode === 200 && m?.body?.operations?.[0]?.updateMask === 'status' && m.body.operations[0].update.status === 'PAUSED' && m.body.operations[0].update.resourceName === 'customers/3796797636/campaigns/555', 'google ads: pause is a status-only update');
+    global.fetch = realFetch;
+    for (const k of ['google', 'ads_settings']) ig.delete(k);
   }
 
   // ── report ──
