@@ -12,7 +12,8 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 - Lambda tests: ad routes added to the auth-gate list; new launch-order, cleanup, edit-range, no-relaunch, carousel and Google callback checks. 731 pass.
 
 - Live on `main` Dec 7 2026 (David). Meta ad account check and Google sign-in both worked (Google: adwords, analytics.readonly, webmasters). `ads_settings` row written ({ act_1111710484053024, monthlyLimit 50 }).
-- `ad-images/`: the nine 2026 paintings (Square originals, whole, centred on white, 1080 × 1080, q88) for the first carousel draft `ad_20261207_2026prints`. David's picks, trimmed to five: U.S. 50 East, Junction, Errands, Fluffy, Off Maple Street (images for the other four stay in the folder, unused).
+- Meta ad permissions: the posting login is a business-integration system user ("DNA Posting System User") and Meta would not grant it `ads_management`/`ads_read` (diagnostic line in the Ads tab showed its granted list). Fix: David made system user **DNA_Ads** (Admin; app DNA Posting, ad account 1111710484053024, Page and Instagram assigned) and a never-expiring token in Secrets Manager `dna/meta-ads` { token }, readable by `dna-kiosk-role` (`meta-ads-secret-read`). `adCtx()` uses it, falling back to the posting token. The posting app had also been given the other ad account (120234461731510509) on Dec 1; the ads use 1111710484053024.
+- `meta-cards/` (first named `ad-images/`; renamed with the admin `ad-*` classes to `mk-*` because content blockers hid them on David's iPad): the nine 2026 paintings (Square originals, whole, centred on white, 1080 × 1080, q88) for the first carousel draft `ad_20261207_2026prints`. David's picks, trimmed to five: U.S. 50 East, Junction, Errands, Fluffy, Off Maple Street (images for the other four stay in the folder, unused).
 
 ### Completed This Session (Dec 7 2026, privacy page)
 
