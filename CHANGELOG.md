@@ -9,6 +9,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 - gallery.html and originals.html: `view_item` GA event when a painting card opens — the funnel's "viewed a print" step and the print list count from this deploy on (nothing earlier exists).
 - New `card.html` (noindex, not in the sitemap): redirects to `/?utm_source=business_card&utm_medium=qr`. Current business cards point at the bare homepage, so past card scans read as direct and can't be separated. Next card order: QR code to `https://davidnicholsonart.com/card.html` (David).
 - Kiosk QR codes left untagged: the kiosk isn't used (David).
+- Live on `main` Dec 7 2026 (David). First load failed: Analytics Admin API off on Cloud project 101350896106; David enabled the Admin and Data APIs, then the tab loaded (12 months: 2,843 visitors).
 - Lambda tests: `/admin/traffic` in the auth-gate list; new property lookup, grouping, funnel, totals, pages, prints split and fallback checks. 762 pass.
 
 ### Completed This Session (Dec 7 2026)
