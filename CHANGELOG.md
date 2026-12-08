@@ -12,7 +12,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 - Lambda tests: ad routes added to the auth-gate list; new launch-order, cleanup, edit-range, no-relaunch, carousel and Google callback checks. 731 pass.
 
 - Live on `main` Dec 7 2026 (David). Meta ad account check and Google sign-in both worked (Google: adwords, analytics.readonly, webmasters). `ads_settings` row written ({ act_1111710484053024, monthlyLimit 50 }).
-- `ad-images/`: the nine 2026 paintings (Square originals, whole, centred on white, 1080 × 1080, q88) for the first carousel draft `ad_20261207_2026prints`. David's picks: 2026 work, not Outside of Town or Fast Eddy.
+- `ad-images/`: the nine 2026 paintings (Square originals, whole, centred on white, 1080 × 1080, q88) for the first carousel draft `ad_20261207_2026prints`. David's picks, trimmed to five: U.S. 50 East, Junction, Errands, Fluffy, Off Maple Street (images for the other four stay in the folder, unused).
 
 ### Completed This Session (Dec 7 2026, privacy page)
 
