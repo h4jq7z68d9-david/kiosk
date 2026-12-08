@@ -4,6 +4,8 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 ### Completed This Session (Dec 8 2026, Instagram fallback)
 
+- Facebook links in the admin's Instagram tab didn't open (stored as facebook.com/{pageId}_{postId}). index.mjs `fbPermalink()` now asks Graph for `permalink_url`, falling back to facebook.com/{pageId}/posts/{postId}; admin.html `fbLink()` rewrites links already stored. Test expectation updated.
+- admin.html: the Instagram tab is labelled **Social** (covers Instagram, Facebook Page, Threads; David approved Dec 8 2026). Tab id stays `instagram`, so `#instagram` links still work.
 - index.mjs: the Instagram catalog fallback skips sold originals (David, Dec 8 2026, after Untitled Turbine, sold, was posted that morning), by the originals page's rule: Square "Original Available" off, not at a gallery, with dimensions. Live catalog check: 40 of 53 paintings stay eligible. Test added (781 pass).
 
 ### Completed This Session (Dec 7 2026, Search Console)

@@ -4023,14 +4023,22 @@ async function fbPublish(fb, kind, urls, caption) {
   if (urls.length === 1) {
     const p = await fbGraph(`/${page}/photos`, { method: 'POST', params: { url: urls[0], message: caption }, token });
     const postId = p.post_id || p.id;
-    return { id: String(postId), permalink: `https://www.facebook.com/${postId}` };
+    return { id: String(postId), permalink: await fbPermalink(String(postId), token) };
   }
   const ids = [];
   for (const u of urls) ids.push((await fbGraph(`/${page}/photos`, { method: 'POST', params: { url: u, published: 'false' }, token })).id);
   const params = { message: caption };
   ids.forEach((id, i) => { params[`attached_media[${i}]`] = JSON.stringify({ media_fbid: id }); });
   const f = await fbGraph(`/${page}/feed`, { method: 'POST', params, token });
-  return { id: String(f.id), permalink: `https://www.facebook.com/${f.id}` };
+  return { id: String(f.id), permalink: await fbPermalink(String(f.id), token) };
+}
+
+// A Page post id is "{pageId}_{postId}"; facebook.com/{that} doesn't open (Dec 8 2026). Ask Graph for the real link,
+// else build facebook.com/{pageId}/posts/{postId}. admin.html's fbLink() rewrites links stored the old way.
+async function fbPermalink(postId, token) {
+  try { const j = await fbGraph(`/${postId}`, { params: { fields: 'permalink_url' }, token }); if (j?.permalink_url) return j.permalink_url; } catch { /* posted either way */ }
+  const [pg, ps] = postId.split('_');
+  return ps ? `https://www.facebook.com/${pg}/posts/${ps}` : `https://www.facebook.com/${postId}`;
 }
 
 async function thGraph(path, { method = 'GET', params = {}, token, base = TH_GRAPH } = {}) {

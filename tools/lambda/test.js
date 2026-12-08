@@ -773,7 +773,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     calls.length = 0;
     const r1 = await handler({ task: 'instagram' });
     const thBody = calls.find(c => /TU1\/threads$/.test(c.u))?.body;
-    check(r1.posted === 'upload' && r1.fb?.permalink === 'https://www.facebook.com/PG1_99' && r1.th?.permalink?.includes('threads.net'), `cross-post: photo to all three ${JSON.stringify(r1)}`);
+    check(r1.posted === 'upload' && r1.fb?.permalink === 'https://www.facebook.com/PG1/posts/99' && r1.th?.permalink?.includes('threads.net'), `cross-post: photo to all three ${JSON.stringify(r1)}`);
     check(thBody?.get('text') === 'New piece' && thBody?.get('topic_tag') === 'kcart' && thBody?.get('media_type') === 'IMAGE', `threads: text and topic ${thBody && JSON.stringify(Object.fromEntries(thBody))}`);
     check(calls.find(c => /PG1\/photos$/.test(c.u))?.body.get('message') === 'New piece\n\n#kcart #kansascityartist #originalart #painting', 'facebook: same caption as Instagram');
     check(calls.find(c => /PG1\/photos$/.test(c.u))?.body.get('access_token') === 'page-token', 'facebook: posts with the Page token');

@@ -771,7 +771,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
       <button class="tab-btn" id="tab-inventory-btn" onclick="switchTab('inventory')">Inventory</button>
       <button class="tab-btn" id="tab-booth-btn" onclick="switchTab('booth')">Booth Planner</button>
       <button class="tab-btn" id="tab-dashboard-btn" onclick="switchTab('dashboard')">Reports</button>
-      <button class="tab-btn" id="tab-instagram-btn" onclick="switchTab('instagram')">Instagram</button>
+      <button class="tab-btn" id="tab-instagram-btn" onclick="switchTab('instagram')">Social</button>
       <button class="tab-btn" id="tab-ads-btn" onclick="switchTab('ads')">Ads</button>
       <button class="tab-btn" id="tab-traffic-btn" onclick="switchTab('traffic')">Analytics</button>
     </div>
@@ -780,7 +780,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
       <option value="inventory">Inventory</option>
       <option value="booth">Booth Planner</option>
       <option value="dashboard">Reports</option>
-      <option value="instagram">Instagram</option>
+      <option value="instagram">Social</option>
       <option value="ads">Ads</option>
       <option value="traffic">Analytics</option>
     </select>
@@ -2036,11 +2036,13 @@ async function igPostNow() {
   alert(msg);
 }
 
+// Posts made before Dec 8 2026 stored facebook.com/{pageId}_{postId}, which doesn't open; point those at /{pageId}/posts/{postId}.
+const fbLink = u => String(u).replace(/^(https:\/\/www\.facebook\.com\/)(\d+)_(\d+)$/, '$1$2/posts/$3');
 // Facebook and Threads results under a posted row: a link when posted, the reason when not.
 function igXp(it) {
   const parts = [['Facebook', it.fb], ['Threads', it.th]].filter(([, x]) => x).map(([n, x]) => x.error
     ? `<span class="err">${n} not posted: ${igEsc(x.error)}</span>`
-    : (x.permalink ? `<a href="${igEsc(x.permalink)}" target="_blank" rel="noopener">${n}</a>` : n));
+    : (x.permalink ? `<a href="${igEsc(n === 'Facebook' ? fbLink(x.permalink) : x.permalink)}" target="_blank" rel="noopener">${n}</a>` : n));
   return parts.length ? `<div class="ig-row-meta ig-xp">${parts.join(' · ')}</div>` : '';
 }
 
