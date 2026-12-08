@@ -3273,7 +3273,7 @@ async function igAdminGet(cors) {
   const queue = items.filter(i => i.id.startsWith('q_')).sort((a, b) => a.id.localeCompare(b.id))
     .map(({ id, kind, url, urls, caption, createdAt, attempts, lastError }) => ({ id, kind: kind || 'image', url, count: (urls || [url]).length, caption: caption || '', createdAt, attempts: attempts || 0, lastError: lastError || null }));
   const posts = items.filter(i => i.id.startsWith('post_')).sort((a, b) => b.id.localeCompare(a.id)).slice(0, 10)
-    .map(({ id, source, kind, title, imgUrl, permalink, postedAt, caption, error, fb, th }) => ({ id, source, kind: kind || 'image', title: title || '', imgUrl, permalink: permalink || null, postedAt, caption: caption || '', error: error || null, fb: fb || null, th: th || null }));
+    .map(({ id, source, kind, title, imgUrl, permalink, postedAt, caption, error, fb, th, bs }) => ({ id, source, kind: kind || 'image', title: title || '', imgUrl, permalink: permalink || null, postedAt, caption: caption || '', error: error || null, fb: fb || null, th: th || null, bs: bs || null }));
   const th = items.find(i => i.id === 'threads');
   return ok({ connected: !!tok?.accessToken, username: tok?.username || '', queue, posts,
     facebook: fbPage(tok) ? { page: fbPage(tok).name } : null,
@@ -4140,7 +4140,94 @@ async function thPublish(row, containerId) {
 
 // Wraps one Instagram publish: prepares Threads, runs Instagram, then Facebook and Threads side by side.
 // Returns Instagram's result plus { fb, th } ({ id, permalink } or { error }, null when not connected).
-async function xpPublish(items, tok, kind, urls, caption, igFn) {
+// ── Bluesky cross-posting (Dec 8 2026): every automated post also goes to @davidnicholsonart.com ───────────────
+// Secret `dna/bluesky` = { handle, appPassword } (an app password, never the account password). Images only:
+// Bluesky takes up to 4 per post at ≤ 1,000,000 bytes each, so the catalog uses `bsky/<squareId>.jpg` copies the
+// deploy makes (tools/site/bsky-images.mjs), falling back to the Square original when that is small enough.
+// Video uploads are not sent (Bluesky video needs its own upload service); a catalog video day sends the still.
+// Text is capped at 300 characters by dropping trailing hashtags; hashtags get tag facets so they are clickable.
+const BS_SECRET = 'dna/bluesky';
+const BS_ENTRY = 'https://bsky.social';
+const BS_MAX_BYTES = 1000000;
+const BS_MAX_TEXT = 300;
+
+async function bsSession() {
+  const r = await secrets.send(new GetSecretValueCommand({ SecretId: BS_SECRET }));
+  const k = JSON.parse(r.SecretString || '{}');
+  if (!k.handle || !k.appPassword) throw new Error('Bluesky secret needs handle and appPassword');
+  const res = await fetch(`${BS_ENTRY}/xrpc/com.atproto.server.createSession`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identifier: k.handle, password: k.appPassword }) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Bluesky sign-in failed (${res.status}): ${j.message || j.error || ''}`);
+  const pds = (j.didDoc?.service || []).find(s => s.id === '#atproto_pds')?.serviceEndpoint || BS_ENTRY;
+  return { did: j.did, handle: j.handle || k.handle, jwt: j.accessJwt, pds };
+}
+
+// Text within 300 characters: drop hashtags from the end first, then cut with an ellipsis.
+function bsText(caption) {
+  let t = String(caption || '').trim();
+  const len = s => [...s].length;
+  while (len(t) > BS_MAX_TEXT && /\s#[^\s#]+\s*$/.test(t)) t = t.replace(/\s*#[^\s#]+\s*$/, '');
+  if (len(t) > BS_MAX_TEXT) t = [...t].slice(0, BS_MAX_TEXT - 1).join('').trimEnd() + '…';
+  return t;
+}
+function bsFacets(text) {
+  const enc = new TextEncoder(), out = [];
+  for (const m of text.matchAll(/(^|\s)#([^\s#.,!?;:]+)/g)) {
+    const start = enc.encode(text.slice(0, m.index + m[1].length)).length;
+    out.push({ index: { byteStart: start, byteEnd: start + enc.encode('#' + m[2]).length }, features: [{ $type: 'app.bsky.richtext.facet#tag', tag: m[2] }] });
+  }
+  return out;
+}
+// Width and height from a JPEG's start-of-frame marker (no image library in the Lambda).
+function jpegSize(b) {
+  if (!(b[0] === 0xFF && b[1] === 0xD8)) return null;
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xFF) { i++; continue; }
+    const m = b[i + 1], len = (b[i + 2] << 8) | b[i + 3];
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) return { height: (b[i + 5] << 8) | b[i + 6], width: (b[i + 7] << 8) | b[i + 8] };
+    i += 2 + len;
+  }
+  return null;
+}
+
+// images: [{ urls: [candidate, fallback...], alt }]
+async function bsPublish(images, caption) {
+  const s = await bsSession();
+  const auth = { Authorization: `Bearer ${s.jwt}` };
+  const embedImages = [];
+  for (const im of images.slice(0, 4)) {
+    let bytes = null, type = 'image/jpeg', tooBig = false;
+    for (const u of im.urls.filter(Boolean)) {
+      const r = await fetch(u).catch(() => null);
+      if (!r?.ok) continue;
+      const buf = new Uint8Array(await r.arrayBuffer());
+      if (buf.length > BS_MAX_BYTES) { tooBig = true; continue; }
+      bytes = buf; type = r.headers.get('content-type') || type; break;
+    }
+    if (!bytes) throw new Error(tooBig ? 'image over Bluesky\'s 1 MB limit (the next deploy makes a smaller copy)' : 'image could not be fetched');
+    const up = await fetch(`${s.pds}/xrpc/com.atproto.repo.uploadBlob`, { method: 'POST', headers: { ...auth, 'Content-Type': type }, body: bytes });
+    const uj = await up.json().catch(() => ({}));
+    if (!up.ok) throw new Error(`Bluesky image upload failed (${up.status}): ${uj.message || ''}`);
+    const dim = jpegSize(bytes);
+    embedImages.push({ alt: String(im.alt || '').slice(0, 2000), image: uj.blob, ...(dim ? { aspectRatio: dim } : {}) });
+  }
+  const text = bsText(caption);
+  const record = { $type: 'app.bsky.feed.post', text, facets: bsFacets(text), langs: ['en'], createdAt: new Date().toISOString(),
+    ...(embedImages.length ? { embed: { $type: 'app.bsky.embed.images', images: embedImages } } : {}) };
+  const cr = await fetch(`${s.pds}/xrpc/com.atproto.repo.createRecord`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ repo: s.did, collection: 'app.bsky.feed.post', record }) });
+  const cj = await cr.json().catch(() => ({}));
+  if (!cr.ok) throw new Error(`Bluesky post failed (${cr.status}): ${cj.message || ''}`);
+  const rkey = String(cj.uri || '').split('/').pop();
+  return { id: cj.uri, permalink: `https://bsky.app/profile/${s.handle}/post/${rkey}` };
+}
+// Same name tools/site/bsky-images.mjs gives the copy: changes when the Square image changes.
+const bsCopyUrl = (p) => `https://davidnicholsonart.com/bsky/${p.id}-${createHash('sha1').update(String(p.rawImg)).digest('hex').slice(0, 10)}.jpg`;
+
+// bs: { images: [{ urls, alt }] } for Bluesky, or { skip: reason }, or null when not sent.
+async function xpPublish(items, tok, kind, urls, caption, igFn, bs = null) {
   const thRow = items.find(i => i.id === 'threads');
   let thPrep = null;
   if (thRow?.accessToken) {
@@ -4149,13 +4236,15 @@ async function xpPublish(items, tok, kind, urls, caption, igFn) {
   }
   const r = await igFn();
   const fbP = fbPage(tok);
-  const [fb, th] = await Promise.all([
+  const [fb, th, bsk] = await Promise.all([
     fbP ? fbPublish(fbP, kind, urls, caption).catch(e => ({ error: e.message })) : null,
     thPrep ? thPrep.then(p => thPublish(p.row, p.id)).catch(e => ({ error: e.message })) : null,
+    bs?.images ? bsPublish(bs.images, caption).catch(e => ({ error: e.message })) : (bs?.skip ? { skipped: bs.skip } : null),
   ]);
   if (fb?.error) console.error('Facebook:', fb.error);
   if (th?.error) console.error('Threads:', th.error);
-  return { ...r, fb, th };
+  if (bsk?.error) console.error('Bluesky:', bsk.error);
+  return { ...r, fb, th, bs: bsk };
 }
 
 // Scheduled run: post one item. Returns what happened (also logged).
@@ -4177,7 +4266,8 @@ async function igPostNext({ force = false } = {}) {
     try {
       const r = await xpPublish(items, tok, q.kind || 'image', q.urls || [q.url], caption, () => q.kind === 'video'
         ? igPublishVideo(tok.accessToken, tok.igUserId, q.url, caption)
-        : igPublish(tok.accessToken, tok.igUserId, q.urls || [q.url], caption));
+        : igPublish(tok.accessToken, tok.igUserId, q.urls || [q.url], caption),
+        q.kind === 'video' ? { skip: 'videos are not sent to Bluesky' } : { images: (q.urls || [q.url]).map(u => ({ urls: [u], alt: '' })) });
       await log({ source: 'upload', kind: q.kind || 'image', imgUrl: q.url, count: (q.urls || [q.url]).length, caption, ...r });
       await igDel(q.id);
       return { posted: 'upload', id: q.id, ...r };
@@ -4213,13 +4303,14 @@ async function igPostNext({ force = false } = {}) {
   let lastErr = null;
   for (const p of pool.slice(0, IG_MAX_ATTEMPTS)) {
     const caption = igCatalogCaption(p, items.find(i => i.id === `tags_${p.id}`)?.tags || IG_TAGS[p.id]);
+    const bsImg = { images: [{ urls: [bsCopyUrl(p), p.rawImg], alt: p.alt || p.title }] }; // a video day sends the still to Bluesky
     try {
       let r, kind = 'image';
       if (wantVideo) {
-        try { r = await xpPublish(items, tok, 'video', [igVideoUrl(p)], caption, () => igPublishVideo(tok.accessToken, tok.igUserId, igVideoUrl(p), caption)); kind = 'video'; }
+        try { r = await xpPublish(items, tok, 'video', [igVideoUrl(p)], caption, () => igPublishVideo(tok.accessToken, tok.igUserId, igVideoUrl(p), caption), bsImg); kind = 'video'; }
         catch (ve) { console.error('Instagram catalog video failed, posting the image:', ve.message); }
       }
-      if (!r) r = await xpPublish(items, tok, 'image', [p.rawImg], caption, () => igPublish(tok.accessToken, tok.igUserId, p.rawImg, caption));
+      if (!r) r = await xpPublish(items, tok, 'image', [p.rawImg], caption, () => igPublish(tok.accessToken, tok.igUserId, p.rawImg, caption), bsImg);
       await log({ source: 'catalog', kind, squareId: p.id, title: p.title, imgUrl: p.img || p.rawImg, caption, ...r });
       return { posted: 'catalog', kind, squareId: p.id, title: p.title, ...r };
     } catch (e) {
@@ -4234,7 +4325,7 @@ async function igPostNext({ force = false } = {}) {
 // A scheduled post that didn't go out emails David (Dec 4 2026: Meta dropped the connection without warning).
 async function igFailureEmail(r) {
   if (r?.posted && NOTIFY_EMAIL) {
-    const bad = [['Facebook', r.fb], ['Threads', r.th]].filter(([, x]) => x?.error);
+    const bad = [['Facebook', r.fb], ['Threads', r.th], ['Bluesky', r.bs]].filter(([, x]) => x?.error);
     if (bad.length) {
       const body = ['The post went out on Instagram, but not on ' + bad.map(([n]) => n).join(' or ') + '.', '',
         ...bad.map(([n, x]) => `${n} said: ${x.error}`), '',

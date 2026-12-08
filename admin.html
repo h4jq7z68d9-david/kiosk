@@ -2038,9 +2038,11 @@ async function igPostNow() {
 
 // Posts made before Dec 8 2026 stored facebook.com/{pageId}_{postId}, which doesn't open; point those at /{pageId}/posts/{postId}.
 const fbLink = u => String(u).replace(/^(https:\/\/www\.facebook\.com\/)(\d+)_(\d+)$/, '$1$2/posts/$3');
-// Facebook and Threads results under a posted row: a link when posted, the reason when not.
+// Facebook, Threads and Bluesky results under a posted row: a link when posted, the reason when not.
 function igXp(it) {
-  const parts = [['Facebook', it.fb], ['Threads', it.th]].filter(([, x]) => x).map(([n, x]) => x.error
+  const parts = [['Facebook', it.fb], ['Threads', it.th], ['Bluesky', it.bs]].filter(([, x]) => x).map(([n, x]) => x.skipped
+    ? `<span>${n}: ${igEsc(x.skipped)}</span>`
+    : x.error
     ? `<span class="err">${n} not posted: ${igEsc(x.error)}</span>`
     : (x.permalink ? `<a href="${igEsc(n === 'Facebook' ? fbLink(x.permalink) : x.permalink)}" target="_blank" rel="noopener">${n}</a>` : n));
   return parts.length ? `<div class="ig-row-meta ig-xp">${parts.join(' · ')}</div>` : '';

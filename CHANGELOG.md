@@ -2,6 +2,15 @@
 
 Session-by-session history of davidnicholsonart.com and the kiosk/admin system, newest first, moved here from `Kiosk-Project-Summary.md` on Nov 6 2026 (blocks unchanged). Current state lives in `Kiosk-Project-Summary.md`; each session adds its "Completed This Session (date)" block at the top of this file.
 
+### Completed This Session (Dec 8 2026, Bluesky)
+
+- David's Bluesky handle is now **@davidnicholsonart.com** (TXT `_atproto.davidnicholsonart.com` = `did=did:plc:nygfvku4b7icssp7ix2fiy6a` in Route 53, added by David; resolves). App password in Secrets Manager `dna/bluesky` = { handle, appPassword } (David).
+- index.mjs: every automated post (queue and catalog, scheduled and Post now) also goes to Bluesky beside Facebook and Threads (`bsPublish`): app-password session, images as blobs (up to 4, each ≤ 1,000,000 bytes, aspect ratio read from the JPEG header), text capped at 300 characters by dropping trailing hashtags, hashtags as tag facets. Video uploads are skipped (shown as "videos are not sent to Bluesky"); a catalog video day sends the painting's still. Result stored as `bs` on the post row; failures go in the cross-post email. Never blocks Instagram.
+- Bluesky-size copies: new `tools/site/bsky-images.mjs`, run by a deploy step with sharp (`continue-on-error`), makes `bsky/<squareId>-<sha1(rawImg)[0:10]>.jpg` (≤ 2000 px, < 950 KB) for catalog images not already in S3; the main sync excludes `bsky/*` so `--delete` never removes them. The Lambda tries the copy, then the Square original if ≤ 1 MB (10 of 53 originals are over). Local run Dec 8: 51 copies, largest 667 KB.
+- admin.html: Social tab rows show a Bluesky link (or the reason) beside Facebook and Threads.
+- Needs (David, AWS console): inline policy on role `dna-kiosk-role` allowing `secretsmanager:GetSecretValue` on `arn:aws:secretsmanager:us-east-1:892204037842:secret:dna/bluesky-ZiRabN` (name `bluesky-secret-read`). Until then, posts show "Bluesky not posted" with the access error.
+- Lambda tests: Bluesky post, record shape, facets, failure path. 784 pass.
+
 ### Completed This Session (Dec 8 2026, Instagram fallback)
 
 - Facebook links in the admin's Instagram tab didn't open (stored as facebook.com/{pageId}_{postId}). index.mjs `fbPermalink()` now asks Graph for `permalink_url`, falling back to facebook.com/{pageId}/posts/{postId}; admin.html `fbLink()` rewrites links already stored. Test expectation updated.

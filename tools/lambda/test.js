@@ -712,10 +712,11 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const A = { token: ENV.ADMIN_TOKEN };
     const realFetch = global.fetch;
     const calls = [];
-    let fbFail = false, thFail = false, reelFail = false;
+    let fbFail = false, thFail = false, reelFail = false, bsFail = false; const bsCalls = [];
+    stubs.secretValues['dna/bluesky'] = { handle: 'davidnicholsonart.com', appPassword: 'app-pw' };
     global.fetch = async (url, opts) => {
       const u = String(url), m = opts?.method || 'GET';
-      const body = opts?.body ? new URLSearchParams(opts.body) : null;
+      const body = typeof opts?.body === 'string' ? new URLSearchParams(opts.body) : null;
       calls.push({ m, u, body, headers: opts?.headers || {} });
       const reply = (j, status = 200) => ({ ok: status < 300, status, text: async () => JSON.stringify(j), json: async () => j });
       // Instagram
@@ -741,6 +742,11 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
       if (/threads\.net\/v1\.0\/tc\d+\?/.test(u)) return reply({ status: 'FINISHED' });
       if (/threads\.net\/v1\.0\/TU1\/threads_publish$/.test(u)) return reply({ id: 'TP1' });
       if (/threads\.net\/v1\.0\/TP1\?/.test(u)) return reply({ permalink: 'https://www.threads.net/@dave_nichol_son/post/x' });
+      // Bluesky
+      if (u === 'https://bsky.social/xrpc/com.atproto.server.createSession') { bsCalls.push(['session', JSON.parse(opts.body)]); return reply({ did: 'did:plc:x', handle: 'davidnicholsonart.com', accessJwt: 'bj', didDoc: { service: [{ id: '#atproto_pds', serviceEndpoint: 'https://pds.example' }] } }); }
+      if (u === 'https://pds.example/xrpc/com.atproto.repo.uploadBlob') { bsCalls.push(['blob', opts.headers.Authorization]); return reply({ blob: { $type: 'blob', ref: { $link: 'b1' }, mimeType: 'image/jpeg', size: 10 } }); }
+      if (u === 'https://pds.example/xrpc/com.atproto.repo.createRecord') { bsCalls.push(['post', JSON.parse(opts.body)]); return bsFail ? reply({ message: 'bsky down' }, 500) : reply({ uri: 'at://did:plc:x/app.bsky.feed.post/3kabc' }); }
+      if (/davidnicholsonart\.com\/bsky\//.test(u) || /\.jpg$/.test(u) || /instagram\//.test(u)) return { ok: true, status: 200, headers: { get: () => 'image/jpeg' }, arrayBuffer: async () => new Uint8Array([0xFF, 0xD8, 0xFF, 0xC0, 0, 17, 8, 0, 50, 0, 40, 3]).buffer, json: async () => ({}) };
       throw new Error('unexpected fetch ' + m + ' ' + u);
     };
     function reellFail(reply) { return reelFail ? reply({ success: false, debug_info: { message: 'aspect' } }, 400) : reply({ success: true }); }
@@ -781,6 +787,10 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const log1 = [...ig.values()].find(i => i.id.startsWith('post_') && i.fb);
     check(log1?.fb?.id && log1?.th?.id, 'cross-post: results logged on the post row');
     check(sends((x) => x.name === 'SendEmailCommand').length === 0, 'cross-post: success sends no email');
+    const bsPost = bsCalls.find(c => c[0] === 'post')?.[1];
+    check(r1.bs?.permalink === 'https://bsky.app/profile/davidnicholsonart.com/post/3kabc' && bsCalls[0]?.[1]?.password === 'app-pw' && bsCalls.some(c => c[0] === 'blob' && c[1] === 'Bearer bj'), `bluesky: photo posted with the app password ${JSON.stringify(r1.bs)}`);
+    check(bsPost?.repo === 'did:plc:x' && bsPost.record.text.startsWith('New piece') && bsPost.record.embed?.images?.[0]?.aspectRatio?.width === 40 && bsPost.record.embed.images[0].aspectRatio.height === 50, `bluesky: record with image and aspect ratio ${JSON.stringify(bsPost?.record?.embed)}`);
+    check(bsPost.record.facets.some(f => f.features[0].tag === 'kcart'), 'bluesky: hashtags are tag facets');
 
     // a carousel posts as one Facebook post with attached photos and one Threads carousel
     const keys = ['instagram/1_aaa.jpg', 'instagram/2_bbb.jpg'];
@@ -793,14 +803,14 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(calls.some(c => /TU1\/threads$/.test(c.u) && c.body.get('media_type') === 'CAROUSEL' && c.body.get('children').split(',').length === 2), 'threads: carousel');
 
     // Facebook fails, Threads fails: Instagram still posts, the queue row is gone, one email names both
-    fbFail = true; thFail = true;
+    fbFail = true; thFail = true; bsFail = true;
     await handler(event('POST', '/admin/instagram/queue', { ...A, body: { key: 'instagram/9_zzz.jpg', caption: 'Third' } }));
     for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
     const r3 = await handler({ task: 'instagram' });
-    check(r3.posted === 'upload' && r3.fb?.error && r3.th?.error && !ig.has('q_9_zzz'), `cross-post: failures never block Instagram ${JSON.stringify(r3)}`);
+    check(r3.posted === 'upload' && r3.fb?.error && r3.th?.error && r3.bs?.error && !ig.has('q_9_zzz'), `cross-post: failures never block Instagram ${JSON.stringify(r3)}`);
     const mails = sends((x) => x.name === 'SendEmailCommand');
-    check(mails.length === 1 && /Facebook and Threads post failed/.test(JSON.stringify(mails[0].input)), 'cross-post: one email names both platforms');
-    fbFail = false; thFail = false;
+    check(mails.length === 1 && /Facebook and Threads and Bluesky post failed/.test(JSON.stringify(mails[0].input)), 'cross-post: one email names every platform');
+    fbFail = false; thFail = false; bsFail = false;
 
     // a video goes to Facebook as a Reel (file_url header), or as a Page video when the Reel is refused
     const vu = JSON.parse((await handler(event('POST', '/admin/instagram/upload-url', { ...A, body: { contentType: 'video/mp4' } }))).body);
