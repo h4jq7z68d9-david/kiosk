@@ -3882,7 +3882,7 @@ async function socialReport(q, cors) {
       for (const p of j.posts || []) bsMap[p.uri] = { likes: socN(p.likeCount), comments: socN(p.replyCount), shares: socN(p.repostCount) + socN(p.quoteCount) };
     } catch (e) { console.error('Bluesky numbers:', e.message); }
   }
-  const cell = (pr) => pr.catch(e => ({ error: e.message }));
+  const cell = (pr) => pr.catch(e => { console.error('Social numbers:', e.message); return { error: e.message }; });
   const rows = await Promise.all(posts.map(async p => ({
     id: p.id, postedAt: p.postedAt, title: p.title || (p.source === 'upload' ? 'new work' : ''), squareId: p.squareId || null, kind: p.kind || 'image', imgUrl: p.imgUrl || null,
     instagram: p.mediaId && tok?.accessToken ? await cell(socInstagram(tok, p.mediaId)) : null,
