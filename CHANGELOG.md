@@ -4,6 +4,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 ### Completed This Session (Dec 8 2026, admin tabs)
 
+- admin.html: tabs run **down the left** on screens wider than a phone (David, Dec 8 2026); an arrow at the top folds the menu to a thin rail (remembered per device, `dna-nav-folded`) for tabs that need the width (Booth Planner, Inventory). Phones keep the dropdown.
 - admin.html: tab order is Expenses & Mileage, Inventory, Reports, Booth Planner, Social, Ads, Analytics (David). The `#instagram` / `#ads` / `#analytics` hash is cleared after it opens its tab: the connect callback's "Back to admin" link had left `#instagram` in the address, so admin kept opening on Social.
 
 ### Completed This Session (Dec 8 2026, social numbers + Bluesky links)

@@ -180,6 +180,22 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   }
   .tab-btn:hover { color: var(--ink); }
   .tab-btn.active { color: var(--accent-ink); border-bottom-color: var(--accent); }
+  /* ── SIDE MENU (Dec 8 2026, David): tabs down the left on screens wider than a phone; the arrow folds it to a
+     thin rail (remembered on this device) when a tab needs the width. Phones keep the dropdown. ── */
+  .nav-toggle { display: none; }
+  @media (min-width: 601px) {
+    .main { display: grid; grid-template-columns: 172px minmax(0, 1fr); column-gap: 28px; align-items: start; }
+    .main > * { grid-column: 2; }
+    .main > .tab-bar { grid-column: 1; grid-row: 1 / span 60; position: sticky; top: 16px; flex-direction: column; border-bottom: 0; border-right: 1px solid var(--border); padding: 0 0 8px; }
+    .main > .tab-bar .tab-btn { text-align: left; border-bottom: 0; margin: 0; border-left: 3px solid transparent; padding: 10px 14px; }
+    .main > .tab-bar .tab-btn.active { border-left-color: var(--accent); background: var(--accent-pale); }
+    .nav-toggle { display: flex; align-self: flex-end; align-items: center; justify-content: center; width: 30px; height: 30px; margin: 0 8px 6px 0; border: 1px solid var(--border-mid); border-radius: 6px; background: white; color: var(--ink2); cursor: pointer; }
+    .nav-toggle svg { transition: transform 0.15s; }
+    body.nav-folded .main { grid-template-columns: 40px minmax(0, 1fr); column-gap: 16px; }
+    body.nav-folded .main > .tab-bar .tab-btn { display: none; }
+    body.nav-folded .nav-toggle { align-self: flex-start; margin: 0; }
+    body.nav-folded .nav-toggle svg { transform: rotate(180deg); }
+  }
   .tab-panel { display: none; }
   .tab-panel.active { display: block; }
   .tab-select { display: none; }
@@ -804,7 +820,8 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   <div class="main">
 
     <!-- TABS -->
-    <div class="tab-bar">
+    <div class="tab-bar" id="tab-bar">
+      <button class="nav-toggle" id="nav-toggle" onclick="navToggle()" aria-label="Hide menu" title="Hide menu"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
       <button class="tab-btn active" id="tab-expenses-btn" onclick="switchTab('expenses')">Expenses &amp; Mileage</button>
       <button class="tab-btn" id="tab-inventory-btn" onclick="switchTab('inventory')">Inventory</button>
       <button class="tab-btn" id="tab-dashboard-btn" onclick="switchTab('dashboard')">Reports</button>
@@ -3041,6 +3058,16 @@ async function init() {
   // Load expenses in background so dashboard cards populate on login
   loadExpenses().catch(e => console.error('Background expense load failed:', e));
 }
+
+// Side menu fold (Dec 8 2026): remembered per device.
+function navToggle(force) {
+  const folded = typeof force === 'boolean' ? force : !document.body.classList.contains('nav-folded');
+  document.body.classList.toggle('nav-folded', folded);
+  const b = document.getElementById('nav-toggle');
+  if (b) { b.title = b.ariaLabel = folded ? 'Show menu' : 'Hide menu'; }
+  try { localStorage.setItem('dna-nav-folded', folded ? '1' : ''); } catch {}
+}
+try { if (localStorage.getItem('dna-nav-folded')) navToggle(true); } catch {}
 
 // ═══════════════════════════════════════════
 //  SETTINGS (gear in top bar)
