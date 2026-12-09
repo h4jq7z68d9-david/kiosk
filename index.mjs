@@ -3620,7 +3620,7 @@ async function googleSetStatus(campaignId, status, cors) {
 // totals, while per-bucket visitor counts are sums over source rows (a person who came twice by two routes counts twice).
 const GA_MEASUREMENT = 'G-FL5BKJFVXF';
 const GA_EVENTS = ['view_item', 'add_to_cart', 'begin_checkout', 'purchase'];
-const GA_DAYS = [7, 30, 90, 365];
+const GA_DAYS = [1, 7, 30, 90, 365]; // 1 = today
 const TRAFFIC_BUCKETS = ['meta', 'google', 'social', 'card', 'search', 'direct', 'other'];
 let gaPropCache = null;
 

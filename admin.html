@@ -279,7 +279,7 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   }
   /* ── ANALYTICS TAB (Dec 7 2026) — tf- prefix: content blockers hide class names with "ad"/"analytics" ── */
   .tf-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-  .tf-chip { font-family: var(--font); font-size: 12px; color: var(--ink2); background: white; border: 1px solid var(--border-mid); border-radius: 14px; padding: 4px 11px; cursor: pointer; }
+  .tf-chip { font-family: var(--font); font-size: 12px; color: var(--ink2); background: white; border: 1px solid var(--border-mid); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
   .tf-chip.on { background: var(--accent); border-color: var(--accent); color: white; }
   .tf-chip:disabled { opacity: 0.4; cursor: default; }
   .tf-body { padding: 16px 24px; }
@@ -2278,7 +2278,9 @@ function adToggle(i) {
 }
 
 // ── Analytics tab (Dec 7 2026, direction B): GA4 numbers by source, from /admin/traffic (read-only) ──
-const TF_RANGES = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, 'year']];
+const TF_RANGES = [[1, 'today'], [7, '7 days'], [30, '30 days'], [90, '90 days'], [365, 'year']];
+// Wording for the status line: "today", "in the last 7 days", "in the last 12 months".
+const tfRangeText = d => d === 1 ? 'today' : 'in the last ' + (d === 365 ? '12 months' : TF_RANGES.find(r => r[0] === d)[1]);
 const TF_LABEL = { all: 'all sources', meta: 'meta ads', google: 'google ads', social: 'social media', card: 'business card', search: 'search', direct: 'direct', other: 'other sites' };
 const TF_CHIP = { all: 'all', meta: 'meta ads', google: 'google ads', social: 'social', card: 'card', search: 'search', direct: 'direct', other: 'other' };
 let tfDays = 30, tfSrc = 'all', tfShowPages = false, tfData = {}, tfBusy = false;
@@ -2320,7 +2322,7 @@ function tfRender() {
   const t = tfData[tfDays]; if (!t) return;
   const B = t.buckets, b = B[tfSrc] || B.all;
   const range = TF_RANGES.find(r => r[0] === tfDays)[1];
-  document.getElementById('tf-status').textContent = tfN(B.all.visitors) + ' visitors in the last ' + (tfDays === 365 ? '12 months' : range);
+  document.getElementById('tf-status').textContent = tfN(B.all.visitors) + ' visitors ' + tfRangeText(tfDays);
   const live = ['all', ...t.order.filter(k => B[k].visitors > 0 || k === tfSrc)];
   document.getElementById('tf-src').innerHTML = live.map(k =>
     `<button class="tf-chip${k === tfSrc ? ' on' : ''}" onclick="tfPick('${k}')">${TF_CHIP[k]}</button>`).join('');
@@ -2378,7 +2380,7 @@ async function scLoad() {
 function scRender() {
   const r = scData[tfDays]; if (!r || tfMode !== 'search') return;
   const range = TF_RANGES.find(x => x[0] === tfDays)[1];
-  document.getElementById('tf-status').textContent = 'Google search, last ' + (tfDays === 365 ? '12 months' : range);
+  document.getElementById('tf-status').textContent = 'Google search ' + tfRangeText(tfDays) + (tfDays < 7 ? ' (Google reports search 2–3 days late, so today is usually empty)' : '');
   const t = r.totals;
   document.getElementById('sc-kpis').innerHTML = `<div class="tf-kpi"><b>${tfN(t.clicks)}</b><span>clicks</span></div><div class="tf-kpi"><b>${tfN(t.shown)}</b><span>times shown</span></div><div class="tf-kpi"><b>${t.shown ? t.rank : '—'}</b><span>avg rank</span></div>`;
   document.getElementById('sc-list-title').textContent = scShowPages ? 'Pages' : 'Searches';
@@ -2420,7 +2422,7 @@ async function soLoad() {
 function soRender() {
   const r = soData[tfDays]; if (!r || tfMode !== 'social') return;
   const range = TF_RANGES.find(x => x[0] === tfDays)[1];
-  document.getElementById('tf-status').textContent = r.posts.length + ' posts in the last ' + (tfDays === 365 ? '12 months' : range);
+  document.getElementById('tf-status').textContent = r.posts.length + ' posts ' + tfRangeText(tfDays);
   const v = x => x == null ? '—' : tfN(x);
   document.getElementById('so-totals').innerHTML = `<table class="tf-table"><tr><th></th><th><span class="lg">followers</span><span class="sm">fol.</span></th><th>posts</th><th>likes</th><th><span class="lg">comments</span><span class="sm">com.</span></th><th><span class="lg">site visits</span><span class="sm">visits</span></th></tr>${SO_PLAT.map(([k, n]) => {
     const t = r.totals[k];
