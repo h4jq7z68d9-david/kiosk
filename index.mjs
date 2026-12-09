@@ -3853,9 +3853,11 @@ async function socInstagram(tok, id) {
   return out;
 }
 async function socFacebook(fb, id) {
-  const j = await fbGraph(`/${id}`, { params: { fields: 'reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0),shares' }, token: fb.token })
-    .catch(() => fbGraph(`/${id}`, { params: { fields: 'likes.summary(true).limit(0),comments.summary(true).limit(0)' }, token: fb.token }));
-  return { likes: socN(j.reactions?.summary?.total_count ?? j.likes?.summary?.total_count), comments: socN(j.comments?.summary?.total_count), shares: socN(j.shares?.count) };
+  // Each count asked for separately (Dec 8 2026): one refused field no longer hides the others, and the log says which one Meta refuses.
+  const get = (fields) => fbGraph(`/${id}`, { params: { fields }, token: fb.token }).catch(e => { console.error(`Facebook ${fields.split('.')[0]}:`, e.message); return null; });
+  const [r, c, sh] = await Promise.all([get('reactions.summary(total_count).limit(0)'), get('comments.summary(total_count).limit(0)'), get('shares')]);
+  if (!r && !c && !sh) throw new Error('Facebook refused reactions, comments and shares for this post');
+  return { likes: socN(r?.reactions?.summary?.total_count), comments: socN(c?.comments?.summary?.total_count), shares: socN(sh?.shares?.count) };
 }
 async function socThreads(th, id) {
   const j = await thGraph(`/${id}/insights`, { params: { metric: 'views,likes,replies,reposts,quotes' }, token: th.accessToken });
