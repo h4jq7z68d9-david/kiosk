@@ -10,6 +10,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 - admin.html: Social tab rows show a Bluesky link (or the reason) beside Facebook and Threads.
 - Needs (David, AWS console): inline policy on role `dna-kiosk-role` allowing `secretsmanager:GetSecretValue` on `arn:aws:secretsmanager:us-east-1:892204037842:secret:dna/bluesky-ZiRabN` (name `bluesky-secret-read`). Until then, posts show "Bluesky not posted" with the access error.
 - admin.html: **Settings → Connections** (option A, David's pick Dec 8 2026) lists Instagram + Facebook, Threads, Bluesky, Google, and Meta ads with their Connect/Reconnect buttons; the Social tab keeps only Post now plus a red "… not connected · fix in settings" line when something is broken, and the Ads tab's Google line does the same. `GET /admin/instagram` now returns `bluesky` ({ handle } when the secret reads, else { error }).
+- admin.html: Settings reorganized as a side menu (David's pick "B", Dec 8 2026; he chose it for room to grow): Prices (original rate + print prices), Selling defaults, Mileage, Connections; one group shown at a time, fields side by side, a red dot on Connections when anything is disconnected; on phones the menu is a wrapping row of buttons. "fix in settings" links open the Connections group; the gear opens the last group viewed.
 - Lambda tests: Bluesky post, record shape, facets, failure path. 784 pass.
 
 ### Completed This Session (Dec 8 2026, Instagram fallback)

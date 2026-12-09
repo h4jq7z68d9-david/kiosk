@@ -696,6 +696,27 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   .set-sec { padding: 14px 0 6px; border-top: 1px solid var(--border); }
   .set-sec:first-child { border-top: none; padding-top: 0; }
   .set-sec h3 { font-size: 13px; font-weight: 600; color: var(--ink); margin: 0 0 2px; }
+  /* Settings: side menu of groups, one shown at a time (Dec 8 2026, David's pick "B"); a row of buttons on phones */
+  .modal.set-modal { max-width: 760px; }
+  .set-layout { display: flex; min-height: 300px; }
+  .set-nav { flex: none; width: 170px; border-right: 1px solid var(--border); padding: 10px 0; display: flex; flex-direction: column; }
+  .set-nav button { font-family: var(--font); font-size: 14px; text-align: left; background: none; border: 0; border-left: 3px solid transparent; padding: 9px 16px 9px 13px; color: var(--ink2); cursor: pointer; }
+  .set-nav button.on { color: var(--accent); background: var(--accent-pale); border-left-color: var(--accent); }
+  .set-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-left: 6px; vertical-align: middle; }
+  .set-dot[hidden] { display: none; }
+  .set-panes { flex: 1; min-width: 0; }
+  .set-pane { display: none; }
+  .set-pane.on { display: block; }
+  .set-pane .set-sec:first-child { border-top: none; padding-top: 0; }
+  .set-grid { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+  .set-grid .set-row, .set-pane[data-pane="prices"] .set-row, #irs-rows .set-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .set-grid .set-row > label, .set-pane .set-row > label { min-width: 0; font-size: 12px; }
+  @media (max-width: 600px) {
+    .set-layout { flex-direction: column; min-height: 0; }
+    .set-nav { width: auto; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--border); padding: 8px 14px; gap: 6px; }
+    .set-nav button { border: 1px solid var(--border-mid); border-radius: 14px; padding: 5px 12px; font-size: 13px; white-space: nowrap; }
+    .set-nav button.on { background: var(--accent); color: white; border-color: var(--accent); }
+  }
   .conn-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px; }
   .conn-row:first-child { border-top: none; }
   .conn-row .sub { color: var(--ink3); font-size: 12px; margin-left: 4px; }
@@ -1582,16 +1603,26 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
 
 <!-- Settings modal -->
 <div class="modal-backdrop" id="settings-modal" style="display:none" onclick="closeModalOnBackdrop(event,'settings-modal')">
-  <div class="modal" style="max-width:520px" onclick="event.stopPropagation()">
+  <div class="modal set-modal" onclick="event.stopPropagation()">
     <div class="modal-head">
       <h2>Settings</h2>
       <button class="modal-close" onclick="closeModal('settings-modal')">×</button>
     </div>
-    <div class="modal-body">
+    <div class="set-layout">
+    <nav class="set-nav" id="set-nav">
+      <button data-pane="prices" onclick="setPane('prices')">Prices</button>
+      <button data-pane="selling" onclick="setPane('selling')">Selling defaults</button>
+      <button data-pane="mileage" onclick="setPane('mileage')">Mileage</button>
+      <button data-pane="connections" onclick="setPane('connections')">Connections<span class="set-dot" id="set-conn-dot" hidden></span></button>
+    </nav>
+    <div class="modal-body set-panes">
+      <div class="set-pane" data-pane="connections">
       <div class="set-sec">
         <h3>Connections</h3>
         <div id="set-conn" class="set-note">Loading…</div>
       </div>
+      </div>
+      <div class="set-pane" data-pane="prices">
       <div class="set-sec">
         <h3>Original pricing</h3>
         <p class="set-note">Price of an original = width × height × rate, rounded up to $50. Use a painting's price override for one-offs.</p>
@@ -1601,17 +1632,22 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
       <div class="set-sec">
         <h3>Print prices</h3>
         <p class="set-note">Square sets what customers pay. Changing a price here updates every print of that size in Square — you'll see exactly what changes first.</p>
-        <div id="pp-rows"><div class="set-note">Loading prices from Square…</div></div>
+        <div id="pp-rows" class="set-grid"><div class="set-note">Loading prices from Square…</div></div>
         <div id="pp-confirm"></div>
       </div>
+      </div>
+      <div class="set-pane" data-pane="mileage">
       <div class="set-sec">
         <h3>Mileage</h3>
         <p class="set-note">IRS standard mileage rate. Each entry keeps the rate it was logged at, so changing this only affects new entries — update it when the IRS announces a new rate.</p>
         <div id="irs-rows"></div>
       </div>
+      </div>
+      <div class="set-pane" data-pane="selling">
       <div class="set-sec">
         <h3>Selling defaults</h3>
         <p class="set-note">This device only. Prefills the + Sale window; each sale can still be changed.</p>
+        <div class="set-grid">
         <div class="set-row"><label for="sd-channel">Source</label>
           <select id="sd-channel" onchange="saveSellDefaults()"><option value="fair">Art fair</option><option value="online">Online</option><option value="gallery">Gallery</option></select></div>
         <div class="set-row"><label for="sd-state">State</label>
@@ -1620,7 +1656,10 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
           <input type="text" inputmode="decimal" id="sd-rate" onchange="saveSellDefaults()"></div>
         <div class="set-row"><label for="sd-pct">Gallery %</label>
           <input type="text" inputmode="decimal" id="sd-pct" onchange="saveSellDefaults()"></div>
+        </div>
       </div>
+      </div>
+    </div>
     </div>
     <div class="modal-foot">
       <button class="btn-cancel" onclick="closeModal('settings-modal')">Close</button>
@@ -1989,6 +2028,8 @@ async function connLoad() {
   const b = (fn, label) => `<button class="btn-sm" onclick="${fn}">${label}</button>`;
   const th = ig.threads, bs = ig.bluesky || {}, g = ad.google || {};
   el.className = '';
+  const broken = (!ig._err && igBroken(ig).length) || (!ad._err && (!(ad.google || {}).connected || !ad.connected));
+  document.getElementById('set-conn-dot').hidden = !broken;
   el.innerHTML = [
     ig._err ? row('Instagram + Facebook', '', false, '', 'could not load') : row('Instagram + Facebook', ig.connected ? `@${ig.username}${ig.facebook ? ' · ' + ig.facebook.page : ''}` : '', ig.connected, b('igConnect()', ig.connected ? 'Reconnect' : 'Connect'), ig.connected && !ig.facebook ? 'no Facebook Page' : ''),
     ig._err ? '' : row('Threads', th && !th.expired ? '@' + th.username : '', th && !th.expired, b('thConnect()', th && !th.expired ? 'Reconnect' : 'Connect'), th?.expired ? 'expired' : ''),
@@ -2003,7 +2044,7 @@ function igRender() {
   // Connect and reconnect buttons live in Settings → Connections (Dec 8 2026); here only Post now and a warning.
   const broken = igBroken(igState);
   st.innerHTML = (igState.connected ? `<button class="btn-sm" id="ig-post-now" onclick="igPostNow()"${igPosting ? ' disabled' : ''}>${igPosting ? 'Posting…' : 'Post now'}</button>` : '')
-    + (broken.length ? `<span class="mk-err">${igEsc(broken.join(', '))} not connected · <button class="tf-link" onclick="openSettings()">fix in settings</button></span>` : '');
+    + (broken.length ? `<span class="mk-err">${igEsc(broken.join(', '))} not connected · <button class="tf-link" onclick="openSettings('connections')">fix in settings</button></span>` : '');
   document.getElementById('ig-status-fb').innerHTML = '';
   document.getElementById('ig-status-th').innerHTML = '';
   const q = igState.queue;
@@ -2356,7 +2397,7 @@ function adRender() {
   const g = s.google || {};
   document.getElementById('mk-status-g').innerHTML = g.connected
     ? `<span>Google: connected</span>`
-    : `<span class="mk-err">Google: ${g.error ? 'connection failed' : 'not connected'} · <button class="tf-link" onclick="openSettings()">fix in settings</button></span>`;
+    : `<span class="mk-err">Google: ${g.error ? 'connection failed' : 'not connected'} · <button class="tf-link" onclick="openSettings('connections')">fix in settings</button></span>`;
   const cap = document.getElementById('mk-cap');
   const ga = g.ads || null;
   if (ga?.warn) document.getElementById('mk-status-g').insertAdjacentHTML('beforeend', `<span class="mk-err">${igEsc(ga.warn)}</span>`);
@@ -2945,7 +2986,15 @@ async function init() {
 // ═══════════════════════════════════════════
 //  SETTINGS (gear in top bar)
 // ═══════════════════════════════════════════
-function openSettings() {
+let setPaneNow = 'prices';
+function setPane(name) {
+  setPaneNow = name;
+  document.querySelectorAll('#set-nav button').forEach(b => b.classList.toggle('on', b.dataset.pane === name));
+  document.querySelectorAll('.set-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === name));
+}
+// openSettings('connections') from a "fix in settings" link opens that group; otherwise the last one viewed.
+function openSettings(pane) {
+  setPane(typeof pane === 'string' ? pane : setPaneNow);
   connLoad();
   renderSellDefaults();
   const ri = document.getElementById('rate-input');
