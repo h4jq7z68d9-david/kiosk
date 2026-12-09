@@ -4643,6 +4643,14 @@ export const handler = async (event) => {
   }
   // EventBridge Scheduler `search_daily` → submit sitemap.xml to Search Console and check index status (Dec 7 2026)
   if (event && event.task === 'search') return await gscDaily();
+  // Read-only check (Dec 8 2026): which permissions Meta actually granted the saved tokens. Returns scopes only, never tokens.
+  if (event && event.task === 'meta-perms') {
+    const { appId, appSecret, configId } = await igKeys();
+    const row = (await igGet('tokens')) || {};
+    const dbg = async (t) => { if (!t) return null; try { const d = (await igGraph('/debug_token', { params: { input_token: t }, token: `${appId}|${appSecret}` })).data || {};
+      return { type: d.type, valid: d.is_valid, appMatches: String(d.app_id) === appId, profileId: d.profile_id, scopes: d.scopes, granular: d.granular_scopes, expires: d.expires_at }; } catch (e) { return { error: e.message }; } };
+    return { configId, user: await dbg(row.accessToken), page: await dbg(row.fbPageToken) };
+  }
   // EventBridge Scheduler (twice a week) → post one Instagram item
   if (event && event.task === 'instagram-check') return await igCheck();
   if (event && event.task === 'instagram') {
