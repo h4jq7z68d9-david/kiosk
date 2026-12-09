@@ -2643,9 +2643,9 @@ function anCardsHtml(id) {
   const d = anCards[id];
   if (!d) return '<div class="ig-empty">Loading…</div>';
   if (d.error) return `<div class="ig-empty">Could not load: ${igEsc(d.error)}</div>`;
-  const cards = d.cards.slice().sort((a, b) => b.clicks - a.clicks);
-  return `<table class="tf-table"><tr><th></th><th>clicks</th></tr>${cards.map(c => `<tr><td><img class="an-th" src="${igEsc(c.imgUrl)}" alt="">${igEsc(c.title)}</td><td>${tfN(c.clicks)}</td></tr>`).join('')}</table>
-    <div class="ig-note" style="padding:8px 24px 12px">Link clicks per painting since launch. Meta doesn't split views or cost by card.</div>`;
+  const cards = d.cards.slice().sort((a, b) => (b.visits || 0) - (a.visits || 0) || b.clicks - a.clicks);
+  return `<table class="tf-table"><tr><th></th><th>clicks</th><th>visits</th></tr>${cards.map(c => `<tr><td><img class="an-th" src="${igEsc(c.imgUrl)}" alt="">${igEsc(c.title)}</td><td>${tfN(c.clicks)}</td><td>${tfN(c.visits || 0)}</td></tr>`).join('')}</table>
+    <div class="ig-note" style="padding:8px 24px 12px">Clicks: Meta's count per card since launch. Visits: sessions on the site that arrived through that card (Google Analytics).</div>`;
 }
 async function gBudget(id, was) {
   const v = Number(document.getElementById('gb-' + id).value);
