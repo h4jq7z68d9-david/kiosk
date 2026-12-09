@@ -81,7 +81,7 @@ const ADMIN_ROUTES = [
   ['GET', '/admin/gallery-stock'], ['PUT', '/admin/gallery-stock'], ['DELETE', '/admin/gallery-stock/p1__Phoenix_Gallery'],
   ['GET', '/admin/checklists'], ['POST', '/admin/checklists'], ['PUT', '/admin/checklists/c1'], ['DELETE', '/admin/checklists/c1'],
   ['GET', '/admin/ads'], ['PUT', '/admin/ads/ad_1'], ['DELETE', '/admin/ads/ad_1'],
-  ['POST', '/admin/google/connect'], ['GET', '/admin/traffic'], ['GET', '/admin/search'], ['POST', '/admin/search/run'], ['POST', '/admin/ads/google/123/pause'], ['POST', '/admin/ads/google/123/resume'],
+  ['POST', '/admin/google/connect'], ['GET', '/admin/traffic'], ['GET', '/admin/search'], ['GET', '/admin/social'], ['POST', '/admin/search/run'], ['POST', '/admin/ads/google/123/pause'], ['POST', '/admin/ads/google/123/resume'],
   ['POST', '/admin/ads/ad_1/launch'], ['POST', '/admin/ads/ad_1/pause'], ['POST', '/admin/ads/ad_1/resume'],
   ['GET', '/admin/nothing-here'],
 ];
@@ -791,6 +791,9 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(r1.bs?.permalink === 'https://bsky.app/profile/davidnicholsonart.com/post/3kabc' && bsCalls[0]?.[1]?.password === 'app-pw' && bsCalls.some(c => c[0] === 'blob' && c[1] === 'Bearer bj'), `bluesky: photo posted with the app password ${JSON.stringify(r1.bs)}`);
     check(bsPost?.repo === 'did:plc:x' && bsPost.record.text.startsWith('New piece') && bsPost.record.embed?.images?.[0]?.aspectRatio?.width === 40 && bsPost.record.embed.images[0].aspectRatio.height === 50, `bluesky: record with image and aspect ratio ${JSON.stringify(bsPost?.record?.embed)}`);
     check(bsPost.record.facets.some(f => f.features[0].tag === 'kcart'), 'bluesky: hashtags are tag facets');
+    const lf = bsPost.record.facets.find(f => f.features[0].$type === 'app.bsky.richtext.facet#link');
+    const bytes = new TextEncoder().encode(bsPost.record.text);
+    check(lf && lf.features[0].uri.includes('utm_source=bluesky') && new TextDecoder().decode(bytes.slice(lf.index.byteStart, lf.index.byteEnd)) === 'davidnicholsonart.com' && bsPost.record.text.endsWith('\n\ndavidnicholsonart.com'), `bluesky: new work links the homepage, tagged ${JSON.stringify(lf)}`);
 
     // a carousel posts as one Facebook post with attached photos and one Threads carousel
     const keys = ['instagram/1_aaa.jpg', 'instagram/2_bbb.jpg'];
@@ -1190,6 +1193,39 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     check(tq && (Date.parse(tq.body.endDate) - Date.parse(tq.body.startDate)) / 864e5 === 6, 'search: 7-day range');
     global.fetch = realFetch;
     for (const k of ['google', 'gsc_index']) ig.delete(k);
+  }
+
+  // ── 14. Social numbers for the Analytics tab ──
+  {
+    stubs.reset();
+    stubs.secretValues['dna/meta'] = { appId: 'a', appSecret: 'b', threadsAppId: 't', threadsAppSecret: 'u' };
+    const ig = stubs.table('dna-instagram');
+    ig.set('tokens', { id: 'tokens', accessToken: 'ut', igUserId: 'IGU', fbPageId: 'PG', fbPageToken: 'pt', fbPageName: 'DNA' });
+    ig.set('threads', { id: 'threads', accessToken: 'tt', userId: 'TU', refreshedAt: Date.now(), expiresAt: Date.now() + 9e9 });
+    const now = new Date().toISOString();
+    ig.set('post_2', { id: 'post_2', postedAt: now, source: 'catalog', squareId: 'SQ9', title: 'Errands', mediaId: 'M1', fb: { id: 'PG_5' }, th: { id: 'TH1' }, bs: { id: 'at://did:plc:x/app.bsky.feed.post/3k' } });
+    ig.set('post_1', { id: 'post_1', postedAt: '2020-01-01T00:00:00Z', source: 'catalog', mediaId: 'OLD' });
+    const realFetch = global.fetch;
+    global.fetch = async (url) => {
+      const u = String(url); const j = (x, st = 200) => ({ ok: st < 300, status: st, text: async () => JSON.stringify(x), json: async () => x });
+      if (u.includes('/M1?')) return j({ like_count: 12, comments_count: 2 });
+      if (u.includes('/M1/insights')) return j({ data: [{ name: 'reach', values: [{ value: 300 }] }, { name: 'shares', values: [{ value: 1 }] }] });
+      if (u.includes('/PG_5?')) return j({ reactions: { summary: { total_count: 5 } }, comments: { summary: { total_count: 1 } }, shares: { count: 2 } });
+      if (u.includes('/TH1/insights')) return j({ error: { message: 'missing threads_manage_insights' } }, 403);
+      if (u.includes('app.bsky.feed.getPosts')) return j({ posts: [{ uri: 'at://did:plc:x/app.bsky.feed.post/3k', likeCount: 7, replyCount: 1, repostCount: 2, quoteCount: 0 }] });
+      if (u.includes('/IGU?')) return j({ followers_count: 400 });
+      if (u.includes('/PG?')) return j({ followers_count: 90 });
+      if (u.includes('threads_insights')) return j({ data: [{ name: 'followers_count', total_value: { value: 30 } }] });
+      if (u.includes('app.bsky.actor.getProfile')) return j({ followersCount: 12 });
+      if (u.includes('oauth2.googleapis.com') || u.includes('analytics')) return j({ error: { message: 'no google here' } }, 401);
+      throw new Error('unexpected fetch ' + u);
+    };
+    const r = JSON.parse((await handler(event('GET', '/admin/social', { token: ENV.ADMIN_TOKEN, query: { days: '30' } }))).body);
+    const p = r.posts?.[0];
+    check(r.posts?.length === 1 && p.instagram?.likes === 12 && p.instagram.reach === 300 && p.facebook?.likes === 5 && p.facebook.shares === 2 && p.threads?.error && p.bluesky?.likes === 7 && p.bluesky.shares === 2,
+      `social: per-post numbers, one platform failing alone ${JSON.stringify(r).slice(0, 300)}`);
+    check(r.totals?.instagram?.followers === 400 && r.totals.facebook.followers === 90 && r.totals.bluesky.followers === 12 && r.totals.threads.posts === 0 && r.totals.threads.error && r.gaError, 'social: totals, followers, GA failure reported');
+    global.fetch = realFetch;
   }
 
   // ── report ──

@@ -2,6 +2,13 @@
 
 Session-by-session history of davidnicholsonart.com and the kiosk/admin system, newest first, moved here from `Kiosk-Project-Summary.md` on Nov 6 2026 (blocks unchanged). Current state lives in `Kiosk-Project-Summary.md`; each session adds its "Completed This Session (date)" block at the top of this file.
 
+### Completed This Session (Dec 8 2026, social numbers + Bluesky links)
+
+- index.mjs: Bluesky posts end with a link line (David's pick "A": photo post, link in the text): catalog → `davidnicholsonart.com/prints/<slug>` shown, linking to `gallery.html?view=<id>` with `utm_source=bluesky&utm_medium=social&utm_content=<squareId>` (print pages redirect by script and would drop the tags); new work → `davidnicholsonart.com` (utm_content=new-work). Text cap reserves room for the link. `trafficBucket` counts bluesky / bsky.app as social; the Analytics label "instagram & facebook" is now "social media".
+- index.mjs: `GET /admin/social?days=` — per post (post_ rows): Instagram like/comment counts + reach/shares insights (`instagram_manage_insights`, added to the Facebook login configuration by David Dec 8), Facebook reactions/comments/shares (`pages_read_engagement`; no reach: `read_insights` isn't offered in that configuration), Threads post insights (`threads_manage_insights`, added to the Threads sign-in scope: **Threads must be reconnected once**), Bluesky public AppView counts; followers per platform; GA sessions per platform and Bluesky visits per painting (sessionManualAdContent). A platform that refuses shows "—" for its cells only.
+- admin.html: Analytics gets a third view, **social** (visitors | google search | social): by-platform table (followers, posts, likes, comments, site visits) and posts × platform likes + Bluesky visits; short headers on phones.
+- Lambda tests: Bluesky link facet and tags; social report numbers, a failing platform, followers. 793 pass.
+
 ### Completed This Session (Dec 8 2026, Bluesky)
 
 - David's Bluesky handle is now **@davidnicholsonart.com** (TXT `_atproto.davidnicholsonart.com` = `did=did:plc:nygfvku4b7icssp7ix2fiy6a` in Route 53, added by David; resolves). App password in Secrets Manager `dna/bluesky` = { handle, appPassword } (David).

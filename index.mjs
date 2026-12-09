@@ -3654,6 +3654,7 @@ function trafficBucket(source, medium) {
   const s = String(source || '').toLowerCase().trim(), m = String(medium || '').toLowerCase().trim();
   const paid = /(^|_)(cpc|ppc|cpm|paid|paidsocial|ads?)($|_)|paid_social|^display$/.test(m);
   const metaSrc = /^(meta|fb|ig|facebook|instagram|threads)$|(^|\.)(facebook|instagram|threads)\.(com|net)$/.test(s);
+  if (s === 'bluesky' || /(^|\.)bsky\.(app|social)$/.test(s)) return 'social';
   if (s === 'business_card') return 'card';
   if (s === 'meta' || (metaSrc && paid)) return 'meta';
   if (s === 'google' && paid) return 'google';
@@ -3827,6 +3828,99 @@ async function searchReport(q, cors) {
     index: { total: entries.length, checked: checked.length, indexed: checked.length - notIndexed.length, notIndexed, lastRun: idx.lastRun || null },
     sitemap: sm.error ? { error: sm.error } : { lastSubmitted: sm.lastSubmitted || null, lastDownloaded: sm.lastDownloaded || null, errors: Number(sm.errors || 0), warnings: Number(sm.warnings || 0) },
   }, cors);
+}
+
+// ── Social numbers for the Analytics tab (Dec 8 2026): Instagram, Facebook, Threads, Bluesky ──────────────────
+// Reads the posts this pipeline made (post_ rows in dna-instagram, which keep each platform's id) and asks each
+// platform for that post's numbers. Instagram: like/comment counts on the media, reach and shares from insights
+// (instagram_manage_insights). Facebook: reactions, comments and shares on the Page post (pages_read_engagement;
+// no reach, which needs read_insights). Threads: post insights (threads_manage_insights). Bluesky: public
+// AppView, no auth. A platform that refuses returns { error } for that cell; the rest still show. Site visits come
+// from GA: sessions by source per platform, and Bluesky visits per painting through utm_content.
+const BS_APPVIEW = 'https://public.api.bsky.app/xrpc';
+const socN = (x) => Number(x || 0);
+
+async function socInstagram(tok, id) {
+  const m = await igGraph(`/${id}`, { params: { fields: 'like_count,comments_count' }, token: tok.accessToken });
+  const out = { likes: socN(m.like_count), comments: socN(m.comments_count) };
+  try {
+    const ins = await igGraph(`/${id}/insights`, { params: { metric: 'reach,shares' }, token: tok.accessToken });
+    for (const d of ins.data || []) out[d.name] = socN(d.values?.[0]?.value ?? d.total_value?.value);
+  } catch (e) { out.insightsError = e.message; }
+  return out;
+}
+async function socFacebook(fb, id) {
+  const j = await fbGraph(`/${id}`, { params: { fields: 'reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0),shares' }, token: fb.token })
+    .catch(() => fbGraph(`/${id}`, { params: { fields: 'likes.summary(true).limit(0),comments.summary(true).limit(0)' }, token: fb.token }));
+  return { likes: socN(j.reactions?.summary?.total_count ?? j.likes?.summary?.total_count), comments: socN(j.comments?.summary?.total_count), shares: socN(j.shares?.count) };
+}
+async function socThreads(th, id) {
+  const j = await thGraph(`/${id}/insights`, { params: { metric: 'views,likes,replies,reposts,quotes' }, token: th.accessToken });
+  const v = Object.fromEntries((j.data || []).map(d => [d.name, socN(d.values?.[0]?.value ?? d.total_value?.value)]));
+  return { likes: v.likes || 0, comments: v.replies || 0, shares: (v.reposts || 0) + (v.quotes || 0), reach: v.views || 0 };
+}
+
+async function socialReport(q, cors) {
+  const days = GA_DAYS.includes(Number(q?.days)) ? Number(q.days) : 30;
+  const since = Date.now() - days * 864e5;
+  const items = await igScan();
+  const tok = items.find(i => i.id === 'tokens');
+  const thRow = items.find(i => i.id === 'threads');
+  const fb = fbPage(tok);
+  const posts = items.filter(i => i.id.startsWith('post_') && !i.error && (Date.parse(i.postedAt) || 0) >= since)
+    .sort((a, b) => b.id.localeCompare(a.id)).slice(0, 40);
+  let th = null; try { if (thRow?.accessToken) th = await thToken(thRow); } catch { /* shown per cell */ }
+  const bsUris = posts.map(p => p.bs?.id).filter(u => /^at:\/\//.test(u || ''));
+  const bsMap = {};
+  for (let i = 0; i < bsUris.length; i += 25) {
+    try {
+      const r = await fetch(`${BS_APPVIEW}/app.bsky.feed.getPosts?${bsUris.slice(i, i + 25).map(u => 'uris=' + encodeURIComponent(u)).join('&')}`);
+      const j = await r.json();
+      for (const p of j.posts || []) bsMap[p.uri] = { likes: socN(p.likeCount), comments: socN(p.replyCount), shares: socN(p.repostCount) + socN(p.quoteCount) };
+    } catch (e) { console.error('Bluesky numbers:', e.message); }
+  }
+  const cell = (pr) => pr.catch(e => ({ error: e.message }));
+  const rows = await Promise.all(posts.map(async p => ({
+    id: p.id, postedAt: p.postedAt, title: p.title || (p.source === 'upload' ? 'new work' : ''), squareId: p.squareId || null, kind: p.kind || 'image', imgUrl: p.imgUrl || null,
+    instagram: p.mediaId && tok?.accessToken ? await cell(socInstagram(tok, p.mediaId)) : null,
+    facebook: p.fb?.id && fb ? await cell(socFacebook(fb, p.fb.id)) : null,
+    threads: p.th?.id && th ? await cell(socThreads(th, p.th.id)) : null,
+    bluesky: p.bs?.id ? (bsMap[p.bs.id] || { error: 'not found' }) : null,
+  })));
+  // Followers per platform.
+  const followers = {};
+  await Promise.all([
+    tok?.accessToken && tok.igUserId ? igGraph(`/${tok.igUserId}`, { params: { fields: 'followers_count' }, token: tok.accessToken }).then(j => { followers.instagram = socN(j.followers_count); }).catch(() => {}) : null,
+    fb ? fbGraph(`/${fb.id}`, { params: { fields: 'followers_count,fan_count' }, token: fb.token }).then(j => { followers.facebook = socN(j.followers_count ?? j.fan_count); }).catch(() => {}) : null,
+    th ? thGraph('/me/threads_insights', { params: { metric: 'followers_count' }, token: th.accessToken }).then(j => { const d = (j.data || [])[0]; followers.threads = socN(d?.total_value?.value ?? d?.values?.[0]?.value); }).catch(() => {}) : null,
+    fetch(`${BS_APPVIEW}/app.bsky.actor.getProfile?actor=davidnicholsonart.com`).then(r => r.json()).then(j => { followers.bluesky = socN(j.followersCount); }).catch(() => {}),
+  ]);
+  // Site visits from GA: by platform (session source) and, for Bluesky, by painting (utm_content).
+  const visits = { instagram: 0, facebook: 0, threads: 0, bluesky: 0 }, bsByPainting = {};
+  let gaError = null;
+  try {
+    const prop = await gaProperty((await igGet('ads_settings')) || {});
+    const dateRanges = [{ startDate: `${days - 1}daysAgo`, endDate: 'today' }];
+    const b = await gApi(`https://analyticsdata.googleapis.com/v1beta/properties/${prop}:batchRunReports`, { requests: [
+      { dateRanges, dimensions: [{ name: 'sessionSource' }], metrics: [{ name: 'sessions' }], limit: 500 },
+      { dateRanges, dimensions: [{ name: 'sessionManualAdContent' }], metrics: [{ name: 'sessions' }], limit: 500,
+        dimensionFilter: { filter: { fieldName: 'sessionSource', stringFilter: { value: 'bluesky' } } } },
+    ] });
+    const [bySrc, byContent] = (b.reports || []).map(gaRows);
+    for (const r of bySrc || []) {
+      const s = String(r.d[0] || '').toLowerCase();
+      const k = /instagram|^ig$/.test(s) ? 'instagram' : /facebook|^fb$/.test(s) ? 'facebook' : /threads/.test(s) ? 'threads' : /bluesky|bsky/.test(s) ? 'bluesky' : null;
+      if (k) visits[k] += r.m[0];
+    }
+    for (const r of byContent || []) bsByPainting[r.d[0]] = r.m[0];
+  } catch (e) { gaError = e.message; }
+  for (const r of rows) r.siteVisits = r.squareId && bsByPainting[r.squareId] != null ? bsByPainting[r.squareId] : null;
+  const totals = Object.fromEntries(['instagram', 'facebook', 'threads', 'bluesky'].map(k => {
+    const ok = rows.map(r => r[k]).filter(x => x && !x.error);
+    return [k, { posts: ok.length, likes: ok.reduce((a, x) => a + x.likes, 0), comments: ok.reduce((a, x) => a + x.comments, 0),
+      followers: followers[k] ?? null, siteVisits: visits[k], error: rows.map(r => r[k]?.error).find(Boolean) || null }];
+  }));
+  return ok({ days, totals, posts: rows, gaError }, cors);
 }
 
 // ── Meta ads (Dec 7 2026) ───────────────────────────────────────────────────────
@@ -4067,7 +4161,7 @@ async function thConnect(cors) {
   let keys; try { keys = await thKeys(); } catch (e) { return err(e.message, 409, cors); }
   const state = b64url(randomBytes(24));
   await igPut({ id: `thpending_${state}`, createdAt: Date.now() });
-  const qs = new URLSearchParams({ client_id: keys.appId, redirect_uri: TH_REDIRECT, scope: 'threads_basic,threads_content_publish', response_type: 'code', state });
+  const qs = new URLSearchParams({ client_id: keys.appId, redirect_uri: TH_REDIRECT, scope: 'threads_basic,threads_content_publish,threads_manage_insights', response_type: 'code', state });
   return ok({ url: `https://threads.com/oauth/authorize?${qs}` }, cors);
 }
 
@@ -4168,14 +4262,21 @@ async function bsSession() {
   return { did: j.did, handle: j.handle || k.handle, jwt: j.accessJwt, pds };
 }
 
-// Text within 300 characters: drop hashtags from the end first, then cut with an ellipsis.
-function bsText(caption) {
+// Text within 300 characters (less `reserve` for the link line): drop hashtags from the end first, then cut.
+function bsText(caption, reserve = 0) {
   let t = String(caption || '').trim();
+  const max = BS_MAX_TEXT - reserve;
   const len = s => [...s].length;
-  while (len(t) > BS_MAX_TEXT && /\s#[^\s#]+\s*$/.test(t)) t = t.replace(/\s*#[^\s#]+\s*$/, '');
-  if (len(t) > BS_MAX_TEXT) t = [...t].slice(0, BS_MAX_TEXT - 1).join('').trimEnd() + '…';
+  while (len(t) > max && /\s#[^\s#]+\s*$/.test(t)) t = t.replace(/\s*#[^\s#]+\s*$/, '');
+  if (len(t) > max) t = [...t].slice(0, max - 1).join('').trimEnd() + '…';
   return t;
 }
+// Link line under the caption (David's pick "A", Dec 8 2026: photo post with the link in the text). Tagged so
+// Google Analytics credits the visit to Bluesky and, through utm_content, to the post's painting.
+const BS_UTM = 'utm_source=bluesky&utm_medium=social';
+const bsSlug = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const bsLinkFor = (p) => p ? { text: `davidnicholsonart.com/prints/${bsSlug(p.title)}`, url: `https://davidnicholsonart.com/gallery.html?view=${encodeURIComponent(p.id)}&${BS_UTM}&utm_content=${encodeURIComponent(p.id)}` }
+  : { text: 'davidnicholsonart.com', url: `https://davidnicholsonart.com/?${BS_UTM}&utm_content=new-work` };
 function bsFacets(text) {
   const enc = new TextEncoder(), out = [];
   for (const m of text.matchAll(/(^|\s)#([^\s#.,!?;:]+)/g)) {
@@ -4197,8 +4298,8 @@ function jpegSize(b) {
   return null;
 }
 
-// images: [{ urls: [candidate, fallback...], alt }]
-async function bsPublish(images, caption) {
+// images: [{ urls: [candidate, fallback...], alt }]; link: { text, url } shown as the last line, or null
+async function bsPublish(images, caption, link = null) {
   const s = await bsSession();
   const auth = { Authorization: `Bearer ${s.jwt}` };
   const embedImages = [];
@@ -4218,8 +4319,14 @@ async function bsPublish(images, caption) {
     const dim = jpegSize(bytes);
     embedImages.push({ alt: String(im.alt || '').slice(0, 2000), image: uj.blob, ...(dim ? { aspectRatio: dim } : {}) });
   }
-  const text = bsText(caption);
-  const record = { $type: 'app.bsky.feed.post', text, facets: bsFacets(text), langs: ['en'], createdAt: new Date().toISOString(),
+  const body = bsText(caption, link ? [...link.text].length + 2 : 0);
+  const text = link ? `${body}\n\n${link.text}` : body;
+  const facets = bsFacets(body);
+  if (link) {
+    const start = new TextEncoder().encode(body + '\n\n').length;
+    facets.push({ index: { byteStart: start, byteEnd: start + new TextEncoder().encode(link.text).length }, features: [{ $type: 'app.bsky.richtext.facet#link', uri: link.url }] });
+  }
+  const record = { $type: 'app.bsky.feed.post', text, facets, langs: ['en'], createdAt: new Date().toISOString(),
     ...(embedImages.length ? { embed: { $type: 'app.bsky.embed.images', images: embedImages } } : {}) };
   const cr = await fetch(`${s.pds}/xrpc/com.atproto.repo.createRecord`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' },
     body: JSON.stringify({ repo: s.did, collection: 'app.bsky.feed.post', record }) });
@@ -4244,7 +4351,7 @@ async function xpPublish(items, tok, kind, urls, caption, igFn, bs = null) {
   const [fb, th, bsk] = await Promise.all([
     fbP ? fbPublish(fbP, kind, urls, caption).catch(e => ({ error: e.message })) : null,
     thPrep ? thPrep.then(p => thPublish(p.row, p.id)).catch(e => ({ error: e.message })) : null,
-    bs?.images ? bsPublish(bs.images, caption).catch(e => ({ error: e.message })) : (bs?.skip ? { skipped: bs.skip } : null),
+    bs?.images ? bsPublish(bs.images, caption, bs.link || null).catch(e => ({ error: e.message })) : (bs?.skip ? { skipped: bs.skip } : null),
   ]);
   if (fb?.error) console.error('Facebook:', fb.error);
   if (th?.error) console.error('Threads:', th.error);
@@ -4272,7 +4379,7 @@ async function igPostNext({ force = false } = {}) {
       const r = await xpPublish(items, tok, q.kind || 'image', q.urls || [q.url], caption, () => q.kind === 'video'
         ? igPublishVideo(tok.accessToken, tok.igUserId, q.url, caption)
         : igPublish(tok.accessToken, tok.igUserId, q.urls || [q.url], caption),
-        q.kind === 'video' ? { skip: 'videos are not sent to Bluesky' } : { images: (q.urls || [q.url]).map(u => ({ urls: [u], alt: '' })) });
+        q.kind === 'video' ? { skip: 'videos are not sent to Bluesky' } : { images: (q.urls || [q.url]).map(u => ({ urls: [u], alt: '' })), link: bsLinkFor(null) });
       await log({ source: 'upload', kind: q.kind || 'image', imgUrl: q.url, count: (q.urls || [q.url]).length, caption, ...r });
       await igDel(q.id);
       return { posted: 'upload', id: q.id, ...r };
@@ -4308,7 +4415,7 @@ async function igPostNext({ force = false } = {}) {
   let lastErr = null;
   for (const p of pool.slice(0, IG_MAX_ATTEMPTS)) {
     const caption = igCatalogCaption(p, items.find(i => i.id === `tags_${p.id}`)?.tags || IG_TAGS[p.id]);
-    const bsImg = { images: [{ urls: [bsCopyUrl(p), p.rawImg], alt: p.alt || p.title }] }; // a video day sends the still to Bluesky
+    const bsImg = { images: [{ urls: [bsCopyUrl(p), p.rawImg], alt: p.alt || p.title }], link: bsLinkFor(p) }; // a video day sends the still to Bluesky
     try {
       let r, kind = 'image';
       if (wantVideo) {
@@ -4541,6 +4648,7 @@ export const handler = async (event) => {
       if (method === 'POST' && path === '/admin/google/connect') return await gConnect(cors);
       if (method === 'GET'  && path === '/admin/traffic') return await trafficReport(event.queryStringParameters || {}, cors);
       if (method === 'GET'  && path === '/admin/search') return await searchReport(event.queryStringParameters || {}, cors);
+      if (method === 'GET'  && path === '/admin/social') return await socialReport(event.queryStringParameters || {}, cors);
       if (method === 'POST' && path === '/admin/search/run') return ok(await gscDaily(), cors);
       const gcMatch = path.match(/^\/admin\/ads\/google\/(\d+)\/(pause|resume)$/);
       if (gcMatch && method === 'POST') return await googleSetStatus(gcMatch[1], gcMatch[2] === 'pause' ? 'PAUSED' : 'ENABLED', cors);
