@@ -283,9 +283,10 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   .tf-chip.on { background: var(--accent); border-color: var(--accent); color: white; }
   .tf-chip:disabled { opacity: 0.4; cursor: default; }
   .tf-body { padding: 16px 24px; }
-  .tf-seg { display: flex; border: 1px solid var(--border-mid); border-radius: 8px; overflow: hidden; max-width: 420px; }
-  .tf-seg button { flex: 1; font-family: var(--font); font-size: 13px; padding: 7px; border: 0; background: white; color: var(--ink2); cursor: pointer; }
-  .tf-seg button.on { background: var(--accent); color: white; }
+  /* Separate buttons, not one joined bar (David, Dec 8 2026) */
+  .tf-seg { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tf-seg button { font-family: var(--font); font-size: 13px; padding: 7px 16px; border: 1px solid var(--border-mid); border-radius: 8px; background: white; color: var(--ink2); cursor: pointer; }
+  .tf-seg button.on { background: var(--accent); border-color: var(--accent); color: white; }
   .tf-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 560px; }
   .tf-kpi { background: var(--bg2); border-radius: 6px; padding: 10px 12px; }
   .tf-kpi b { display: block; font-size: 20px; font-weight: 500; }
