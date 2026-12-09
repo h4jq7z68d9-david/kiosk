@@ -146,6 +146,8 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 -----
 
 
+## Dec 8 2026 — ads: two cards
+- Ads tab is now a Meta ads card (spend against the limit, New ad, drafts when there are any, campaigns) and a Google ads card (spend, campaign, budget, paintings). One total line above. Separate spend box and Campaigns heading removed.
 ## Dec 8 2026 — Facebook numbers in Social
 - Facebook reactions, comments, and shares are read separately; a refused one no longer hides the others, and refusals are logged. Login configuration gained pages_read_user_content; David reconnected; numbers confirmed reading.
 - When Facebook numbers fail, the log lists the scopes Meta granted the saved tokens (scopes only, never tokens).

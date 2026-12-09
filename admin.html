@@ -341,10 +341,13 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
   }
   /* Each campaign is its own card (David, Dec 8 2026: Meta's buttons read as part of Google's box) */
   .mk-camps { display: flex; flex-direction: column; gap: 14px; }
-  .mk-camps-title { margin: 4px 0 10px; }
   .mk-camp { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
-  .mk-camp > .mk-row { border-top: 0; }
-  .mk-camps > .ig-empty { background: white; border: 1px solid var(--border); border-radius: 12px; }
+  .mk-camp > .mk-cap { padding-top: 12px; padding-bottom: 4px; }
+  .mk-crow + .mk-crow { border-top: 1px solid var(--border); }
+  .mk-crow > .mk-row { border-bottom: 0; }
+  .mk-sub-h { padding: 12px 24px 0; font-size: 12px; color: var(--ink2); }
+  .mk-total { font-size: 13px; color: var(--ink2); margin: 0 0 10px; }
+  .mk-total b { color: var(--ink); font-weight: 500; }
   /* ── Ads control (Dec 8 2026): new-ad picker, per-painting results, Google prints ── */
   .an-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; padding: 14px 24px; max-height: 420px; overflow-y: auto; }
   .an-t { position: relative; border: 2px solid transparent; border-radius: 6px; padding: 4px; background: none; text-align: left; cursor: pointer; font-family: var(--font); }
@@ -1303,17 +1306,27 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
           <div class="ig-status" id="mk-status">Loading…</div>
           <div class="ig-status" id="mk-status-g"></div>
         </div>
-        <div class="table-section" id="mk-cap" hidden></div>
-        <div class="table-section">
-          <div class="table-header">
-            <div class="section-title" style="margin:0">Drafts — waiting for you</div>
-            <div style="display:flex;gap:10px;align-items:center"><div class="ig-note">nothing spends until you approve</div><button class="btn-sm" onclick="anOpen()">New ad</button></div>
+        <div class="mk-total" id="mk-total"></div>
+        <div class="mk-camps">
+          <div class="mk-camp">
+            <div class="table-header">
+              <div class="section-title" style="margin:0">Meta ads</div>
+              <div style="display:flex;gap:10px;align-items:center"><div class="mk-cap-row" id="mk-meta-spend"></div><button class="btn-sm" onclick="anOpen()">New ad</button></div>
+            </div>
+            <div class="mk-cap" id="mk-meta-bar" hidden></div>
+            <div id="mk-new" hidden></div>
+            <div id="mk-drafts"></div>
+            <div id="mk-meta-camps"></div>
           </div>
-          <div id="mk-new" hidden></div>
-          <div id="mk-drafts"></div>
+          <div class="mk-camp">
+            <div class="table-header">
+              <div class="section-title" style="margin:0">Google ads</div>
+              <div class="mk-cap-row" id="mk-google-spend"></div>
+            </div>
+            <div class="mk-cap" id="mk-google-bar" hidden></div>
+            <div id="mk-google-camps"></div>
+          </div>
         </div>
-        <div class="section-title mk-camps-title">Campaigns</div>
-        <div id="mk-campaigns" class="mk-camps"></div>
       </div>
     </div>
 
@@ -2496,19 +2509,20 @@ function adRender() {
   document.getElementById('mk-status-g').innerHTML = g.connected
     ? `<span>Google: connected</span>`
     : `<span class="mk-err">Google: ${g.error ? 'connection failed' : 'not connected'} · <button class="tf-link" onclick="openSettings('connections')">fix in settings</button></span>`;
-  const cap = document.getElementById('mk-cap');
   const ga = g.ads || null;
   if (ga?.warn) document.getElementById('mk-status-g').insertAdjacentHTML('beforeend', `<span class="mk-err">${igEsc(ga.warn)}</span>`);
   const gSpend = ga && ga.monthSpend != null ? ga.monthSpend : null;
-  cap.hidden = s.monthSpend == null && gSpend == null;
-  if (!cap.hidden) {
-    const month = new Date().toLocaleDateString(undefined, { month: 'long' });
-    const bar = (v, of) => of ? `<div class="mk-bar"><i style="width:${Math.min(100, v / of * 100)}%"${v >= of ? ' class="over"' : ''}></i></div>` : '';
-    const meta = s.monthSpend != null ? `<div class="mk-cap-row"><span>meta</span><span><b>${adMoney(s.monthSpend)}</b>${s.monthlyLimit ? ` of $${s.monthlyLimit} monthly limit` : ''}</span></div>${bar(s.monthSpend, s.monthlyLimit)}` : '';
-    const goog = gSpend != null ? `<div class="mk-cap-row" style="margin-top:6px"><span>google</span><span><b>${adMoney(gSpend)}</b>${ga.monthlyBudget ? ` of about $${ga.monthlyBudget} budgeted` : ''}</span></div>${bar(gSpend, ga.monthlyBudget)}` : '';
-    cap.innerHTML = `<div class="mk-cap"><div class="mk-cap-row"><span>${month} spend</span><span><b>${adMoney((s.monthSpend || 0) + (gSpend || 0))}</b> total</span></div>${meta}${goog}</div>`;
-  }
-  document.getElementById('mk-drafts').innerHTML = s.drafts.length ? s.drafts.map(d => `
+  const month = new Date().toLocaleDateString(undefined, { month: 'long' });
+  const bar = (v, of) => of ? `<div class="mk-bar"><i style="width:${Math.min(100, v / of * 100)}%"${v >= of ? ' class="over"' : ''}></i></div>` : '';
+  document.getElementById('mk-total').innerHTML = s.monthSpend == null && gSpend == null ? ''
+    : `${month} spend <b>${adMoney((s.monthSpend || 0) + (gSpend || 0))}</b> total`;
+  const spend = (id, v, of, word) => {
+    document.getElementById(`mk-${id}-spend`).innerHTML = v == null ? '' : `<span><b>${adMoney(v)}</b>${of ? ` of ${word}$${of}` : ''} this month</span>`;
+    const b = document.getElementById(`mk-${id}-bar`); b.hidden = v == null || !of; b.innerHTML = b.hidden ? '' : bar(v, of);
+  };
+  spend('meta', s.monthSpend, s.monthlyLimit, '');
+  spend('google', gSpend, ga?.monthlyBudget, 'about ');
+  document.getElementById('mk-drafts').innerHTML = s.drafts.length ? `<div class="mk-sub-h">drafts · nothing spends until you approve</div>` + s.drafts.map(d => `
     <div class="mk-draft">
       ${d.cards ? '' : `<img src="${igEsc(d.imgUrl)}" alt="">`}
       <div class="mk-draft-main">
@@ -2532,14 +2546,14 @@ function adRender() {
           <button class="btn-sm danger" onclick="adDiscard('${igEsc(d.id)}')"${adBusy ? ' disabled' : ''}>Discard</button>
         </div>`}
       </div>
-    </div>`).join('') : '<div class="ig-empty">No drafts. Use New ad, or ask Claude for one.</div>';
-  document.getElementById('mk-campaigns').innerHTML = (s.campaigns.map(c => {
+    </div>`).join('') : '';
+  document.getElementById('mk-meta-camps').innerHTML = s.campaigns.map(c => {
     const st = (c.metaStatus || '').toUpperCase();
     const running = st === 'ACTIVE', paused = st === 'PAUSED' || st === 'CAMPAIGN_PAUSED';
     const label = running ? 'running' : paused ? 'paused' : st ? st.toLowerCase().replace(/_/g, ' ') : 'unknown';
     const btn = running ? `<button class="btn-sm" onclick="adStatus('${igEsc(c.id)}','pause')">Pause</button>`
       : paused ? `<button class="btn-sm" onclick="adStatus('${igEsc(c.id)}','resume')">Resume</button>` : '<span></span>';
-    return `<div class="mk-camp"><div class="mk-row">
+    return `<div class="mk-crow"><div class="mk-row">
       <img src="${igEsc(adThumb(c))}" alt="">
       <div><div class="mk-n">${igEsc(c.title)}</div><span class="mk-pill${running ? ' run' : ''}">${label}</span>
         <div class="mk-s">meta · ${igDate(c.launchedAt)} · ${adMoney(adTotal(c))} budget</div>${c.error ? `<div class="mk-err">${igEsc(c.error)}</div>` : ''}</div>
@@ -2547,21 +2561,22 @@ function adRender() {
       <div class="mk-m mk-hide-m">${c.clicks ?? '—'}<b>clicks</b></div>
       ${btn}
     </div>${c.cards ? `<div style="padding:0 24px 10px"><div class="mk-acts">${c.replacedBy ? '<span class="mk-s">replaced by a newer ad</span>' : `<button class="btn-sm" onclick="anCardsToggle('${igEsc(c.id)}')">${anCardsOpen === c.id ? 'Hide paintings' : 'Paintings'}</button><button class="btn-sm" onclick="anOpen('${igEsc(c.id)}')">Replace paintings</button>`}</div></div>` : ''}${anCardsOpen === c.id ? `<div class="an-sub">${anCardsHtml(c.id)}</div>` : ''}<div class="an-sub" id="mk-new-${igEsc(c.id)}" hidden></div></div>`;
-  }).join('') + (ga?.campaigns || []).map(c => {
+  }).join('') || '<div class="ig-empty">Nothing launched yet. Use New ad.</div>';
+  document.getElementById('mk-google-camps').innerHTML = (ga?.campaigns || []).map(c => {
     const running = c.status === 'ENABLED', paused = c.status === 'PAUSED';
     const btn = running ? `<button class="btn-sm" onclick="gCampStatus('${igEsc(c.id)}','pause')">Pause</button>`
       : paused ? `<button class="btn-sm" onclick="gCampStatus('${igEsc(c.id)}','resume')">Resume</button>` : '<span></span>';
-    return `<div class="mk-camp"><div class="mk-row">
+    return `<div class="mk-crow"><div class="mk-row">
       <div class="mk-gtile">G</div>
       <div><div class="mk-n">${igEsc(c.name)}</div><span class="mk-pill${running ? ' run' : ''}">${running ? 'running' : paused ? 'paused' : igEsc(c.status.toLowerCase())}</span>
         <div class="mk-s">google${c.dailyBudget ? ` · ${adMoney(c.dailyBudget)}/day` : ''}</div>
-        <div class="mk-acts" style="margin-top:6px"><span class="an-budget">$ per day <input id="gb-${igEsc(c.id)}" type="number" min="1" max="20" step="0.5" value="${c.dailyBudget || ''}"><button class="btn-sm" onclick="gBudget('${igEsc(c.id)}', ${Number(c.dailyBudget) || 0})">Save</button></span>
-          <button class="btn-sm" onclick="gPrintsToggle('${igEsc(c.id)}')">${gPrintsOpen === c.id ? 'Hide paintings' : 'Paintings'}</button></div></div>
+        <div class="mk-acts" style="margin-top:6px"><span class="an-budget">$ per day <input id="gb-${igEsc(c.id)}" type="number" min="1" max="20" step="0.5" value="${c.dailyBudget || ''}"><button class="btn-sm" onclick="gBudget('${igEsc(c.id)}', ${Number(c.dailyBudget) || 0})">Save</button></span></div>
+        <div class="mk-acts" style="margin-top:6px"><button class="btn-sm" onclick="gPrintsToggle('${igEsc(c.id)}')">${gPrintsOpen === c.id ? 'Hide paintings' : 'Paintings'}</button></div></div>
       <div class="mk-m">${adMoney(c.spend)}<b>this month</b></div>
       <div class="mk-m mk-hide-m">${c.clicks}<b>clicks</b></div>
       ${btn}
     </div>${gPrintsOpen === c.id ? `<div class="an-sub" id="gp-${igEsc(c.id)}">${gPrintsHtml(c.id)}</div>` : ''}</div>`;
-  }).join('')) || '<div class="ig-empty">Nothing launched yet.</div>';
+  }).join('') || '<div class="ig-empty">No Google campaigns found.</div>';
   if (anShown && anReplaces && anCatalog && anEl()) { anEl().hidden = false; anRender(adState.campaigns.find(c => c.id === anReplaces)); }
 }
 
