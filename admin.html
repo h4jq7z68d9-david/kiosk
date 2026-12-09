@@ -807,8 +807,8 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
     <div class="tab-bar">
       <button class="tab-btn active" id="tab-expenses-btn" onclick="switchTab('expenses')">Expenses &amp; Mileage</button>
       <button class="tab-btn" id="tab-inventory-btn" onclick="switchTab('inventory')">Inventory</button>
-      <button class="tab-btn" id="tab-booth-btn" onclick="switchTab('booth')">Booth Planner</button>
       <button class="tab-btn" id="tab-dashboard-btn" onclick="switchTab('dashboard')">Reports</button>
+      <button class="tab-btn" id="tab-booth-btn" onclick="switchTab('booth')">Booth Planner</button>
       <button class="tab-btn" id="tab-instagram-btn" onclick="switchTab('instagram')">Social</button>
       <button class="tab-btn" id="tab-ads-btn" onclick="switchTab('ads')">Ads</button>
       <button class="tab-btn" id="tab-traffic-btn" onclick="switchTab('traffic')">Analytics</button>
@@ -816,8 +816,8 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
     <select class="tab-select" id="tab-select" onchange="switchTab(this.value)">
       <option value="expenses" selected>Expenses &amp; Mileage</option>
       <option value="inventory">Inventory</option>
-      <option value="booth">Booth Planner</option>
       <option value="dashboard">Reports</option>
+      <option value="booth">Booth Planner</option>
       <option value="instagram">Social</option>
       <option value="ads">Ads</option>
       <option value="traffic">Analytics</option>
@@ -2006,6 +2006,9 @@ async function checkPassword(e) {
     if (location.hash === '#instagram') switchTab('instagram');
     else if (location.hash === '#ads') switchTab('ads');
     else if (location.hash === '#analytics') switchTab('traffic');
+    // Drop the hash once used (Dec 8 2026): a connect callback's "Back to admin" left #instagram in the address,
+    // and every later open of admin started on the Social tab.
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   } catch (err) {
     errorEl.textContent = err.message === 'Failed to fetch' ? 'Network error — try again.' : (err.message || 'Incorrect password.');
     input.value = '';

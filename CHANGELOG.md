@@ -2,6 +2,10 @@
 
 Session-by-session history of davidnicholsonart.com and the kiosk/admin system, newest first, moved here from `Kiosk-Project-Summary.md` on Nov 6 2026 (blocks unchanged). Current state lives in `Kiosk-Project-Summary.md`; each session adds its "Completed This Session (date)" block at the top of this file.
 
+### Completed This Session (Dec 8 2026, admin tabs)
+
+- admin.html: tab order is Expenses & Mileage, Inventory, Reports, Booth Planner, Social, Ads, Analytics (David). The `#instagram` / `#ads` / `#analytics` hash is cleared after it opens its tab: the connect callback's "Back to admin" link had left `#instagram` in the address, so admin kept opening on Social.
+
 ### Completed This Session (Dec 8 2026, social numbers + Bluesky links)
 
 - index.mjs: Bluesky posts end with a link line (David's pick "A": photo post, link in the text): catalog → `davidnicholsonart.com/prints/<slug>` shown, linking to `gallery.html?view=<id>` with `utm_source=bluesky&utm_medium=social&utm_content=<squareId>` (print pages redirect by script and would drop the tags); new work → `davidnicholsonart.com` (utm_content=new-work). Text cap reserves room for the link. `trafficBucket` counts bluesky / bsky.app as social; the Analytics label "instagram & facebook" is now "social media".
