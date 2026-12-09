@@ -2556,7 +2556,7 @@ function adRender() {
       <div><div class="mk-n">${igEsc(c.name)}</div><span class="mk-pill${running ? ' run' : ''}">${running ? 'running' : paused ? 'paused' : igEsc(c.status.toLowerCase())}</span>
         <div class="mk-s">google${c.dailyBudget ? ` · ${adMoney(c.dailyBudget)}/day` : ''}</div>
         <div class="mk-acts" style="margin-top:6px"><span class="an-budget">$ per day <input id="gb-${igEsc(c.id)}" type="number" min="1" max="20" step="0.5" value="${c.dailyBudget || ''}"><button class="btn-sm" onclick="gBudget('${igEsc(c.id)}', ${Number(c.dailyBudget) || 0})">Save</button></span>
-          <button class="btn-sm" onclick="gPrintsToggle('${igEsc(c.id)}')">${gPrintsOpen === c.id ? 'Hide prints' : 'Prints'}</button></div></div>
+          <button class="btn-sm" onclick="gPrintsToggle('${igEsc(c.id)}')">${gPrintsOpen === c.id ? 'Hide paintings' : 'Paintings'}</button></div></div>
       <div class="mk-m">${adMoney(c.spend)}<b>this month</b></div>
       <div class="mk-m mk-hide-m">${c.clicks}<b>clicks</b></div>
       ${btn}
@@ -2655,19 +2655,19 @@ function gPrintsHtml(id) {
   const chips = `<div class="tf-chips" style="padding:12px 24px 0">${[7, 30, 90].map(n => `<button class="tf-chip${n === gPrintsDays ? ' on' : ''}" onclick="gPrintsLoad('${id}', ${n})">${n} days</button>`).join('')}</div>`;
   if (!d) return chips + '<div class="ig-empty">Loading…</div>';
   if (d.error) return chips + `<div class="ig-empty">Could not load: ${igEsc(d.error)}</div>`;
-  const setup = d.treeReady ? '' : `<div class="ig-note" style="padding:10px 24px 0">The switches need a one-time change to the campaign's product groups (it then skips prints you switch off). <button class="btn-sm" onclick="gPrintsSetup('${id}')">Set up</button>${d.treeError ? ` <span class="mk-err">${igEsc(d.treeError)}</span>` : ''}</div>`;
+  const setup = d.treeReady ? '' : `<div class="ig-note" style="padding:10px 24px 0">The switches need a one-time change to the campaign's product groups (it then skips paintings you switch off). <button class="btn-sm" onclick="gPrintsSetup('${id}')">Set up</button>${d.treeError ? ` <span class="mk-err">${igEsc(d.treeError)}</span>` : ''}</div>`;
   return chips + setup + `<table class="tf-table" style="margin-top:8px"><tr><th></th><th>shown</th><th>clicks</th><th>cost</th><th>sales</th><th>per click</th><th>in ads</th></tr>${d.prints.map(p => `<tr>
     <td><img class="an-th" src="${igEsc(p.img)}" alt="" loading="lazy">${igEsc(p.title)}</td><td>${tfN(p.shown)}</td><td>${tfN(p.clicks)}</td><td>${adMoney(p.cost)}</td>
     <td>${p.sales ? `${p.sales} · ${adMoney(p.salesValue)}` : '0'}</td><td>${p.clicks ? adMoney(p.cost / p.clicks) : '—'}</td>
     <td><button class="an-sw${p.on ? '' : ' off'}" aria-label="${p.on ? 'In the ads; switch off' : 'Off; switch on'}" onclick="gPrintSwitch('${id}','${igEsc(p.squareId)}',${!p.on})"${d.treeReady ? '' : ' disabled'}></button></td></tr>`).join('')}</table>
-    <div class="ig-note" style="padding:8px 24px 12px">Sorted by cost. Sales count only online print sales Google can see. A switch takes effect when Google next reads the product feed (about a day).</div>`;
+    <div class="ig-note" style="padding:8px 24px 12px">Sorted by cost. Sales count only online sales Google can see. A switch takes effect when Google next reads the product feed (about a day).</div>`;
 }
 async function gPrintSwitch(id, squareId, on) {
   try { await api('POST', '/ads/google/print', { squareId, on }); const p = gPrintsData[id]?.prints.find(x => x.squareId === squareId); if (p) p.on = on; adRender(); }
   catch (e) { alert('Could not switch: ' + e.message); }
 }
 async function gPrintsSetup(id) {
-  if (!confirm("Change this campaign's product groups so prints you switch off are left out?\nEverything stays in until you switch something off. Ads may pause for a few minutes while Google applies it.")) return;
+  if (!confirm("Change this campaign's product groups so paintings you switch off are left out?\nEverything stays in until you switch something off. Ads may pause for a few minutes while Google applies it.")) return;
   try { await api('POST', '/ads/google/prints-setup', { campaignId: id }); gPrintsLoad(id); }
   catch (e) { alert('Could not set up: ' + e.message); }
 }
