@@ -2,6 +2,13 @@
 
 Session-by-session history of davidnicholsonart.com and the kiosk/admin system, newest first, moved here from `Kiosk-Project-Summary.md` on Nov 6 2026 (blocks unchanged). Current state lives in `Kiosk-Project-Summary.md`; each session adds its "Completed This Session (date)" block at the top of this file.
 
+### Completed This Session (Dec 8 2026, ads control)
+
+- Ads tab, Meta: **New ad** (picker of catalog paintings, 2–10 in carousel order, ad text, $/day, days → a carousel draft through the usual Approve and launch; `POST /admin/ads/new`; default audience KC 30 mi, 25–65, Instagram + Facebook feed, as the first ad). A launched carousel gets **Paintings** (link clicks per card since launch, `GET /admin/ads/:id/cards`, Meta's action_carousel_card breakdown; Meta gives no views or cost per card) and **Replace paintings** (a new draft with `replaces`; launching it pauses the old campaign and marks it `replacedBy`).
+- Ads tab, Google (existing Performance Max campaign, no second campaign, David): **$ per day** editor (`POST /admin/ads/google/:id/budget`, $1–$20, confirm shows old/new and ≈monthly; refuses a shared budget) and **Prints** (per print: shown, clicks, cost, sales from `shopping_performance_view`; 7/30/90 days) with an **in ads** switch per print. Switch = `ads_settings.googleOff` → `custom_label_0` "off" on that painting's items in `/feed.xml` (Merchant Center reads daily, so about a day). One-time **Set up** (`POST /admin/ads/google/prints-setup`) replaces each asset group's listing tree with root → { custom_label_0 = off: excluded, everything else: included } (Google recommends label groups over item ids); skipped when already set. Untested against live Google: field names per the Ads API REST docs (v26); check the first Set up.
+- Deploy: the image-copy step also makes 1080 square Meta cards `mcard/<squareId>-<sha1(rawImg)[0:10]>.jpg` (painting ≤ 920 px centred on white, q88) for every catalog painting; `mcard/*` excluded from the sync's --delete.
+- Lambda tests: new draft, card clicks, replace, budget mutate and limit, prints per painting, feed label, tree setup and no-op. 839 pass.
+
 ### Completed This Session (Dec 8 2026, admin tabs)
 
 - admin.html: tabs run **down the left** on screens wider than a phone (David, Dec 8 2026); an arrow at the top folds the menu to a thin rail (remembered per device, `dna-nav-folded`) for tabs that need the width (Booth Planner, Inventory). Phones keep the dropdown.

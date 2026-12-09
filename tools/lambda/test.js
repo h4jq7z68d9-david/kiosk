@@ -81,7 +81,7 @@ const ADMIN_ROUTES = [
   ['GET', '/admin/gallery-stock'], ['PUT', '/admin/gallery-stock'], ['DELETE', '/admin/gallery-stock/p1__Phoenix_Gallery'],
   ['GET', '/admin/checklists'], ['POST', '/admin/checklists'], ['PUT', '/admin/checklists/c1'], ['DELETE', '/admin/checklists/c1'],
   ['GET', '/admin/ads'], ['PUT', '/admin/ads/ad_1'], ['DELETE', '/admin/ads/ad_1'],
-  ['POST', '/admin/google/connect'], ['GET', '/admin/traffic'], ['GET', '/admin/search'], ['GET', '/admin/social'], ['POST', '/admin/search/run'], ['POST', '/admin/ads/google/123/pause'], ['POST', '/admin/ads/google/123/resume'],
+  ['POST', '/admin/google/connect'], ['GET', '/admin/traffic'], ['GET', '/admin/search'], ['GET', '/admin/social'], ['POST', '/admin/ads/new'], ['GET', '/admin/ads/google/prints'], ['POST', '/admin/ads/google/print'], ['POST', '/admin/ads/google/prints-setup'], ['POST', '/admin/ads/google/1/budget'], ['GET', '/admin/ads/ad_x/cards'], ['POST', '/admin/search/run'], ['POST', '/admin/ads/google/123/pause'], ['POST', '/admin/ads/google/123/resume'],
   ['POST', '/admin/ads/ad_1/launch'], ['POST', '/admin/ads/ad_1/pause'], ['POST', '/admin/ads/ad_1/resume'],
   ['GET', '/admin/nothing-here'],
 ];
@@ -1226,6 +1226,88 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
       `social: per-post numbers, one platform failing alone ${JSON.stringify(r).slice(0, 300)}`);
     check(r.totals?.instagram?.followers === 400 && r.totals.facebook.followers === 90 && r.totals.bluesky.followers === 12 && r.totals.threads.posts === 0 && r.totals.threads.error && r.gaError, 'social: totals, followers, GA failure reported');
     global.fetch = realFetch;
+  }
+
+  // ── 15. Ads control: new Meta draft, clicks per card, replace; Google budget, prints, switch, tree setup ──
+  {
+    stubs.reset();
+    stubs.secretValues['dna/google'] = { clientId: 'g', clientSecret: 's' };
+    stubs.secretValues['dna/meta-ads'] = { token: 'sys', adAccountId: 'act_1' };
+    const ig = stubs.table('dna-instagram');
+    ig.set('google', { id: 'google', refreshToken: 'r1' });
+    ig.set('ads_settings', { id: 'ads_settings', googleCustomerId: '379-679-7636', adAccountId: 'act_1' });
+    ig.set('tokens', { id: 'tokens', accessToken: 'ut', igUserId: 'IGU', fbPageId: 'PG' });
+    const realReq = https.request;
+    https.request = (opts, cbk) => {
+      const res = { statusCode: 200, headers: {}, _h: {}, on(ev, fn) { this._h[ev] = fn; } };
+      let reply = '{}';
+      if (/catalog\/list\?types=ITEM/.test(opts.path)) reply = JSON.stringify({ objects: [
+        { id: 'AAAAAAAAAA1', created_at: '2026-01-01', item_data: { name: 'Errands', image_ids: ['I1'], variations: [{ id: 'V1', item_variation_data: { name: 'Small', price_money: { amount: 2500 } } }] } },
+        { id: 'BBBBBBBBBB2', created_at: '2026-01-02', item_data: { name: 'Fluffy', image_ids: ['I2'], variations: [{ id: 'V2', item_variation_data: { name: 'Small', price_money: { amount: 2500 } } }] } },
+      ] });
+      else if (/catalog\/list\?types=IMAGE/.test(opts.path)) reply = JSON.stringify({ objects: [{ id: 'I1', image_data: { url: 'https://img/1.jpg' } }, { id: 'I2', image_data: { url: 'https://img/2.jpg' } }] });
+      return { on() {}, write() {}, end() { cbk(res); setImmediate(() => { res._h.data?.(reply); res._h.end?.(); }); } };
+    };
+    const realFetch = global.fetch; const calls = [];
+    global.fetch = async (url, o) => {
+      const u = String(url); const body = o?.body && typeof o.body === 'string' && o.headers?.['Content-Type'] === 'application/json' ? JSON.parse(o.body) : (o?.body || null);
+      calls.push({ u, body, method: o?.method || 'GET' });
+      const j = (x, st = 200) => ({ ok: st < 300, status: st, text: async () => JSON.stringify(x), json: async () => x });
+      if (u.includes('oauth2.googleapis.com')) return j({ access_token: 'ga', expires_in: 3600 });
+      if (u.endsWith('googleAds:search')) {
+        const q = body.query;
+        if (/campaign_budget\.explicitly_shared/.test(q)) return j({ results: [{ campaign: { campaignBudget: 'customers/3796797636/campaignBudgets/55' }, campaignBudget: { amountMicros: '2000000', explicitlyShared: false } }] });
+        if (/shopping_performance_view/.test(q)) return j({ results: [{ segments: { productItemId: 'bbbbbbbbbb2_v2' }, metrics: { impressions: '300', clicks: '9', costMicros: '2400000', conversions: 1, conversionsValue: 25 } }] });
+        if (/asset_group_listing_group_filter/.test(q)) return j({ results: treeReady
+          ? [{ assetGroup: { resourceName: 'customers/3796797636/assetGroups/9' }, assetGroupListingGroupFilter: { resourceName: 'r1', type: 'SUBDIVISION' } },
+             { assetGroup: { resourceName: 'customers/3796797636/assetGroups/9' }, assetGroupListingGroupFilter: { resourceName: 'r2', type: 'UNIT_EXCLUDED', parentListingGroupFilter: 'r1', caseValue: { productCustomAttribute: { index: 'INDEX0', value: 'off' } } } }]
+          : [{ assetGroup: { resourceName: 'customers/3796797636/assetGroups/9' }, assetGroupListingGroupFilter: { resourceName: 'customers/3796797636/assetGroupListingGroupFilters/9~1', type: 'UNIT_INCLUDED' } }] });
+        return j({ results: [] });
+      }
+      if (u.endsWith(':mutate')) return j({ results: [{}] });
+      if (u.includes('/insights') && u.includes('action_breakdowns')) return j({ data: [{ actions: [{ action_type: 'link_click', action_carousel_card_name: 'Errands', value: '12' }, { action_type: 'link_click', action_carousel_card_name: 'Fluffy', value: '4' }] }] });
+      if (u.includes('graph.facebook.com')) return j({ id: 'x', success: true });
+      throw new Error('unexpected fetch ' + u);
+    };
+    let treeReady = false;
+    const A = { token: ENV.ADMIN_TOKEN };
+    // Meta: new draft from picked paintings
+    const bad = await handler(event('POST', '/admin/ads/new', { ...A, body: { squareIds: ['AAAAAAAAAA1'], dailyBudget: 2, days: 10 } }));
+    check(bad.statusCode === 400, 'ads new: one painting is refused');
+    const nd = JSON.parse((await handler(event('POST', '/admin/ads/new', { ...A, body: { squareIds: ['BBBBBBBBBB2', 'AAAAAAAAAA1'], primaryText: 'Hi', dailyBudget: 3, days: 7 } }))).body);
+    const row = ig.get(nd.id);
+    check(row?.status === 'draft' && row.cards.length === 2 && row.cards[0].title === 'Fluffy' && /\/mcard\/BBBBBBBBBB2-[0-9a-f]{10}\.jpg$/.test(row.cards[0].imgUrl) && row.cards[0].link.includes(`utm_campaign=${nd.id}`) && row.targeting?.geo_locations && row.placements === 'instagram+facebook',
+      `ads new: carousel draft in picked order ${JSON.stringify(row).slice(0, 300)}`);
+    // clicks per card on a launched carousel; replace pauses the old campaign on launch
+    ig.set('ad_old', { id: 'ad_old', status: 'launched', campaignId: 'C1', cards: [{ title: 'Errands', headline: 'Errands', link: 'https://davidnicholsonart.com/gallery.html?view=AAAAAAAAAA1&x=1', imgUrl: 'i' }, { title: 'Fluffy', headline: 'Fluffy', link: 'https://davidnicholsonart.com/gallery.html?view=BBBBBBBBBB2', imgUrl: 'j' }] });
+    const cc = JSON.parse((await handler(event('GET', '/admin/ads/ad_old/cards', A))).body);
+    check(cc.cards?.[0]?.clicks === 12 && cc.cards[1].clicks === 4 && cc.cards[0].squareId === 'AAAAAAAAAA1', `ads cards: clicks per painting ${JSON.stringify(cc)}`);
+    const rd = JSON.parse((await handler(event('POST', '/admin/ads/new', { ...A, body: { squareIds: ['AAAAAAAAAA1', 'BBBBBBBBBB2'], dailyBudget: 2, days: 5, replaces: 'ad_old' } }))).body);
+    check(ig.get(rd.id)?.replaces === 'ad_old', 'ads new: replace keeps the old ad id');
+    // Google budget
+    calls.length = 0;
+    const gb = await handler(event('POST', '/admin/ads/google/123/budget', { ...A, body: { daily: 3 } }));
+    const mut = calls.find(c => c.u.endsWith('campaignBudgets:mutate'));
+    check(gb.statusCode === 200 && mut?.body?.operations?.[0]?.update?.amountMicros === '3000000' && mut.body.operations[0].updateMask === 'amount_micros' && mut.u.includes('/customers/3796797636/'), `google budget: one mutate ${JSON.stringify(mut?.body)}`);
+    check((await handler(event('POST', '/admin/ads/google/123/budget', { ...A, body: { daily: 40 } }))).statusCode === 400, 'google budget: over $20/day refused');
+    // prints report + switch + feed label
+    const gp = JSON.parse((await handler(event('GET', '/admin/ads/google/prints', { ...A, query: { campaignId: '123', days: '30' } }))).body);
+    check(gp.prints?.[0]?.squareId === 'BBBBBBBBBB2' && gp.prints[0].clicks === 9 && gp.prints[0].cost === 2.4 && gp.prints[0].sales === 1 && gp.prints[1].shown === 0 && gp.treeReady === false, `google prints: per painting ${JSON.stringify(gp).slice(0, 300)}`);
+    await handler(event('POST', '/admin/ads/google/print', { ...A, body: { squareId: 'AAAAAAAAAA1', on: false } }));
+    const feed = (await handler(event("GET", "/feed.xml", {}))).body || "";
+    const items = feed.split('<item>').slice(1);
+    const itemA = items.find(x => x.includes('AAAAAAAAAA1_V1')) || '', itemB = items.find(x => x.includes('BBBBBBBBBB2_V2')) || '';
+    check(ig.get('ads_settings').googleOff.includes('AAAAAAAAAA1') && itemA.includes('<g:custom_label_0>off</g:custom_label_0>') && itemB && !itemB.includes('custom_label_0'), 'google prints: switched-off painting carries custom_label_0 off in the feed');
+    // one-time tree setup: remove the old root, then root → {off excluded, everything else included}
+    calls.length = 0;
+    const su = JSON.parse((await handler(event('POST', '/admin/ads/google/prints-setup', { ...A, body: { campaignId: '123' } }))).body);
+    const muts = calls.filter(c => c.u.endsWith('assetGroupListingGroupFilters:mutate'));
+    check(su.changed === 1 && muts.length === 2 && muts[0].body.operations[0].remove && muts[1].body.operations.length === 3 && muts[1].body.operations[1].create.type === 'UNIT_EXCLUDED' && muts[1].body.operations[1].create.caseValue.productCustomAttribute.value === 'off' && muts[1].body.operations[2].create.caseValue.productCustomAttribute.index === 'INDEX0' && !('value' in muts[1].body.operations[2].create.caseValue.productCustomAttribute),
+      `google setup: tree replaced ${JSON.stringify(muts.map(m => m.body))}`.slice(0, 400));
+    treeReady = true; calls.length = 0;
+    const su2 = JSON.parse((await handler(event('POST', '/admin/ads/google/prints-setup', { ...A, body: { campaignId: '123' } }))).body);
+    check(su2.changed === 0 && !calls.some(c => c.u.endsWith(':mutate')), 'google setup: nothing changes when already set up');
+    global.fetch = realFetch; https.request = realReq;
   }
 
   // ── report ──

@@ -44,17 +44,20 @@ jobs:
         run: node tools/site/check.js
       - name: Generate print pages
         run: node --input-type=module < generate-prints.js
-      - name: Bluesky-size image copies (tools/site/bsky-images.mjs)
-        # Bluesky refuses images over 1 MB; the Lambda has no image library. Makes copies only for images not already
-        # in s3://.../bsky/. A failure here never blocks the deploy: the Lambda falls back to the original image.
+      - name: Catalog image copies for Bluesky and Meta cards (tools/site/bsky-images.mjs)
+        # Bluesky refuses images over 1 MB; Meta carousel cards want a 1080 square. The Lambda has no image library.
+        # Makes copies only for images not already in s3://.../bsky/ and /mcard/. A failure never blocks the deploy.
         continue-on-error: true
         run: |
           mkdir -p /tmp/sharp && (cd /tmp/sharp && npm init -y >/dev/null && npm i --silent sharp@0.33)
           aws s3 ls s3://kiosk.davidnicholsonllc/bsky/ > /tmp/bsky-existing.txt || true
-          cp tools/site/bsky-images.mjs /tmp/sharp/ && node /tmp/sharp/bsky-images.mjs "$GITHUB_WORKSPACE/bsky-out" /tmp/bsky-existing.txt
-          if [ -n "$(ls -A bsky-out 2>/dev/null)" ]; then
-            aws s3 cp bsky-out/ s3://kiosk.davidnicholsonllc/bsky/ --recursive --content-type image/jpeg --cache-control "public, max-age=31536000"
-          fi
+          aws s3 ls s3://kiosk.davidnicholsonllc/mcard/ > /tmp/mcard-existing.txt || true
+          cp tools/site/bsky-images.mjs /tmp/sharp/ && node /tmp/sharp/bsky-images.mjs "$GITHUB_WORKSPACE/img-out" /tmp/bsky-existing.txt /tmp/mcard-existing.txt
+          for d in bsky mcard; do
+            if [ -n "$(ls -A img-out/$d 2>/dev/null)" ]; then
+              aws s3 cp img-out/$d/ s3://kiosk.davidnicholsonllc/$d/ --recursive --content-type image/jpeg --cache-control "public, max-age=31536000"
+            fi
+          done
       - name: Stamp admin service-worker cache name from content
         # Any change to the admin shell gets a new cache automatically; no manual bump in admin-sw.js.
         run: |
@@ -84,7 +87,8 @@ jobs:
             --exclude "tools/study/fixtures/*" \
             --exclude "tools/etsy/*" \
             --exclude "bsky/*" \
-            --exclude "bsky-out/*" \
+            --exclude "mcard/*" \
+            --exclude "img-out/*" \
             --delete
       - name: No-cache headers for Jill's and Sean's pages
         # Browsers otherwise keep a stale copy for hours after a deploy (S3 sends no Cache-Control).

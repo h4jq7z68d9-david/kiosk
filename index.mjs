@@ -671,6 +671,9 @@ async function registerStatus(cartId, cors) {
 
 async function getFeed() {
   const products = await buildProductList();
+  // Paintings switched off in the Ads tab's Google prints list (Dec 8 2026) carry custom_label_0 "off"; the
+  // Performance Max listing tree excludes that label.
+  const gOff = new Set((((await igGet('ads_settings').catch(() => null)) || {}).googleOff) || []);
   const SITE = 'https://davidnicholsonart.com';
 
   const items = products.flatMap(p => {
@@ -697,7 +700,7 @@ async function getFeed() {
       <g:condition>new</g:condition>
       <g:brand>David Nicholson Art</g:brand>
       <g:google_product_category>Arts &amp; Entertainment &gt; Hobbies &amp; Creative Arts &gt; Artwork &gt; Prints</g:google_product_category>
-      <g:product_type>Fine Art Print</g:product_type>
+      <g:product_type>Fine Art Print</g:product_type>${gOff.has(p.id) ? '\n      <g:custom_label_0>off</g:custom_label_0>' : ''}
     </item>`;
     });
   });
@@ -3967,9 +3970,161 @@ const adPublic = (it) => ({
   id: it.id, status: it.status, title: it.title || '', imgUrl: it.imgUrl, link: it.link, primaryText: it.primaryText || '',
   headline: it.headline || '', placements: it.placements || 'instagram', audience: it.audience || '',
   dailyBudget: Number(it.dailyBudget) || 0, days: Number(it.days) || 0, campaignId: it.campaignId || null,
-  cards: Array.isArray(it.cards) ? it.cards.map(c => ({ title: c.title || '', imgUrl: c.imgUrl, link: c.link, headline: c.headline || '' })) : null,
-  launchedAt: it.launchedAt || null, error: it.error || null,
+  cards: Array.isArray(it.cards) ? it.cards.map(c => ({ squareId: cardSquareId(c), title: c.title || '', imgUrl: c.imgUrl, link: c.link, headline: c.headline || '' })) : null,
+  launchedAt: it.launchedAt || null, error: it.error || null, replaces: it.replaces || null, replacedBy: it.replacedBy || null,
 });
+
+// ── Ads control (Dec 8 2026, David approved the mockups) ───────────────────────────────────────────────────────
+// Meta: build a carousel draft in admin from picked paintings (adsNew), clicks per painting on a running carousel
+// (adsCards), and "replace paintings" = a new draft with `replaces`; launching it pauses the old campaign.
+// Google: daily budget on the existing Performance Max campaign, results per print (shopping_performance_view),
+// and per-print on/off through the feed: switched-off paintings get custom_label_0 "off" in /feed.xml, and the
+// campaign's listing tree (set up once, googlePrintsSetup) excludes custom_label_0 = off. Merchant Center fetches
+// the feed daily, so a switch takes effect within about a day. Google recommends label groups over item ids.
+const AD_DEFAULT_TARGETING = { age_min: 25, age_max: 65, geo_locations: { custom_locations: [{ latitude: 39.0997, longitude: -94.5786, radius: 30, distance_unit: 'mile' }] } };
+const AD_DEFAULT_AUDIENCE = 'within 30 mi of Kansas City, 25–65';
+const adSlug = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// Square 1080 card made at deploy by tools/site/bsky-images.mjs (same naming as the Bluesky copy).
+const mcardUrl = (p) => `https://davidnicholsonart.com/mcard/${p.id}-${createHash('sha1').update(String(p.rawImg)).digest('hex').slice(0, 10)}.jpg`;
+const cardSquareId = (c) => c.squareId || (String(c.link || '').match(/[?&]view=([A-Z0-9]+)/) || [])[1] || null;
+
+async function adsNew(body, cors) {
+  const ids = [...new Set((Array.isArray(body?.squareIds) ? body.squareIds : []).map(String))];
+  if (ids.length < 2 || ids.length > 10) return err('Pick 2–10 paintings', 400, cors);
+  const daily = Number(body?.dailyBudget), days = Number(body?.days);
+  if (!(daily >= 1 && daily <= 50)) return err('Daily budget must be $1–$50', 400, cors);
+  if (!(Number.isInteger(days) && days >= 1 && days <= 30)) return err('Days must be 1–30', 400, cors);
+  const byId = Object.fromEntries((await buildProductList()).map(p => [p.id, p]));
+  const picked = ids.map(i => byId[i]);
+  if (picked.some(p => !p?.rawImg)) return err('A picked painting is not in the catalog', 400, cors);
+  const d = new Date(), stamp = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+  const id = `ad_${stamp}_${b64url(randomBytes(4)).replace(/[^A-Za-z0-9]/g, 'x')}`;
+  const utm = `utm_source=meta&utm_medium=paid_social&utm_campaign=${id}`;
+  let replaces = null;
+  if (body?.replaces) { const old = await igGet(String(body.replaces)); if (old?.status === 'launched' && old.campaignId) replaces = old.id; }
+  const it = { id, status: 'draft', createdAt: d.toISOString(),
+    title: String(body?.title || '').slice(0, 80) || (picked.length > 2 ? `${picked[0].title}, ${picked[1].title} and ${picked.length - 2} more` : picked.map(p => p.title).join(' and ')),
+    primaryText: String(body?.primaryText || '').slice(0, 600), dailyBudget: daily, days,
+    placements: 'instagram+facebook', audience: AD_DEFAULT_AUDIENCE, targeting: AD_DEFAULT_TARGETING,
+    link: `https://davidnicholsonart.com/gallery.html?${utm}`,
+    cards: picked.map(p => ({ squareId: p.id, title: p.title, headline: p.title, imgUrl: mcardUrl(p), link: `https://davidnicholsonart.com/gallery.html?view=${encodeURIComponent(p.id)}&${utm}` })),
+    ...(replaces ? { replaces } : {}) };
+  await igPut(it);
+  return ok(adPublic(it), cors);
+}
+
+// Link clicks per carousel card (Meta reports card-level actions, not impressions or spend per card).
+async function adsCards(id, cors) {
+  const it = await igGet(id);
+  if (!it?.campaignId || !Array.isArray(it.cards)) return err('No running carousel for that ad', 404, cors);
+  const { token } = await adCtx();
+  const rows = (await adGraph(`/${it.campaignId}/insights`, { token, params: { level: 'ad', date_preset: 'maximum', fields: 'actions',
+    action_breakdowns: 'action_carousel_card_id,action_carousel_card_name' } })).data || [];
+  const clicks = {};
+  for (const r of rows) for (const a of r.actions || []) {
+    if (a.action_type !== 'link_click') continue;
+    const k = a.action_carousel_card_name || a.action_carousel_card_id;
+    clicks[k] = (clicks[k] || 0) + Number(a.value || 0);
+  }
+  return ok({ cards: it.cards.map(c => ({ squareId: cardSquareId(c), title: c.title, imgUrl: c.imgUrl, clicks: clicks[c.headline || c.title] ?? clicks[c.title] ?? 0 })) }, cors);
+}
+
+const gCid = async () => String(((await igGet('ads_settings')) || {}).googleCustomerId || '').replace(/\D/g, '');
+
+async function googleBudget(campaignId, body, cors) {
+  const cid = await gCid();
+  if (!cid) return err('No Google Ads customer id', 409, cors);
+  if (!/^\d+$/.test(campaignId)) return err('Bad campaign id', 400, cors);
+  const daily = Math.round(Number(body?.daily) * 100) / 100;
+  if (!(daily >= 1 && daily <= 20)) return err('Daily budget must be $1–$20', 400, cors);
+  const r = await gSearch(cid, `SELECT campaign.campaign_budget, campaign_budget.amount_micros, campaign_budget.explicitly_shared FROM campaign WHERE campaign.id = ${campaignId}`);
+  const res = r[0]?.campaign?.campaignBudget;
+  if (!res) return err('Campaign budget not found', 404, cors);
+  if (r[0]?.campaignBudget?.explicitlyShared) return err('That budget is shared with other campaigns; change it in Google Ads', 409, cors);
+  await gAds(`/customers/${cid}/campaignBudgets:mutate`, { operations: [{ update: { resourceName: res, amountMicros: String(Math.round(daily * 1e6)) }, updateMask: 'amount_micros' }] });
+  return ok({ dailyBudget: daily, was: micros(r[0]?.campaignBudget?.amountMicros) }, cors);
+}
+
+// Listing tree state for a campaign's asset groups: "ready" when it splits on custom_label_0 with "off" excluded.
+async function gListingTree(cid, campaignId) {
+  const rows = await gSearch(cid, `SELECT asset_group.resource_name, asset_group_listing_group_filter.resource_name, asset_group_listing_group_filter.type, asset_group_listing_group_filter.parent_listing_group_filter, asset_group_listing_group_filter.case_value.product_custom_attribute.index, asset_group_listing_group_filter.case_value.product_custom_attribute.value FROM asset_group_listing_group_filter WHERE campaign.id = ${campaignId}`);
+  const groups = {};
+  for (const r of rows) {
+    const g = r.assetGroup?.resourceName; const f = r.assetGroupListingGroupFilter || {};
+    (groups[g] = groups[g] || []).push({ rn: f.resourceName, type: f.type, parent: f.parentListingGroupFilter || null, attr: f.caseValue?.productCustomAttribute || null });
+  }
+  const ready = (nodes) => nodes.some(n => n.type === 'UNIT_EXCLUDED' && n.attr?.index === 'INDEX0' && String(n.attr.value || '').toLowerCase() === 'off');
+  return { groups, ready: Object.keys(groups).length > 0 && Object.values(groups).every(ready) };
+}
+
+async function googlePrints(q, cors) {
+  const set = (await igGet('ads_settings')) || {};
+  const cid = String(set.googleCustomerId || '').replace(/\D/g, '');
+  const campaignId = String(q?.campaignId || '');
+  if (!cid) return err('No Google Ads customer id', 409, cors);
+  if (!/^\d+$/.test(campaignId)) return err('Bad campaign id', 400, cors);
+  const days = [7, 30, 90].includes(Number(q?.days)) ? Number(q.days) : 30;
+  const preset = days === 7 ? 'LAST_7_DAYS' : days === 30 ? 'LAST_30_DAYS' : null;
+  const range = preset ? `DURING ${preset}` : `BETWEEN '${new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10)}' AND '${new Date().toISOString().slice(0, 10)}'`;
+  const [perf, tree, products] = await Promise.all([
+    gSearch(cid, `SELECT segments.product_item_id, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM shopping_performance_view WHERE campaign.id = ${campaignId} AND segments.date ${range}`),
+    gListingTree(cid, campaignId).catch(e => ({ error: e.message })),
+    buildProductList(),
+  ]);
+  const off = new Set(set.googleOff || []);
+  const by = {};
+  for (const r of perf) {
+    const pid = String(r.segments?.productItemId || '').split('_')[0].toUpperCase();
+    const m = r.metrics || {};
+    const o = by[pid] = by[pid] || { shown: 0, clicks: 0, cost: 0, sales: 0, salesValue: 0 };
+    o.shown += Number(m.impressions || 0); o.clicks += Number(m.clicks || 0); o.cost += Number(m.costMicros || 0) / 1e6;
+    o.sales += Number(m.conversions || 0); o.salesValue += Number(m.conversionsValue || 0);
+  }
+  const prints = products.filter(p => (p.variations || []).length).map(p => {
+    const s = by[p.id] || { shown: 0, clicks: 0, cost: 0, sales: 0, salesValue: 0 };
+    return { squareId: p.id, title: p.title, img: p.img, on: !off.has(p.id), shown: s.shown, clicks: s.clicks, cost: Math.round(s.cost * 100) / 100,
+      sales: Math.round(s.sales * 10) / 10, salesValue: Math.round(s.salesValue * 100) / 100 };
+  }).sort((a, b) => b.cost - a.cost || b.shown - a.shown || a.title.localeCompare(b.title));
+  return ok({ days, prints, treeReady: !!tree.ready, treeError: tree.error || null }, cors);
+}
+
+async function googlePrintSwitch(body, cors) {
+  const id = String(body?.squareId || '');
+  if (!/^[A-Z0-9]{10,40}$/.test(id)) return err('Bad painting id', 400, cors);
+  const set = (await igGet('ads_settings')) || { id: 'ads_settings' };
+  const off = new Set(set.googleOff || []);
+  if (body?.on) off.delete(id); else off.add(id);
+  await igPut({ ...set, id: 'ads_settings', googleOff: [...off] });
+  return ok({ squareId: id, on: !off.has(id) }, cors);
+}
+
+// One-time: replace each asset group's tree with root → { custom_label_0 = off: excluded, everything else: included }.
+async function googlePrintsSetup(body, cors) {
+  const cid = await gCid();
+  const campaignId = String(body?.campaignId || '');
+  if (!cid) return err('No Google Ads customer id', 409, cors);
+  if (!/^\d+$/.test(campaignId)) return err('Bad campaign id', 400, cors);
+  const { groups, ready } = await gListingTree(cid, campaignId);
+  if (ready) return ok({ ready: true, changed: 0 }, cors);
+  const path = `/customers/${cid}/assetGroupListingGroupFilters:mutate`;
+  let changed = 0;
+  for (const [ag, nodes] of Object.entries(groups)) {
+    if (!ag || nodes.some(n => n.type === 'UNIT_EXCLUDED' && n.attr?.index === 'INDEX0')) continue;
+    // remove existing nodes, deepest first
+    const depth = (n) => { let d = 0, p = n.parent; while (p) { d++; p = nodes.find(x => x.rn === p)?.parent || null; } return d; };
+    const rm = nodes.slice().sort((a, b) => depth(b) - depth(a)).map(n => ({ remove: n.rn }));
+    if (rm.length) await gAds(path, { operations: rm });
+    const agId = ag.split('/').pop();
+    const tmp = (n) => `customers/${cid}/assetGroupListingGroupFilters/${agId}~${n}`;
+    await gAds(path, { operations: [
+      { create: { resourceName: tmp(-1), assetGroup: ag, type: 'SUBDIVISION', listingSource: 'SHOPPING' } },
+      { create: { resourceName: tmp(-2), assetGroup: ag, type: 'UNIT_EXCLUDED', listingSource: 'SHOPPING', parentListingGroupFilter: tmp(-1), caseValue: { productCustomAttribute: { index: 'INDEX0', value: 'off' } } } },
+      { create: { resourceName: tmp(-3), assetGroup: ag, type: 'UNIT_INCLUDED', listingSource: 'SHOPPING', parentListingGroupFilter: tmp(-1), caseValue: { productCustomAttribute: { index: 'INDEX0' } } } },
+    ] });
+    changed++;
+  }
+  return ok({ ready: true, changed }, cors);
+}
 
 async function adsAdminGet(cors) {
   const items = (await igScan()).filter(i => i.id.startsWith('ad_'));
@@ -4081,6 +4236,13 @@ async function adsLaunch(id, cors) {
   }
   const done = { ...it, status: 'launched', campaignId, launchedAt: new Date().toISOString(), error: null };
   await igPut(done);
+  if (it.replaces) {   // "Replace paintings": the new ad is live, so the old one stops
+    const old = await igGet(it.replaces);
+    if (old?.campaignId) {
+      await adGraph(`/${old.campaignId}`, { method: 'POST', token, params: { status: 'PAUSED' } }).catch((x) => console.error('Pausing replaced ad:', x.message));
+      await igPut({ ...old, replacedBy: id });
+    }
+  }
   return ok(adPublic(done), cors);
 }
 
@@ -4650,6 +4812,14 @@ export const handler = async (event) => {
       if (method === 'GET'  && path === '/admin/search') return await searchReport(event.queryStringParameters || {}, cors);
       if (method === 'GET'  && path === '/admin/social') return await socialReport(event.queryStringParameters || {}, cors);
       if (method === 'POST' && path === '/admin/search/run') return ok(await gscDaily(), cors);
+      if (method === 'POST' && path === '/admin/ads/new') return await adsNew(b(), cors);
+      if (method === 'GET'  && path === '/admin/ads/google/prints') return await googlePrints(event.queryStringParameters || {}, cors);
+      if (method === 'POST' && path === '/admin/ads/google/print') return await googlePrintSwitch(b(), cors);
+      if (method === 'POST' && path === '/admin/ads/google/prints-setup') return await googlePrintsSetup(b(), cors);
+      const gbMatch = path.match(/^\/admin\/ads\/google\/(\d+)\/budget$/);
+      if (gbMatch && method === 'POST') return await googleBudget(gbMatch[1], b(), cors);
+      const acMatch = path.match(/^\/admin\/ads\/(ad_[A-Za-z0-9_-]+)\/cards$/);
+      if (acMatch && method === 'GET') return await adsCards(acMatch[1], cors);
       const gcMatch = path.match(/^\/admin\/ads\/google\/(\d+)\/(pause|resume)$/);
       if (gcMatch && method === 'POST') return await googleSetStatus(gcMatch[1], gcMatch[2] === 'pause' ? 'PAUSED' : 'ENABLED', cors);
       const adMatch = path.match(/^\/admin\/ads\/(ad_[A-Za-z0-9_-]+)(?:\/(launch|pause|resume))?$/);

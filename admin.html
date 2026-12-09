@@ -339,6 +339,23 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
     .tf-table th, .tf-table td { padding-right: 14px; }
     .tf-table th:first-child, .tf-table td:first-child { padding-left: 14px; }
   }
+  /* ── Ads control (Dec 8 2026): new-ad picker, per-painting results, Google prints ── */
+  .an-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; padding: 14px 24px; max-height: 420px; overflow-y: auto; }
+  .an-t { position: relative; border: 2px solid transparent; border-radius: 6px; padding: 4px; background: none; text-align: left; cursor: pointer; font-family: var(--font); }
+  .an-t img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; opacity: .55; display: block; }
+  .an-t span { display: block; font-size: 11.5px; color: var(--ink2); margin-top: 3px; }
+  .an-t.on { border-color: var(--accent); } .an-t.on img { opacity: 1; }
+  .an-t b { position: absolute; top: 8px; left: 8px; background: var(--accent); color: white; border-radius: 50%; width: 20px; height: 20px; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+  .an-f { display: flex; gap: 14px; padding: 0 24px 16px; flex-wrap: wrap; align-items: flex-end; }
+  .an-f label { font-size: 11px; color: var(--ink2); display: flex; flex-direction: column; gap: 3px; }
+  .an-f input, .an-f textarea { font-family: var(--font); font-size: 14px; border: 1.5px solid var(--border-mid); border-radius: 6px; padding: 6px 8px; }
+  .an-sub { border-top: 1px solid var(--border); background: var(--bg); }
+  .an-sw { width: 34px; height: 19px; border-radius: 10px; border: 0; background: var(--accent); position: relative; cursor: pointer; padding: 0; }
+  .an-sw::after { content: ''; position: absolute; top: 3px; right: 3px; width: 13px; height: 13px; border-radius: 50%; background: white; }
+  .an-sw.off { background: #cfd6dd; } .an-sw.off::after { right: auto; left: 3px; }
+  .an-th { width: 28px; height: 28px; object-fit: cover; border-radius: 3px; vertical-align: middle; margin-right: 8px; }
+  .an-budget { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink2); }
+  .an-budget input { width: 64px; font-family: var(--font); font-size: 14px; border: 1.5px solid var(--border-mid); border-radius: 6px; padding: 4px 6px; }
   /* ── TABLE SECTION ── */
   .table-section { background: white; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
   .table-header {
@@ -1284,8 +1301,9 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
         <div class="table-section">
           <div class="table-header">
             <div class="section-title" style="margin:0">Drafts — waiting for you</div>
-            <div class="ig-note">nothing spends until you approve</div>
+            <div style="display:flex;gap:10px;align-items:center"><div class="ig-note">nothing spends until you approve</div><button class="btn-sm" onclick="anOpen()">New ad</button></div>
           </div>
+          <div id="mk-new" hidden></div>
           <div id="mk-drafts"></div>
         </div>
         <div class="table-section">
@@ -2510,7 +2528,7 @@ function adRender() {
           <button class="btn-sm danger" onclick="adDiscard('${igEsc(d.id)}')"${adBusy ? ' disabled' : ''}>Discard</button>
         </div>`}
       </div>
-    </div>`).join('') : '<div class="ig-empty">No drafts. Ask Claude for one.</div>';
+    </div>`).join('') : '<div class="ig-empty">No drafts. Use New ad, or ask Claude for one.</div>';
   document.getElementById('mk-campaigns').innerHTML = (s.campaigns.map(c => {
     const st = (c.metaStatus || '').toUpperCase();
     const running = st === 'ACTIVE', paused = st === 'PAUSED' || st === 'CAMPAIGN_PAUSED';
@@ -2524,7 +2542,7 @@ function adRender() {
       <div class="mk-m">${adMoney(c.spend)}<b>spent</b></div>
       <div class="mk-m mk-hide-m">${c.clicks ?? '—'}<b>clicks</b></div>
       ${btn}
-    </div>`;
+    </div>${c.cards ? `<div style="padding:0 24px 10px"><div class="mk-acts">${c.replacedBy ? '<span class="mk-s">replaced by a newer ad</span>' : `<button class="btn-sm" onclick="anCardsToggle('${igEsc(c.id)}')">${anCardsOpen === c.id ? 'Hide paintings' : 'Paintings'}</button><button class="btn-sm" onclick="anOpen('${igEsc(c.id)}')">Replace paintings</button>`}</div></div>` : ''}${anCardsOpen === c.id ? `<div class="an-sub">${anCardsHtml(c.id)}</div>` : ''}`;
   }).join('') + (ga?.campaigns || []).map(c => {
     const running = c.status === 'ENABLED', paused = c.status === 'PAUSED';
     const btn = running ? `<button class="btn-sm" onclick="gCampStatus('${igEsc(c.id)}','pause')">Pause</button>`
@@ -2532,12 +2550,115 @@ function adRender() {
     return `<div class="mk-row">
       <div class="mk-gtile">G</div>
       <div><div class="mk-n">${igEsc(c.name)}</div><span class="mk-pill${running ? ' run' : ''}">${running ? 'running' : paused ? 'paused' : igEsc(c.status.toLowerCase())}</span>
-        <div class="mk-s">google${c.dailyBudget ? ` · ${adMoney(c.dailyBudget)}/day` : ''}</div></div>
+        <div class="mk-s">google${c.dailyBudget ? ` · ${adMoney(c.dailyBudget)}/day` : ''}</div>
+        <div class="mk-acts" style="margin-top:6px"><span class="an-budget">$ per day <input id="gb-${igEsc(c.id)}" type="number" min="1" max="20" step="0.5" value="${c.dailyBudget || ''}"><button class="btn-sm" onclick="gBudget('${igEsc(c.id)}', ${Number(c.dailyBudget) || 0})">Save</button></span>
+          <button class="btn-sm" onclick="gPrintsToggle('${igEsc(c.id)}')">${gPrintsOpen === c.id ? 'Hide prints' : 'Prints'}</button></div></div>
       <div class="mk-m">${adMoney(c.spend)}<b>this month</b></div>
       <div class="mk-m mk-hide-m">${c.clicks}<b>clicks</b></div>
       ${btn}
-    </div>`;
+    </div>${gPrintsOpen === c.id ? `<div class="an-sub" id="gp-${igEsc(c.id)}">${gPrintsHtml(c.id)}</div>` : ''}`;
   }).join('')) || '<div class="ig-empty">Nothing launched yet.</div>';
+}
+
+// ── New Meta ad from picked paintings; clicks per painting; Google budget and prints (Dec 8 2026) ──
+let anCatalog = null, anPick = [], anReplaces = null, anCardsOpen = null, anCards = {}, gPrintsOpen = null, gPrintsData = {}, gPrintsDays = 30;
+async function anOpen(replaces) {
+  anReplaces = typeof replaces === 'string' ? replaces : null;
+  const old = anReplaces ? adState.campaigns.find(c => c.id === anReplaces) : null;
+  anPick = old ? old.cards.map(c => c.squareId).filter(Boolean) : [];
+  const el = document.getElementById('mk-new'); el.hidden = false; el.innerHTML = '<div class="ig-empty">Loading paintings…</div>';
+  try {
+    if (!anCatalog) { const r = await fetch('https://davidnicholsonart.com/products'); anCatalog = ((await r.json()).products || []).filter(p => p.rawImg && !/market item/i.test(p.title)); }
+  } catch (e) { el.innerHTML = `<div class="ig-empty">Could not load paintings: ${igEsc(e.message)}</div>`; return; }
+  anRender(old);
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function anRender(old) {
+  const el = document.getElementById('mk-new');
+  const keep = { text: document.getElementById('an-text')?.value, daily: document.getElementById('an-daily')?.value, days: document.getElementById('an-days')?.value };
+  const text = keep.text ?? (old?.primaryText || 'Prints of paintings from around Kansas City. Archival giclée, two sizes.');
+  const daily = keep.daily ?? (old?.dailyBudget || 2), days = keep.days ?? (old?.days || 14);
+  el.innerHTML = `<div class="table-header" style="border-top:1px solid var(--border)"><div class="section-title" style="margin:0">${anReplaces ? 'Replace paintings' : 'New Meta ad'}</div><button class="btn-sm" onclick="document.getElementById('mk-new').hidden=true">Cancel</button></div>
+    <div class="an-grid">${anCatalog.map(p => { const i = anPick.indexOf(p.id); return `<button class="an-t${i >= 0 ? ' on' : ''}" onclick="anTap('${igEsc(p.id)}')"><img src="${igEsc(p.img)}" alt="" loading="lazy"><span>${igEsc(p.title)}</span>${i >= 0 ? `<b>${i + 1}</b>` : ''}</button>`; }).join('')}</div>
+    <div class="an-f"><label>ad text<textarea id="an-text" rows="2" maxlength="600" style="width:min(460px,80vw)">${igEsc(text)}</textarea></label>
+      <label>$ per day<input id="an-daily" type="number" min="1" max="50" step="1" value="${daily}" style="width:72px" oninput="anTotal()"></label>
+      <label>days<input id="an-days" type="number" min="1" max="30" step="1" value="${days}" style="width:64px" oninput="anTotal()"></label>
+      <span class="ig-note" id="an-total"></span><button class="btn-primary" onclick="anSave()">Save draft</button></div>
+    <div class="ig-note" style="padding:0 24px 14px">${anPick.length} picked (2–10). Order = carousel order; tap again to remove.${anReplaces ? ' Launching the new draft pauses the current ad.' : ''} The draft then goes through Approve and launch.</div>`;
+  anTotal();
+}
+function anTotal() {
+  const t = (Number(document.getElementById('an-daily')?.value) || 0) * (Number(document.getElementById('an-days')?.value) || 0);
+  const el = document.getElementById('an-total'); if (el) el.textContent = `${adMoney(t)} total · Instagram + Facebook feed`;
+}
+function anTap(id) {
+  const i = anPick.indexOf(id);
+  if (i >= 0) anPick.splice(i, 1);
+  else if (anPick.length >= 10) { alert('A carousel takes at most 10 paintings.'); return; }
+  else anPick.push(id);
+  anRender(anReplaces ? adState.campaigns.find(c => c.id === anReplaces) : null);
+}
+async function anSave() {
+  if (anPick.length < 2) { alert('Pick at least 2 paintings.'); return; }
+  try {
+    await api('POST', '/ads/new', { squareIds: anPick, primaryText: document.getElementById('an-text').value,
+      dailyBudget: Number(document.getElementById('an-daily').value), days: Number(document.getElementById('an-days').value), replaces: anReplaces });
+    document.getElementById('mk-new').hidden = true; anPick = []; await adLoad();
+  } catch (e) { alert('Could not save: ' + e.message); }
+}
+async function anCardsToggle(id) {
+  anCardsOpen = anCardsOpen === id ? null : id; adRender();
+  if (anCardsOpen && !anCards[id]) {
+    try { anCards[id] = await api('GET', '/ads/' + encodeURIComponent(id) + '/cards'); } catch (e) { anCards[id] = { error: e.message }; }
+    adRender();
+  }
+}
+function anCardsHtml(id) {
+  const d = anCards[id];
+  if (!d) return '<div class="ig-empty">Loading…</div>';
+  if (d.error) return `<div class="ig-empty">Could not load: ${igEsc(d.error)}</div>`;
+  const cards = d.cards.slice().sort((a, b) => b.clicks - a.clicks);
+  return `<table class="tf-table"><tr><th></th><th>clicks</th></tr>${cards.map(c => `<tr><td><img class="an-th" src="${igEsc(c.imgUrl)}" alt="">${igEsc(c.title)}</td><td>${tfN(c.clicks)}</td></tr>`).join('')}</table>
+    <div class="ig-note" style="padding:8px 24px 12px">Link clicks per painting since launch. Meta doesn't split views or cost by card.</div>`;
+}
+async function gBudget(id, was) {
+  const v = Number(document.getElementById('gb-' + id).value);
+  if (!(v >= 1 && v <= 20)) { alert('Daily budget must be $1–$20.'); return; }
+  if (v === was) return;
+  if (!confirm(`Change the Google daily budget from ${adMoney(was)} to ${adMoney(v)}?\nThat's about ${adMoney(v * 30.4)} a month (was about ${adMoney(was * 30.4)}).`)) return;
+  try { await api('POST', `/ads/google/${id}/budget`, { daily: v }); await adLoad(); }
+  catch (e) { alert('Could not change: ' + e.message); }
+}
+async function gPrintsToggle(id) {
+  gPrintsOpen = gPrintsOpen === id ? null : id; adRender();
+  if (gPrintsOpen) gPrintsLoad(id);
+}
+async function gPrintsLoad(id, days) {
+  if (days) gPrintsDays = days;
+  delete gPrintsData[id]; adRender();
+  try { gPrintsData[id] = await api('GET', `/ads/google/prints?campaignId=${id}&days=${gPrintsDays}`); } catch (e) { gPrintsData[id] = { error: e.message }; }
+  adRender();
+}
+function gPrintsHtml(id) {
+  const d = gPrintsData[id];
+  const chips = `<div class="tf-chips" style="padding:12px 24px 0">${[7, 30, 90].map(n => `<button class="tf-chip${n === gPrintsDays ? ' on' : ''}" onclick="gPrintsLoad('${id}', ${n})">${n} days</button>`).join('')}</div>`;
+  if (!d) return chips + '<div class="ig-empty">Loading…</div>';
+  if (d.error) return chips + `<div class="ig-empty">Could not load: ${igEsc(d.error)}</div>`;
+  const setup = d.treeReady ? '' : `<div class="ig-note" style="padding:10px 24px 0">The switches need a one-time change to the campaign's product groups (it then skips prints you switch off). <button class="btn-sm" onclick="gPrintsSetup('${id}')">Set up</button>${d.treeError ? ` <span class="mk-err">${igEsc(d.treeError)}</span>` : ''}</div>`;
+  return chips + setup + `<table class="tf-table" style="margin-top:8px"><tr><th></th><th>shown</th><th>clicks</th><th>cost</th><th>sales</th><th>per click</th><th>in ads</th></tr>${d.prints.map(p => `<tr>
+    <td><img class="an-th" src="${igEsc(p.img)}" alt="" loading="lazy">${igEsc(p.title)}</td><td>${tfN(p.shown)}</td><td>${tfN(p.clicks)}</td><td>${adMoney(p.cost)}</td>
+    <td>${p.sales ? `${p.sales} · ${adMoney(p.salesValue)}` : '0'}</td><td>${p.clicks ? adMoney(p.cost / p.clicks) : '—'}</td>
+    <td><button class="an-sw${p.on ? '' : ' off'}" aria-label="${p.on ? 'In the ads; switch off' : 'Off; switch on'}" onclick="gPrintSwitch('${id}','${igEsc(p.squareId)}',${!p.on})"${d.treeReady ? '' : ' disabled'}></button></td></tr>`).join('')}</table>
+    <div class="ig-note" style="padding:8px 24px 12px">Sorted by cost. Sales count only online print sales Google can see. A switch takes effect when Google next reads the product feed (about a day).</div>`;
+}
+async function gPrintSwitch(id, squareId, on) {
+  try { await api('POST', '/ads/google/print', { squareId, on }); const p = gPrintsData[id]?.prints.find(x => x.squareId === squareId); if (p) p.on = on; adRender(); }
+  catch (e) { alert('Could not switch: ' + e.message); }
+}
+async function gPrintsSetup(id) {
+  if (!confirm("Change this campaign's product groups so prints you switch off are left out?\nEverything stays in until you switch something off. Ads may pause for a few minutes while Google applies it.")) return;
+  try { await api('POST', '/ads/google/prints-setup', { campaignId: id }); gPrintsLoad(id); }
+  catch (e) { alert('Could not set up: ' + e.message); }
 }
 
 async function gConnect() {
