@@ -146,6 +146,10 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 -----
 
 
+## Dec 8 2026 — Facebook numbers in Social
+- Facebook reactions, comments, and shares are read separately; a refused one no longer hides the others, and refusals are logged. Login configuration gained pages_read_user_content; David reconnected; numbers confirmed reading.
+- When Facebook numbers fail, the log lists the scopes Meta granted the saved tokens (scopes only, never tokens).
+
 ## Dec 8 2026 — ads: separate campaign cards, Google prints fix
 - Ads tab: each campaign (Meta, Google) is its own card with its panels inside it, so Replace paintings no longer reads as part of the Google box. "Campaigns" is a plain heading.
 - Google per-print results and Set up: added `campaign.id` to the SELECT of both GAQL queries (Google rejected the filter without it, 400).
