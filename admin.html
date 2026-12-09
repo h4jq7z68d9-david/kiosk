@@ -2395,7 +2395,7 @@ function tfRender() {
       <td>${TF_LABEL[k]}</td><td>${tfN(B[k].visitors)}</td><td>${tfN(B[k].carts)}</td><td>${tfN(B[k].sales)}</td></tr>`).join('')}
   </table>` : '<div class="ig-empty">No visits in this range.</div>';
 
-  document.getElementById('tf-list-title').textContent = (tfShowPages ? 'Pages · ' : 'Prints · ') + TF_LABEL[tfSrc];
+  document.getElementById('tf-list-title').textContent = (tfShowPages ? 'Pages · ' : 'Top 10 prints · ') + TF_LABEL[tfSrc];
   document.getElementById('tf-list-toggle').textContent = tfShowPages ? 'prints ›' : 'pages ›';
   let list;
   if (tfShowPages) {
