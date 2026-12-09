@@ -4032,13 +4032,26 @@ async function adsCards(id, cors) {
   const { token } = await adCtx();
   const rows = (await adGraph(`/${it.campaignId}/insights`, { token, params: { level: 'ad', date_preset: 'maximum', fields: 'actions',
     action_breakdowns: 'action_carousel_card_id,action_carousel_card_name' } })).data || [];
+  console.log('Ad cards raw:', id, JSON.stringify(rows).slice(0, 1500));
+  // Site visits per card (Dec 8 2026): each card links to gallery.html?view=<squareId> with utm_campaign=<ad id>; GA keeps the landing URL.
+  const visits = {};
+  try {
+    const set = (await igGet('ads_settings')) || {};
+    const prop = await gaProperty(set);
+    const start = String(it.launchedAt || '').slice(0, 10) || '30daysAgo';
+    const rep = gaRows(await gApi(`https://analyticsdata.googleapis.com/v1beta/properties/${prop}:runReport`, {
+      dateRanges: [{ startDate: start, endDate: 'today' }], dimensions: [{ name: 'landingPagePlusQueryString' }], metrics: [{ name: 'sessions' }],
+      dimensionFilter: { filter: { fieldName: 'sessionCampaignName', stringFilter: { value: id } } }, limit: 200 }));
+    console.log('Ad cards GA:', id, JSON.stringify(rep).slice(0, 1500));
+    for (const r of rep) { const m = /[?&]view=([A-Z0-9]+)/.exec(r.d[0] || ''); if (m) visits[m[1]] = (visits[m[1]] || 0) + r.m[0]; }
+  } catch (e) { console.error('Ad cards GA:', e.message); }
   const clicks = {};
   for (const r of rows) for (const a of r.actions || []) {
     if (a.action_type !== 'link_click') continue;
     const k = a.action_carousel_card_name || a.action_carousel_card_id;
     clicks[k] = (clicks[k] || 0) + Number(a.value || 0);
   }
-  return ok({ cards: it.cards.map(c => ({ squareId: cardSquareId(c), title: c.title, imgUrl: c.imgUrl, clicks: clicks[c.headline || c.title] ?? clicks[c.title] ?? 0 })) }, cors);
+  return ok({ cards: it.cards.map(c => ({ squareId: cardSquareId(c), title: c.title, imgUrl: c.imgUrl, clicks: clicks[c.headline || c.title] ?? clicks[c.title] ?? 0, visits: visits[cardSquareId(c)] || 0 })) }, cors);
 }
 
 const gCid = async () => String(((await igGet('ads_settings')) || {}).googleCustomerId || '').replace(/\D/g, '');
