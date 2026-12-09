@@ -2570,8 +2570,8 @@ function adRender() {
       <div class="mk-gtile">G</div>
       <div><div class="mk-n">${igEsc(c.name)}</div><span class="mk-pill${running ? ' run' : ''}">${running ? 'running' : paused ? 'paused' : igEsc(c.status.toLowerCase())}</span>
         <div class="mk-s">google${c.dailyBudget ? ` · ${adMoney(c.dailyBudget)}/day` : ''}</div>
-        <div class="mk-acts" style="margin-top:6px"><span class="an-budget">$ per day <input id="gb-${igEsc(c.id)}" type="number" min="1" max="20" step="0.5" value="${c.dailyBudget || ''}"><button class="btn-sm" onclick="gBudget('${igEsc(c.id)}', ${Number(c.dailyBudget) || 0})">Save</button></span>
-          <button class="btn-sm" onclick="gPrintsToggle('${igEsc(c.id)}')">${gPrintsOpen === c.id ? 'Hide paintings' : 'Paintings'}</button></div></div>
+        <div class="mk-acts" style="margin-top:6px"><span class="an-budget">$ per day <input id="gb-${igEsc(c.id)}" type="number" min="1" max="20" step="0.5" value="${c.dailyBudget || ''}"><button class="btn-sm" onclick="gBudget('${igEsc(c.id)}', ${Number(c.dailyBudget) || 0})">Save</button></span></div>
+        <div class="mk-acts" style="margin-top:6px"><button class="btn-sm" onclick="gPrintsToggle('${igEsc(c.id)}')">${gPrintsOpen === c.id ? 'Hide paintings' : 'Paintings'}</button></div></div>
       <div class="mk-m">${adMoney(c.spend)}<b>this month</b></div>
       <div class="mk-m mk-hide-m">${c.clicks}<b>clicks</b></div>
       ${btn}
