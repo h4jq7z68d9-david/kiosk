@@ -2542,7 +2542,7 @@ function adRender() {
       <div class="mk-m">${adMoney(c.spend)}<b>spent</b></div>
       <div class="mk-m mk-hide-m">${c.clicks ?? '—'}<b>clicks</b></div>
       ${btn}
-    </div>${c.cards ? `<div style="padding:0 24px 10px"><div class="mk-acts">${c.replacedBy ? '<span class="mk-s">replaced by a newer ad</span>' : `<button class="btn-sm" onclick="anCardsToggle('${igEsc(c.id)}')">${anCardsOpen === c.id ? 'Hide paintings' : 'Paintings'}</button><button class="btn-sm" onclick="anOpen('${igEsc(c.id)}')">Replace paintings</button>`}</div></div>` : ''}${anCardsOpen === c.id ? `<div class="an-sub">${anCardsHtml(c.id)}</div>` : ''}`;
+    </div>${c.cards ? `<div style="padding:0 24px 10px"><div class="mk-acts">${c.replacedBy ? '<span class="mk-s">replaced by a newer ad</span>' : `<button class="btn-sm" onclick="anCardsToggle('${igEsc(c.id)}')">${anCardsOpen === c.id ? 'Hide paintings' : 'Paintings'}</button><button class="btn-sm" onclick="anOpen('${igEsc(c.id)}')">Replace paintings</button>`}</div></div>` : ''}${anCardsOpen === c.id ? `<div class="an-sub">${anCardsHtml(c.id)}</div>` : ''}<div class="an-sub" id="mk-new-${igEsc(c.id)}" hidden></div>`;
   }).join('') + (ga?.campaigns || []).map(c => {
     const running = c.status === 'ENABLED', paused = c.status === 'PAUSED';
     const btn = running ? `<button class="btn-sm" onclick="gCampStatus('${igEsc(c.id)}','pause')">Pause</button>`
@@ -2558,6 +2558,7 @@ function adRender() {
       ${btn}
     </div>${gPrintsOpen === c.id ? `<div class="an-sub" id="gp-${igEsc(c.id)}">${gPrintsHtml(c.id)}</div>` : ''}`;
   }).join('')) || '<div class="ig-empty">Nothing launched yet.</div>';
+  if (anShown && anReplaces && anCatalog && anEl()) { anEl().hidden = false; anRender(adState.campaigns.find(c => c.id === anReplaces)); }
 }
 
 // ── New Meta ad from picked paintings; clicks per painting; Google budget and prints (Dec 8 2026) ──
@@ -2566,25 +2567,31 @@ async function anOpen(replaces) {
   anReplaces = typeof replaces === 'string' ? replaces : null;
   const old = anReplaces ? adState.campaigns.find(c => c.id === anReplaces) : null;
   anPick = old ? old.cards.map(c => c.squareId).filter(Boolean) : [];
-  const el = document.getElementById('mk-new'); el.hidden = false; el.innerHTML = '<div class="ig-empty">Loading paintings…</div>';
+  document.querySelectorAll('[id^="mk-new"]').forEach(x => { x.hidden = true; x.innerHTML = ''; });
+  const el = anEl(); el.hidden = false; el.innerHTML = '<div class="ig-empty">Loading paintings…</div>';
   try {
     if (!anCatalog) { const r = await fetch('https://davidnicholsonart.com/products'); anCatalog = ((await r.json()).products || []).filter(p => p.rawImg && !/market item/i.test(p.title)); }
   } catch (e) { el.innerHTML = `<div class="ig-empty">Could not load paintings: ${igEsc(e.message)}</div>`; return; }
+  anShown = true;
   anRender(old);
   el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+// "Replace paintings" opens under the ad it replaces; New ad opens in Drafts (David, Dec 8 2026).
+const anEl = () => document.getElementById(anReplaces ? 'mk-new-' + anReplaces : 'mk-new');
+let anShown = false;
+function anClose() { const el = anEl(); if (el) { el.hidden = true; el.innerHTML = ''; } anShown = false; anPick = []; anReplaces = null; }
 function anRender(old) {
-  const el = document.getElementById('mk-new');
+  const el = anEl();
   const keep = { text: document.getElementById('an-text')?.value, daily: document.getElementById('an-daily')?.value, days: document.getElementById('an-days')?.value };
   const text = keep.text ?? (old?.primaryText || 'Prints of paintings from around Kansas City. Archival giclée, two sizes.');
   const daily = keep.daily ?? (old?.dailyBudget || 2), days = keep.days ?? (old?.days || 14);
-  el.innerHTML = `<div class="table-header" style="border-top:1px solid var(--border)"><div class="section-title" style="margin:0">${anReplaces ? 'Replace paintings' : 'New Meta ad'}</div><button class="btn-sm" onclick="document.getElementById('mk-new').hidden=true">Cancel</button></div>
+  el.innerHTML = `<div class="table-header" style="border-top:1px solid var(--border)"><div class="section-title" style="margin:0">${anReplaces ? 'Replace paintings' : 'New Meta ad'}</div><button class="btn-sm" onclick="anClose()">Cancel</button></div>
     <div class="an-grid">${anCatalog.map(p => { const i = anPick.indexOf(p.id); return `<button class="an-t${i >= 0 ? ' on' : ''}" onclick="anTap('${igEsc(p.id)}')"><img src="${igEsc(p.img)}" alt="" loading="lazy"><span>${igEsc(p.title)}</span>${i >= 0 ? `<b>${i + 1}</b>` : ''}</button>`; }).join('')}</div>
     <div class="an-f"><label>ad text<textarea id="an-text" rows="2" maxlength="600" style="width:min(460px,80vw)">${igEsc(text)}</textarea></label>
       <label>$ per day<input id="an-daily" type="number" min="1" max="50" step="1" value="${daily}" style="width:72px" oninput="anTotal()"></label>
       <label>days<input id="an-days" type="number" min="1" max="30" step="1" value="${days}" style="width:64px" oninput="anTotal()"></label>
       <span class="ig-note" id="an-total"></span><button class="btn-primary" onclick="anSave()">Save draft</button></div>
-    <div class="ig-note" style="padding:0 24px 14px">${anPick.length} picked (2–10). Order = carousel order; tap again to remove.${anReplaces ? ' Launching the new draft pauses the current ad.' : ''} The draft then goes through Approve and launch.</div>`;
+    <div class="ig-note" style="padding:0 24px 14px">${anPick.length} picked (2–10). Order = carousel order; tap again to remove. ${anReplaces ? 'Saves a new version as a draft; this ad keeps running. When you approve the draft, the new ad starts and this one pauses.' : 'The draft then goes through Approve and launch.'}</div>`;
   anTotal();
 }
 function anTotal() {
@@ -2603,7 +2610,7 @@ async function anSave() {
   try {
     await api('POST', '/ads/new', { squareIds: anPick, primaryText: document.getElementById('an-text').value,
       dailyBudget: Number(document.getElementById('an-daily').value), days: Number(document.getElementById('an-days').value), replaces: anReplaces });
-    document.getElementById('mk-new').hidden = true; anPick = []; await adLoad();
+    anClose(); await adLoad();
   } catch (e) { alert('Could not save: ' + e.message); }
 }
 async function anCardsToggle(id) {
