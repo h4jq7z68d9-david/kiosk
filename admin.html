@@ -339,6 +339,12 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
     .tf-table th, .tf-table td { padding-right: 14px; }
     .tf-table th:first-child, .tf-table td:first-child { padding-left: 14px; }
   }
+  /* Each campaign is its own card (David, Dec 8 2026: Meta's buttons read as part of Google's box) */
+  .mk-camps { display: flex; flex-direction: column; gap: 14px; }
+  .mk-camps-title { margin: 4px 0 10px; }
+  .mk-camp { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .mk-camp > .mk-row { border-top: 0; }
+  .mk-camps > .ig-empty { background: white; border: 1px solid var(--border); border-radius: 12px; }
   /* ── Ads control (Dec 8 2026): new-ad picker, per-painting results, Google prints ── */
   .an-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; padding: 14px 24px; max-height: 420px; overflow-y: auto; }
   .an-t { position: relative; border: 2px solid transparent; border-radius: 6px; padding: 4px; background: none; text-align: left; cursor: pointer; font-family: var(--font); }
@@ -1306,10 +1312,8 @@ if (location.hostname === 'www.davidnicholsonart.com' || location.hostname === '
           <div id="mk-new" hidden></div>
           <div id="mk-drafts"></div>
         </div>
-        <div class="table-section">
-          <div class="table-header"><div class="section-title" style="margin:0">Campaigns</div></div>
-          <div id="mk-campaigns"></div>
-        </div>
+        <div class="section-title mk-camps-title">Campaigns</div>
+        <div id="mk-campaigns" class="mk-camps"></div>
       </div>
     </div>
 
@@ -2535,19 +2539,19 @@ function adRender() {
     const label = running ? 'running' : paused ? 'paused' : st ? st.toLowerCase().replace(/_/g, ' ') : 'unknown';
     const btn = running ? `<button class="btn-sm" onclick="adStatus('${igEsc(c.id)}','pause')">Pause</button>`
       : paused ? `<button class="btn-sm" onclick="adStatus('${igEsc(c.id)}','resume')">Resume</button>` : '<span></span>';
-    return `<div class="mk-row">
+    return `<div class="mk-camp"><div class="mk-row">
       <img src="${igEsc(adThumb(c))}" alt="">
       <div><div class="mk-n">${igEsc(c.title)}</div><span class="mk-pill${running ? ' run' : ''}">${label}</span>
         <div class="mk-s">meta · ${igDate(c.launchedAt)} · ${adMoney(adTotal(c))} budget</div>${c.error ? `<div class="mk-err">${igEsc(c.error)}</div>` : ''}</div>
       <div class="mk-m">${adMoney(c.spend)}<b>spent</b></div>
       <div class="mk-m mk-hide-m">${c.clicks ?? '—'}<b>clicks</b></div>
       ${btn}
-    </div>${c.cards ? `<div style="padding:0 24px 10px"><div class="mk-acts">${c.replacedBy ? '<span class="mk-s">replaced by a newer ad</span>' : `<button class="btn-sm" onclick="anCardsToggle('${igEsc(c.id)}')">${anCardsOpen === c.id ? 'Hide paintings' : 'Paintings'}</button><button class="btn-sm" onclick="anOpen('${igEsc(c.id)}')">Replace paintings</button>`}</div></div>` : ''}${anCardsOpen === c.id ? `<div class="an-sub">${anCardsHtml(c.id)}</div>` : ''}<div class="an-sub" id="mk-new-${igEsc(c.id)}" hidden></div>`;
+    </div>${c.cards ? `<div style="padding:0 24px 10px"><div class="mk-acts">${c.replacedBy ? '<span class="mk-s">replaced by a newer ad</span>' : `<button class="btn-sm" onclick="anCardsToggle('${igEsc(c.id)}')">${anCardsOpen === c.id ? 'Hide paintings' : 'Paintings'}</button><button class="btn-sm" onclick="anOpen('${igEsc(c.id)}')">Replace paintings</button>`}</div></div>` : ''}${anCardsOpen === c.id ? `<div class="an-sub">${anCardsHtml(c.id)}</div>` : ''}<div class="an-sub" id="mk-new-${igEsc(c.id)}" hidden></div></div>`;
   }).join('') + (ga?.campaigns || []).map(c => {
     const running = c.status === 'ENABLED', paused = c.status === 'PAUSED';
     const btn = running ? `<button class="btn-sm" onclick="gCampStatus('${igEsc(c.id)}','pause')">Pause</button>`
       : paused ? `<button class="btn-sm" onclick="gCampStatus('${igEsc(c.id)}','resume')">Resume</button>` : '<span></span>';
-    return `<div class="mk-row">
+    return `<div class="mk-camp"><div class="mk-row">
       <div class="mk-gtile">G</div>
       <div><div class="mk-n">${igEsc(c.name)}</div><span class="mk-pill${running ? ' run' : ''}">${running ? 'running' : paused ? 'paused' : igEsc(c.status.toLowerCase())}</span>
         <div class="mk-s">google${c.dailyBudget ? ` · ${adMoney(c.dailyBudget)}/day` : ''}</div>
@@ -2556,7 +2560,7 @@ function adRender() {
       <div class="mk-m">${adMoney(c.spend)}<b>this month</b></div>
       <div class="mk-m mk-hide-m">${c.clicks}<b>clicks</b></div>
       ${btn}
-    </div>${gPrintsOpen === c.id ? `<div class="an-sub" id="gp-${igEsc(c.id)}">${gPrintsHtml(c.id)}</div>` : ''}`;
+    </div>${gPrintsOpen === c.id ? `<div class="an-sub" id="gp-${igEsc(c.id)}">${gPrintsHtml(c.id)}</div>` : ''}</div>`;
   }).join('')) || '<div class="ig-empty">Nothing launched yet.</div>';
   if (anShown && anReplaces && anCatalog && anEl()) { anEl().hidden = false; anRender(adState.campaigns.find(c => c.id === anReplaces)); }
 }

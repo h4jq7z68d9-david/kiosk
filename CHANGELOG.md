@@ -146,6 +146,10 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 -----
 
 
+## Dec 8 2026 — ads: separate campaign cards, Google prints fix
+- Ads tab: each campaign (Meta, Google) is its own card with its panels inside it, so Replace paintings no longer reads as part of the Google box. "Campaigns" is a plain heading.
+- Google per-print results and Set up: added `campaign.id` to the SELECT of both GAQL queries (Google rejected the filter without it, 400).
+
 ## Completed This Session (Dec 6 2026, afternoon)
 
 - SSD check: ArtStorage matches iCloud (name + size) for all workflow folders; two 0-byte TIFFs recopied.

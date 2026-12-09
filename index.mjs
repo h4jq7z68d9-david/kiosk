@@ -4047,7 +4047,7 @@ async function googleBudget(campaignId, body, cors) {
 
 // Listing tree state for a campaign's asset groups: "ready" when it splits on custom_label_0 with "off" excluded.
 async function gListingTree(cid, campaignId) {
-  const rows = await gSearch(cid, `SELECT asset_group.resource_name, asset_group_listing_group_filter.resource_name, asset_group_listing_group_filter.type, asset_group_listing_group_filter.parent_listing_group_filter, asset_group_listing_group_filter.case_value.product_custom_attribute.index, asset_group_listing_group_filter.case_value.product_custom_attribute.value FROM asset_group_listing_group_filter WHERE campaign.id = ${campaignId}`);
+  const rows = await gSearch(cid, `SELECT campaign.id, asset_group.resource_name, asset_group_listing_group_filter.resource_name, asset_group_listing_group_filter.type, asset_group_listing_group_filter.parent_listing_group_filter, asset_group_listing_group_filter.case_value.product_custom_attribute.index, asset_group_listing_group_filter.case_value.product_custom_attribute.value FROM asset_group_listing_group_filter WHERE campaign.id = ${campaignId}`);
   const groups = {};
   for (const r of rows) {
     const g = r.assetGroup?.resourceName; const f = r.assetGroupListingGroupFilter || {};
@@ -4067,7 +4067,7 @@ async function googlePrints(q, cors) {
   const preset = days === 7 ? 'LAST_7_DAYS' : days === 30 ? 'LAST_30_DAYS' : null;
   const range = preset ? `DURING ${preset}` : `BETWEEN '${new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10)}' AND '${new Date().toISOString().slice(0, 10)}'`;
   const [perf, tree, products] = await Promise.all([
-    gSearch(cid, `SELECT segments.product_item_id, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM shopping_performance_view WHERE campaign.id = ${campaignId} AND segments.date ${range}`),
+    gSearch(cid, `SELECT campaign.id, segments.product_item_id, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM shopping_performance_view WHERE campaign.id = ${campaignId} AND segments.date ${range}`),
     gListingTree(cid, campaignId).catch(e => ({ error: e.message })),
     buildProductList(),
   ]);
