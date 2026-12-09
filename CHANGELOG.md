@@ -146,6 +146,9 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 -----
 
 
+## Dec 8 2026 — ads: two cards
+- Ads tab is now a Meta ads card (spend against the limit, New ad, drafts when there are any, campaigns) and a Google ads card (spend, campaign, budget, paintings). One total line above. Separate spend box and Campaigns heading removed.
+
 ## Dec 8 2026 — ads: separate campaign cards, Google prints fix
 - Ads tab: each campaign (Meta, Google) is its own card with its panels inside it, so Replace paintings no longer reads as part of the Google box. "Campaigns" is a plain heading.
 - Google per-print results and Set up: added `campaign.id` to the SELECT of both GAQL queries (Google rejected the filter without it, 400).
