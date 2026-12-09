@@ -406,6 +406,10 @@ Voice, captions, hashtags, ads and spending rules: the `dna-voice-and-marketing`
 
 ## Pending — In Order of Priority
 
+### Site bugs
+
+- [ ] **Lightbox doesn't switch images (David, Dec 8 2026):** on the public site, the lightbox won't move to the next or previous image. Reproduce on phone, iPad, and desktop, find which pages are affected, fix, and check on an iPhone.
+
 ### Priority (David, Dec 6 2026): Google and ads automation
 
 - [ ] **Ads and analytics access (David, Dec 1 2026), next session(s):** David wants Claude to do the ad legwork directly, with every spend (launch, budget increase, payment method) approved by David first.
