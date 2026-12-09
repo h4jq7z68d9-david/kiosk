@@ -2671,11 +2671,10 @@ function gPrintsHtml(id) {
   if (!d) return chips + '<div class="ig-empty">Loading…</div>';
   if (d.error) return chips + `<div class="ig-empty">Could not load: ${igEsc(d.error)}</div>`;
   const setup = d.treeReady ? '' : `<div class="ig-note" style="padding:10px 24px 0">The switches need a one-time change to the campaign's product groups (it then skips paintings you switch off). <button class="btn-sm" onclick="gPrintsSetup('${id}')">Set up</button>${d.treeError ? ` <span class="mk-err">${igEsc(d.treeError)}</span>` : ''}</div>`;
-  return chips + setup + `<table class="tf-table" style="margin-top:8px"><tr><th></th><th>shown</th><th>clicks</th><th>cost</th><th>sales</th><th>per click</th><th>in ads</th></tr>${d.prints.map(p => `<tr>
+  return chips + setup + `<table class="tf-table" style="margin-top:8px"><tr><th></th><th>shown</th><th>clicks</th><th>cost</th><th>in ads</th></tr>${d.prints.map(p => `<tr>
     <td><img class="an-th" src="${igEsc(p.img)}" alt="" loading="lazy">${igEsc(p.title)}</td><td>${tfN(p.shown)}</td><td>${tfN(p.clicks)}</td><td>${adMoney(p.cost)}</td>
-    <td>${p.sales ? `${p.sales} · ${adMoney(p.salesValue)}` : '0'}</td><td>${p.clicks ? adMoney(p.cost / p.clicks) : '—'}</td>
     <td><button class="an-sw${p.on ? '' : ' off'}" aria-label="${p.on ? 'In the ads; switch off' : 'Off; switch on'}" onclick="gPrintSwitch('${id}','${igEsc(p.squareId)}',${!p.on})"${d.treeReady ? '' : ' disabled'}></button></td></tr>`).join('')}</table>
-    <div class="ig-note" style="padding:8px 24px 12px">Sorted by cost. Sales count only online sales Google can see. A switch takes effect when Google next reads the product feed (about a day).</div>`;
+    <div class="ig-note" style="padding:8px 24px 12px">Sorted by cost. A switch takes effect when Google next reads the product feed (about a day).</div>`;
 }
 async function gPrintSwitch(id, squareId, on) {
   try { await api('POST', '/ads/google/print', { squareId, on }); const p = gPrintsData[id]?.prints.find(x => x.squareId === squareId); if (p) p.on = on; adRender(); }
