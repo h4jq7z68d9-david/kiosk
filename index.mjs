@@ -4415,7 +4415,19 @@ async function thPrepare(row, kind, urls, caption) {
   // Each photo must finish processing first, or Threads rejects the carousel as having invalid or expired
   // children (Dec 11 2026 failure).
   for (const k of kids) await thWait(token, k);
-  return (await thGraph(`/${uid}/threads`, { method: 'POST', token, params: { media_type: 'CAROUSEL', children: kids.join(','), ...base } })).id;
+  // Dec 11 2026: even with every photo FINISHED, Threads refused the carousel ("children ... invalid, nonexistent, or
+  // expired") on the retry. Threads asks for a pause before using a container, so on that refusal wait and try again
+  // while time allows; if it still refuses, the error carries each photo's status for diagnosis.
+  for (let tries = 1; ; tries++) {
+    try { return (await thGraph(`/${uid}/threads`, { method: 'POST', token, params: { media_type: 'CAROUSEL', children: kids.join(','), ...base } })).id; }
+    catch (e) {
+      const gap = Number(process.env.TH_RETRY_MS) || 10000;
+      if (/invalid, nonexistent, or expired/.test(e.message) && tries < 4 && Date.now() + gap + 15000 < xpDeadline.at) { await new Promise(r => setTimeout(r, gap)); continue; }
+      const st = await Promise.all(kids.map(k => thGraph(`/${k}`, { params: { fields: 'status,error_message' }, token })
+        .then(x => `${k} ${x.status}${x.error_message ? ' ' + x.error_message : ''}`).catch(x => `${k} ${x.message}`)));
+      throw new Error(`${e.message} [photos: ${st.join('; ')}]`);
+    }
+  }
 }
 async function thPublish(row, containerId) {
   const token = row.accessToken, uid = row.userId;

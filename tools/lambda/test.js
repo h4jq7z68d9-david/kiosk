@@ -713,6 +713,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const realFetch = global.fetch;
     const calls = [];
     let fbFail = false, thFail = false, reelFail = false, bsFail = false; const bsCalls = [];
+    let carRefuse = 0;
     stubs.secretValues['dna/bluesky'] = { handle: 'davidnicholsonart.com', appPassword: 'app-pw' };
     global.fetch = async (url, opts) => {
       const u = String(url), m = opts?.method || 'GET';
@@ -738,6 +739,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
       if (u.startsWith('https://graph.threads.net/access_token?')) return reply({ access_token: 'th-long', expires_in: 5184000 });
       if (u.startsWith('https://graph.threads.net/refresh_access_token?')) return reply({ access_token: 'th-refreshed', expires_in: 5184000 });
       if (u.startsWith('https://graph.threads.net/v1.0/me?')) return reply({ id: 'TU1', username: 'dave_nichol_son' });
+      if (/threads\.net\/v1\.0\/TU1\/threads$/.test(u) && body.get('media_type') === 'CAROUSEL' && carRefuse > 0) { carRefuse--; return reply({ error: { message: 'Invalid parameter', error_user_msg: 'The children with IDs 1 are invalid, nonexistent, or expired.' } }, 400); }
       if (/threads\.net\/v1\.0\/TU1\/threads$/.test(u)) { if (thFail) return reply({ error: { message: 'threads down' } }, 500); return reply({ id: `tc${calls.length}` }); }
       if (/threads\.net\/v1\.0\/tc\d+\?/.test(u)) return reply({ status: 'FINISHED' });
       if (/threads\.net\/v1\.0\/TU1\/threads_publish$/.test(u)) return reply({ id: 'TP1' });
@@ -800,10 +802,24 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     await handler(event('POST', '/admin/instagram/queue', { ...A, body: { keys, caption: 'Two views' } }));
     for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
     calls.length = 0;
+    carRefuse = 1; process.env.TH_RETRY_MS = '5';
     const r2 = await handler({ task: 'instagram' });
+    check(r2.th?.permalink && calls.filter(c => /TU1\/threads$/.test(c.u) && c.body.get('media_type') === 'CAROUSEL').length === 2, `threads: a refused carousel is tried again after a pause ${JSON.stringify(r2.th)}`);
     const feed = calls.find(c => /PG1\/feed$/.test(c.u))?.body;
     check(r2.posted === 'upload' && feed?.get('attached_media[1]') && feed.get('message') === 'Two views\n\n#kcart #kansascityartist #contemporaryart #painting', `facebook: multi-photo post ${feed && JSON.stringify(Object.fromEntries(feed))}`);
     check(calls.some(c => /TU1\/threads$/.test(c.u) && c.body.get('media_type') === 'CAROUSEL' && c.body.get('children').split(',').length === 2), 'threads: carousel');
+    {
+      carRefuse = 99;
+      await handler(event('POST', '/admin/instagram/queue', { ...A, body: { keys: ['instagram/4_ddd.jpg', 'instagram/5_eee.jpg'], caption: 'Refused' } }));
+      for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
+      calls.length = 0;
+      const rr = await handler({ task: 'instagram' });
+      check(rr.posted === 'upload' && /\[photos: tc\d+ FINISHED; tc\d+ FINISHED\]/.test(rr.th?.error || '') && calls.filter(c => /TU1\/threads$/.test(c.u) && c.body.get('media_type') === 'CAROUSEL').length === 4,
+        `threads: refused 4 times, the error lists each photo's status ${JSON.stringify(rr.th)}`);
+      carRefuse = 0;
+      check(sends((x) => x.name === 'SendEmailCommand').length === 1, 'threads: a refused carousel emails once');
+      for (let i = stubs.log.length - 1; i >= 0; i--) if (stubs.log[i].name === 'SendEmailCommand') stubs.log.splice(i, 1);
+    }
     {
       const iCar = calls.findIndex(c => /TU1\/threads$/.test(c.u) && c.body.get('media_type') === 'CAROUSEL');
       const kids = calls[iCar].body.get('children').split(',');
