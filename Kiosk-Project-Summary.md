@@ -461,7 +461,8 @@ David photographs prints and framed originals and weighs packages in one go; the
 ### From November 29 2026 (Etsy connect)
 
 - [x] **Cross-post Retry and Threads carousel fix: live Dec 11 2026.** Social tab → Posted: a failed Facebook/Threads/Bluesky cross-post has **Retry** (`POST /admin/instagram/retry/:postId`, resends that site only). Threads carousels now wait for each photo to finish processing. Log rows keep `urls` from Dec 11 on; older multi-photo rows can't be retried (Dec 11 upload backfilled by hand).
-- [ ] **David: tap Retry next to Threads on the Dec 11 upload** (2-photo post that failed on Threads). Claude: on the next multi-photo upload, confirm Threads posts.
+- [x] **Dec 11 upload resent to Threads with Retry** (worked on the second fix: a refused carousel is retried after 10 s, up to 4 tries).
+- [ ] **Claude: on the next multi-photo upload, confirm Threads posts on the scheduled run** without a Retry. If the log shows it needed a second try every time, consider a fixed pause before the carousel instead.
 - [x] **Cross-post to the Facebook Page and Threads: live Dec 6 2026.** Facebook Page "David Nicholson, Art" comes with the Instagram login (configuration 1164631086325875 now has the Pages asset and pages_show_list / pages_manage_posts / pages_read_engagement, plus pages_read_user_content since Dec 8 2026 (Facebook likes and comments on posts need it; Meta's error wrongly names pages_read_engagement); no publish_video offered, so a Reel may fall back or fail: watch the first video run). Threads connected as @dave_nichol_son (connect from a Mac browser; on iPad Safari the sign-in hands off to the Threads app and never returns). Threads text drops the hashtag line, topic tag #kcart (David). Claude checks all three after the Tue Dec 8 11:00 run.
 - [ ] **Later (Claude):** Saatchi details, sold-original alert. (Pinterest automation dropped by David, Dec 1 2026.)
 
