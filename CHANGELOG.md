@@ -6,6 +6,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 - Threads carousel fix: `thPrepare` now waits for each carousel photo container to reach FINISHED before making the CAROUSEL container. The Dec 11 upload (2 photos) failed on Threads with "children ... invalid, nonexistent, or expired" because the carousel was made while the photos were still processing; the Threads connection itself was fine.
 - Social tab: a failed Facebook, Threads or Bluesky cross-post shows **Retry** under the post (`POST /admin/instagram/retry/:postId` `{ to: fb|th|bs }`). Resends that one site from the logged caption and media, never Instagram; shares the Post now lock; refuses a site that didn't fail. Post log rows now keep `urls` (and `rawImg` for catalog) so carousels can be resent. The Dec 11 post's two photo urls were added to its log row by hand so it can be retried.
+- Follow-up (same day): the first Retry still failed with every photo FINISHED. A refused Threads carousel is now tried again after 10 s, up to 4 times; if still refused, the error lists each photo's Threads status.
 - Failure email now points at Retry. Lambda tests: carousel wait, urls in the log, retry route (auth, resend, 409 on repeat, unknown site, lock).
 
 ### Completed This Session (Dec 8 2026, ads control)
