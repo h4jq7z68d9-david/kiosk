@@ -2,6 +2,12 @@
 
 Session-by-session history of davidnicholsonart.com and the kiosk/admin system, newest first, moved here from `Kiosk-Project-Summary.md` on Nov 6 2026 (blocks unchanged). Current state lives in `Kiosk-Project-Summary.md`; each session adds its "Completed This Session (date)" block at the top of this file.
 
+### Completed This Session (Dec 11 2026, cross-post retry)
+
+- Threads carousel fix: `thPrepare` now waits for each carousel photo container to reach FINISHED before making the CAROUSEL container. The Dec 11 upload (2 photos) failed on Threads with "children ... invalid, nonexistent, or expired" because the carousel was made while the photos were still processing; the Threads connection itself was fine.
+- Social tab: a failed Facebook, Threads or Bluesky cross-post shows **Retry** under the post (`POST /admin/instagram/retry/:postId` `{ to: fb|th|bs }`). Resends that one site from the logged caption and media, never Instagram; shares the Post now lock; refuses a site that didn't fail. Post log rows now keep `urls` (and `rawImg` for catalog) so carousels can be resent. The Dec 11 post's two photo urls were added to its log row by hand so it can be retried.
+- Failure email now points at Retry. Lambda tests: carousel wait, urls in the log, retry route (auth, resend, 409 on repeat, unknown site, lock).
+
 ### Completed This Session (Dec 8 2026, ads control)
 
 - Ads tab, Meta: **New ad** (picker of catalog paintings, 2–10 in carousel order, ad text, $/day, days → a carousel draft through the usual Approve and launch; `POST /admin/ads/new`; default audience KC 30 mi, 25–65, Instagram + Facebook feed, as the first ad). A launched carousel gets **Paintings** (link clicks per card since launch, `GET /admin/ads/:id/cards`, Meta's action_carousel_card breakdown; Meta gives no views or cost per card) and **Replace paintings** (a new draft with `replaces`; launching it pauses the old campaign and marks it `replacedBy`).

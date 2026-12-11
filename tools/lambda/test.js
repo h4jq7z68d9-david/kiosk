@@ -804,6 +804,13 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const feed = calls.find(c => /PG1\/feed$/.test(c.u))?.body;
     check(r2.posted === 'upload' && feed?.get('attached_media[1]') && feed.get('message') === 'Two views\n\n#kcart #kansascityartist #contemporaryart #painting', `facebook: multi-photo post ${feed && JSON.stringify(Object.fromEntries(feed))}`);
     check(calls.some(c => /TU1\/threads$/.test(c.u) && c.body.get('media_type') === 'CAROUSEL' && c.body.get('children').split(',').length === 2), 'threads: carousel');
+    {
+      const iCar = calls.findIndex(c => /TU1\/threads$/.test(c.u) && c.body.get('media_type') === 'CAROUSEL');
+      const kids = calls[iCar].body.get('children').split(',');
+      check(kids.every(k => calls.slice(0, iCar).some(c => c.u.includes(`/v1.0/${k}?`))), 'threads: each carousel photo is checked as finished before the carousel is made');
+      const lg = [...ig.values()].find(i => i.id.startsWith('post_') && i.caption?.startsWith('Two views'));
+      check(lg?.urls?.length === 2, 'cross-post: the log keeps every photo url for a retry');
+    }
 
     // Facebook fails, Threads fails: Instagram still posts, the queue row is gone, one email names both
     fbFail = true; thFail = true; bsFail = true;
@@ -814,6 +821,30 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const mails = sends((x) => x.name === 'SendEmailCommand');
     check(mails.length === 1 && /Facebook and Threads and Bluesky post failed/.test(JSON.stringify(mails[0].input)), 'cross-post: one email names every platform');
     fbFail = false; thFail = false; bsFail = false;
+
+    // Retry (Dec 11 2026): resends one failed site from the log; Instagram is not touched; nothing to retry is refused
+    {
+      const failed = [...ig.values()].find(i => i.id.startsWith('post_') && i.caption?.startsWith('Third'));
+      const un = await handler(event('POST', `/admin/instagram/retry/${failed.id}`, { body: { to: 'th' } }));
+      check(un.statusCode === 401, 'retry: 401 without a token');
+      const unj = await handler(event('POST', `/admin/instagram/retry/${failed.id}`, { token: ENV.JILL_TOKEN, body: { to: 'th' } }));
+      check(unj.statusCode === 401, "retry: rejects Jill's token");
+      calls.length = 0;
+      const rt = JSON.parse((await handler(event('POST', `/admin/instagram/retry/${failed.id}`, { ...A, body: { to: 'th' } }))).body);
+      const after = ig.get(failed.id);
+      check(rt.result?.permalink && after.th?.id === 'TP1' && after.fb?.error && after.bs?.error && !calls.some(c => /\/1784\/|PG1\//.test(c.u)) && !ig.has('postlock'),
+        `retry: Threads resent, other sites and Instagram untouched ${JSON.stringify(rt)}`);
+      const again = await handler(event('POST', `/admin/instagram/retry/${failed.id}`, { ...A, body: { to: 'th' } }));
+      check(again.statusCode === 409, 'retry: a site that posted is not resent');
+      const rfb = JSON.parse((await handler(event('POST', `/admin/instagram/retry/${failed.id}`, { ...A, body: { to: 'fb' } }))).body);
+      check(rfb.result?.id && ig.get(failed.id).fb?.id, `retry: Facebook resent ${JSON.stringify(rfb)}`);
+      const bad = await handler(event('POST', `/admin/instagram/retry/${failed.id}`, { ...A, body: { to: 'ig' } }));
+      check(bad.statusCode === 400, 'retry: unknown site refused');
+      ig.set('postlock', { id: 'postlock', startedAt: Date.now() });
+      const busy = await handler(event('POST', `/admin/instagram/retry/${failed.id}`, { ...A, body: { to: 'bs' } }));
+      check(busy.statusCode === 409, 'retry: waits for a post in progress');
+      ig.delete('postlock');
+    }
 
     // a video goes to Facebook as a Reel (file_url header), or as a Page video when the Reel is refused
     const vu = JSON.parse((await handler(event('POST', '/admin/instagram/upload-url', { ...A, body: { contentType: 'video/mp4' } }))).body);

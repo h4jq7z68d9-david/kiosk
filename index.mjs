@@ -4412,6 +4412,9 @@ async function thPrepare(row, kind, urls, caption) {
   if (urls.length === 1) return (await one(urls[0], base)).id;
   const kids = [];
   for (const u of urls.slice(0, 20)) kids.push((await one(u, { is_carousel_item: 'true' })).id);
+  // Each photo must finish processing first, or Threads rejects the carousel as having invalid or expired
+  // children (Dec 11 2026 failure).
+  for (const k of kids) await thWait(token, k);
   return (await thGraph(`/${uid}/threads`, { method: 'POST', token, params: { media_type: 'CAROUSEL', children: kids.join(','), ...base } })).id;
 }
 async function thPublish(row, containerId) {
@@ -4566,7 +4569,7 @@ async function igPostNext({ force = false } = {}) {
         ? igPublishVideo(tok.accessToken, tok.igUserId, q.url, caption)
         : igPublish(tok.accessToken, tok.igUserId, q.urls || [q.url], caption),
         q.kind === 'video' ? { skip: 'videos are not sent to Bluesky' } : { images: (q.urls || [q.url]).map(u => ({ urls: [u], alt: '' })), link: bsLinkFor(null) });
-      await log({ source: 'upload', kind: q.kind || 'image', imgUrl: q.url, count: (q.urls || [q.url]).length, caption, ...r });
+      await log({ source: 'upload', kind: q.kind || 'image', imgUrl: q.url, urls: q.urls || [q.url], count: (q.urls || [q.url]).length, caption, ...r });
       await igDel(q.id);
       return { posted: 'upload', id: q.id, ...r };
     } catch (e) {
@@ -4609,7 +4612,8 @@ async function igPostNext({ force = false } = {}) {
         catch (ve) { console.error('Instagram catalog video failed, posting the image:', ve.message); }
       }
       if (!r) r = await xpPublish(items, tok, 'image', [p.rawImg], caption, () => igPublish(tok.accessToken, tok.igUserId, p.rawImg, caption), bsImg);
-      await log({ source: 'catalog', kind, squareId: p.id, title: p.title, imgUrl: p.img || p.rawImg, caption, ...r });
+      await log({ source: 'catalog', kind, squareId: p.id, title: p.title, imgUrl: p.img || p.rawImg, rawImg: p.rawImg,
+        urls: [kind === 'video' ? igVideoUrl(p) : p.rawImg], caption, ...r });
       return { posted: 'catalog', kind, squareId: p.id, title: p.title, ...r };
     } catch (e) {
       // e.g. a painting outside Instagram's 4:5 to 1.91:1 shape; skipped for IG_REPEAT_DAYS, then tried again
@@ -4620,6 +4624,51 @@ async function igPostNext({ force = false } = {}) {
   return { failed: 'catalog', tried: Math.min(pool.length, IG_MAX_ATTEMPTS), error: lastErr };
 }
 
+// Admin "Retry" (Dec 11 2026): resends one logged post to one site whose cross-post failed (fb, th or bs), using the
+// caption and media the log kept. Instagram is never touched. Shares the Post now lock, so a double tap can't post twice.
+async function xpRetry(id, to, cors) {
+  if (!['fb', 'th', 'bs'].includes(to)) return err('Unknown site', 400, cors);
+  const rec = id.startsWith('post_') ? await igGet(id) : null;
+  if (!rec) return err('Not found', 404, cors);
+  if (!rec[to]?.error) return err('That site did not fail on this post', 409, cors);
+  const kind = rec.kind || 'image';
+  const urls = rec.urls || (rec.count > 1 ? null : [rec.source === 'catalog' ? (rec.rawImg || rec.imgUrl) : rec.imgUrl]);
+  if (!urls) return err('This post was logged before retries were possible; its other photos are not recorded', 409, cors);
+  const now = Date.now();
+  try {
+    await dynamo.send(new PutCommand({ TableName: IG_TABLE, Item: { id: 'postlock', startedAt: now },
+      ConditionExpression: 'attribute_not_exists(id) OR startedAt < :cut', ExpressionAttributeValues: { ':cut': now - IG_LOCK_MS } }));
+  } catch (e) {
+    if (e.name === 'ConditionalCheckFailedException') return err('A post is already in progress', 409, cors);
+    throw e;
+  }
+  xpDeadline.at = Date.now() + 105 * 1000;
+  let res;
+  try {
+    const items = await igScan();
+    if (to === 'th') {
+      const thRow = items.find(i => i.id === 'threads');
+      if (!thRow?.accessToken) throw new Error('Threads is not connected');
+      const row = await thToken(thRow);
+      res = await thPublish(row, await thPrepare(row, kind, urls, rec.caption));
+    } else if (to === 'fb') {
+      const fbP = fbPage(items.find(i => i.id === 'tokens'));
+      if (!fbP) throw new Error('Facebook is not connected');
+      res = await fbPublish(fbP, kind, urls, rec.caption);
+    } else {
+      // Bluesky gets photos only; a catalog video day sends the painting's still, as the scheduled run does
+      const p = rec.squareId ? { id: rec.squareId, title: rec.title, rawImg: rec.rawImg || (kind === 'image' ? urls[0] : null) } : null;
+      if (kind === 'video' && !p?.rawImg) throw new Error('videos are not sent to Bluesky');
+      const images = p ? [{ urls: [bsCopyUrl(p), p.rawImg], alt: p.title || '' }] : urls.map(u => ({ urls: [u], alt: '' }));
+      res = await bsPublish(images, rec.caption, bsLinkFor(p));
+    }
+  } catch (e) { res = { error: e.message }; }
+  finally { await igDel('postlock').catch(() => {}); }
+  await igPut({ ...rec, [to]: res });
+  console.log('Cross-post retry:', id, to, JSON.stringify(res));
+  return ok({ id, to, result: res }, cors);
+}
+
 // A scheduled post that didn't go out emails David (Dec 4 2026: Meta dropped the connection without warning).
 async function igFailureEmail(r) {
   if (r?.posted && NOTIFY_EMAIL) {
@@ -4627,7 +4676,7 @@ async function igFailureEmail(r) {
     if (bad.length) {
       const body = ['The post went out on Instagram, but not on ' + bad.map(([n]) => n).join(' or ') + '.', '',
         ...bad.map(([n, x]) => `${n} said: ${x.error}`), '',
-        'If it says access is blocked, the token is invalid, or the connection expired, reconnect: davidnicholsonart.com/admin.html, Social tab.'].join('\n');
+        'To resend it: davidnicholsonart.com/admin.html, Social tab, Retry under the post. If it says access is blocked, the token is invalid, or the connection expired, reconnect there first.'].join('\n');
       try { await sendEmail({ to: NOTIFY_EMAIL, subject: `${bad.map(([n]) => n).join(' and ')} post failed`, body }); } catch (e) { console.error('Cross-post failure email:', e.message); }
     }
   }
@@ -4823,6 +4872,8 @@ export const handler = async (event) => {
       if (method === 'POST' && path === '/admin/instagram/upload-url') return await igUploadUrl(b(), cors);
       if (method === 'POST' && path === '/admin/instagram/queue')      return await igQueueAdd(b(), cors);
       if (method === 'POST' && path === '/admin/instagram/post-now')   return await igPostNow(cors);
+      const xpRetryMatch = path.match(/^\/admin\/instagram\/retry\/([^/]+)$/);
+      if (xpRetryMatch && method === 'POST') return await xpRetry(decodeURIComponent(xpRetryMatch[1]), String(b()?.to || ''), cors);
       const igQueueMatch = path.match(/^\/admin\/instagram\/queue\/([^/]+)$/);
       if (igQueueMatch) {
         if (method === 'PUT')    return await igQueueUpdate(igQueueMatch[1], b(), cors);
