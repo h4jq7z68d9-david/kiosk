@@ -63,7 +63,8 @@ for o in json.load(open(SRC))['originals']:
     title = f"{name}, Original {word} Painting, Framed, {size}"
     bullets = [f"• Original {medium.lower()}" + (f", {o['year']}" if o.get('year') else '') + ", signed by the artist",
                "• Certificate of authenticity included",
-               (f"• {w} × {h} in canvas, 1.5\" deep, framed" if 'canvas' in medium.lower() or ' on ' not in medium.lower() else f"• {w} × {h} in, framed"),
+               # framed size: frame adds 1" per side, 2.25" deep (David, Dec 12 2026; matches etsySizeBullet in index.mjs)
+               (f"• {w} × {h} in canvas, framed to {w + 1} × {h + 1} × 2.25 in" if 'canvas' in medium.lower() or ' on ' not in medium.lower() else f"• {w} × {h} in, framed to {w + 1} × {h + 1} in"),
                "• One of a kind, packed and shipped by the artist from Kansas",
                ("• Free shipping in the US" if large else "• Shipping calculated at checkout")]
     main = clean_desc(o.get('desc'))

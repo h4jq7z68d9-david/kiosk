@@ -2761,6 +2761,60 @@ const ETSY_TASKS = {
     }
     return { listingId: created.listing_id, url: created.url, state: created.state, price: o.price + ETSY_ORIG_MARKUP, box, attributes };
   },
+  // Framed size on original listings (David, Dec 12 2026). payload: { offset = 0, limit = 10, dryRun = true }.
+  // Reads each original listing's description and Width/Height/Depth, takes the canvas size from the description's
+  // size bullet, and reports the new bullet and framed attributes. dryRun: false writes them. A listing whose bullet
+  // isn't found, or whose canvas size disagrees with Square, is reported and left alone. Batches of 10 stay inside
+  // API Gateway's 29 s limit.
+  async origsize(p) {
+    const dryRun = p?.dryRun !== false;
+    const offset = Math.max(0, Number(p?.offset) || 0), limit = Math.min(12, Math.max(1, Number(p?.limit) || 10));
+    const all = (await etsyOrigRows()).sort((a, b) => String(a.listingId).localeCompare(String(b.listingId)));
+    const rows = all.slice(offset, offset + limit);
+    const shopId = await etsyShopId();
+    const sq = Object.fromEntries((await buildOriginals()).map((o) => [o.id, o]));
+    const report = [];
+    for (const r of rows) {
+      const id = String(r.listingId);
+      const item = { listingId: Number(id), state: r.state };
+      try {
+        const l = await etsyApi(`/listings/${id}`);
+        item.title = l.title;
+        const desc = String(l.description || '');
+        const m = desc.match(ETSY_SIZE_BULLET);
+        if (!m) { item.skipped = 'size bullet not found'; report.push(item); continue; }
+        const w = m[1], h = m[2], canvas = !!m[3];
+        const o = sq[r.id.slice(5)];
+        if (o && (Number(o.width) !== Number(w) || Number(o.height) !== Number(h))) {
+          item.skipped = `description says ${w} × ${h}, Square says ${o.width} × ${o.height}`; report.push(item); continue;
+        }
+        const props = await etsyApi(`/shops/${shopId}/listings/${id}/properties`);
+        const cur = Object.fromEntries((props.results || []).map((x) => [x.property_id, (x.values || []).join(', ')]));
+        const want = etsyOrigSizeAttributes(w, h);
+        const bullet = etsySizeBullet(w, h, canvas);
+        item.before = { bullet: m[0], width: cur[47626759898] ?? null, height: cur[47626759834] ?? null, depth: cur[54142602037] ?? null };
+        item.after = { bullet, width: want[0].values[0], height: want[1].values[0], depth: want[2].values[0] };
+        if (!dryRun) {
+          if (m[0] !== bullet) {
+            await etsyApi(`/shops/${shopId}/listings/${id}`, {
+              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description: desc.replace(m[0], bullet) }),
+            });
+          }
+          for (const a of want) {
+            await etsyApi(`/shops/${shopId}/listings/${id}/properties/${a.propertyId}`, {
+              method: 'PUT', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ value_ids: a.valueIds, values: a.values, scale_id: a.scaleId }),
+            });
+          }
+          item.written = true;
+        }
+      } catch (e) {
+        item.error = e.message;
+      }
+      report.push(item);
+    }
+    return { dryRun, total: all.length, offset, next: offset + limit < all.length ? offset + limit : null, report };
+  },
   // Read-only: what the originals sync would do right now, without doing it.
   async originalsync() { return await syncEtsyOriginals({ dryRun: true }); },
   // Upload one image to a listing. payload: { listingId, url, rank, alt }
@@ -2849,17 +2903,34 @@ const ETSY_ORIG_BOXES = [
   { l: 34, w: 28, h: 6, lb: 10 },
   { l: 45, w: 35, h: 6, lb: 17 },   // 30 x 40 framed weighs 13.75 lb (David, Dec 5 2026) + box
 ];
-// Etsy attributes for an original: stretched canvas, framed, canvas width/height in inches, depth 2.25 in (framed).
-// Mat included (570246213632) is skipped on purpose.
+// Etsy attributes for an original: stretched canvas, framed, and the FRAMED size in inches (David, Dec 12 2026: the
+// item sold is the framed painting; the canvas size stays in the description). Frame adds 1" per side and makes it
+// 2.25" deep (dna-catalog-and-sales). Mat included (570246213632) is skipped on purpose.
+const ETSY_FRAME_ADD = 1, ETSY_FRAMED_DEPTH = '2.25';
+const etsyFramed = (n) => String(Number(n) + ETSY_FRAME_ADD);
 function etsyOrigAttributes(o) {
   const INCHES = 5;
   return [
     { name: 'Surface', propertyId: 570246213482, valueIds: [4128], values: ['Stretched canvas'] },
     { name: 'Framing', propertyId: 145330288558, valueIds: [2341], values: ['Framed'] },
-    { name: 'Width', propertyId: 47626759898, valueIds: [], values: [String(o.width)], scaleId: INCHES },
-    { name: 'Height', propertyId: 47626759834, valueIds: [], values: [String(o.height)], scaleId: INCHES },
-    { name: 'Depth', propertyId: 54142602037, valueIds: [], values: ['2.25'], scaleId: INCHES },
+    ...etsyOrigSizeAttributes(o.width, o.height),
   ];
+}
+function etsyOrigSizeAttributes(width, height) {
+  const INCHES = 5;
+  return [
+    { name: 'Width', propertyId: 47626759898, valueIds: [], values: [etsyFramed(width)], scaleId: INCHES },
+    { name: 'Height', propertyId: 47626759834, valueIds: [], values: [etsyFramed(height)], scaleId: INCHES },
+    { name: 'Depth', propertyId: 54142602037, valueIds: [], values: [ETSY_FRAMED_DEPTH], scaleId: INCHES },
+  ];
+}
+// The size bullet originals.py writes, old form or new. Old: '• 30 × 40 in canvas, 1.5" deep, framed' or
+// '• 16 × 20 in, framed'. New: '• 30 × 40 in canvas, framed to 31 × 41 × 2.25 in' / '• 16 × 20 in, framed to 17 × 21 in'.
+const ETSY_SIZE_BULLET = /^• (\d+(?:\.\d+)?) × (\d+(?:\.\d+)?) in( canvas)?, (?:1\.5" deep, framed|framed)(?: to [^\n]*)?$/m;
+function etsySizeBullet(w, h, canvas) {
+  return canvas
+    ? `• ${w} × ${h} in canvas, framed to ${etsyFramed(w)} × ${etsyFramed(h)} × ${ETSY_FRAMED_DEPTH} in`
+    : `• ${w} × ${h} in, framed to ${etsyFramed(w)} × ${etsyFramed(h)} in`;
 }
 function etsyOrigBox(width, height) {
   if (!width || !height) return null;
