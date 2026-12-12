@@ -43,7 +43,12 @@
         '<button class="ac-edge" type="button" data-nav="1" aria-label="next painting">›</button>' +
       '</div>';
     document.body.appendChild(ov);
-    const full = el('div'); full.id = 'ac-full'; full.innerHTML = '';
+    // Full view (Dec 11 2026): its own previous/next buttons at every size, so a picture can be stepped without a
+    // swipe; a click anywhere else closes it.
+    const full = el('div'); full.id = 'ac-full';
+    full.innerHTML = '<button class="ac-fnav" type="button" data-fnav="-1" aria-label="previous picture">‹</button>' +
+      '<div class="ac-fmedia"></div>' +
+      '<button class="ac-fnav" type="button" data-fnav="1" aria-label="next picture">›</button>';
     document.body.appendChild(full);
 
     ov.addEventListener('click', e => {
@@ -51,13 +56,22 @@
       if (nav) { step(parseInt(nav.dataset.nav, 10)); return; }
       if (e.target.closest('.ac-close') || e.target === ov) close();
     });
-    full.addEventListener('click', () => { full.classList.remove('on'); full.innerHTML = ''; });
+    full.addEventListener('click', e => {
+      const fn = e.target.closest('[data-fnav]');
+      if (fn) { goMedia(parseInt(fn.dataset.fnav, 10), true); return; }
+      closeFull();
+    });
     // Swipe left/right on the card's image or the full view: next/previous picture of this painting (Dec 5 2026)
     onSwipe(ov.querySelector('.ac-main'), d => goMedia(d, false));
     onSwipe(full, d => goMedia(d, true));
     document.addEventListener('keydown', e => {
       if (!ov.classList.contains('on')) return;
-      if (full.classList.contains('on')) { if (e.key === 'Escape') { full.classList.remove('on'); full.innerHTML = ''; } return; }
+      if (full.classList.contains('on')) {
+        if (e.key === 'Escape') closeFull();
+        else if (e.key === 'ArrowLeft') goMedia(-1, true);
+        else if (e.key === 'ArrowRight') goMedia(1, true);
+        return;
+      }
       if (e.key === 'Escape') close();
       else if (e.key === 'ArrowLeft' && !isTyping(e)) step(-1);
       else if (e.key === 'ArrowRight' && !isTyping(e)) step(1);
@@ -97,10 +111,17 @@
     return v;
   }
 
-  // Full view shows whatever the card shows; tapping outside a video closes it.
-  function fillFull(m, p) {
+  function closeFull() {
     const full = document.getElementById('ac-full');
+    full.classList.remove('on');
+    full.querySelector('.ac-fmedia').innerHTML = '';   // stops a playing video
+  }
+
+  // Full view shows whatever the card shows; tapping outside a video or the arrows closes it.
+  function fillFull(m, p) {
+    const full = document.getElementById('ac-full').querySelector('.ac-fmedia');
     full.innerHTML = '';
+    document.getElementById('ac-full').classList.toggle('multi', curMedia.length > 1);
     if (m.type === 'video') full.appendChild(makeVideo(m, p));
     else {
       const im = el('img'); im.referrerPolicy = 'no-referrer'; im.alt = m.alt || ''; im.src = m.full || m.src;
