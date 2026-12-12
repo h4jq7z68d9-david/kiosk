@@ -366,7 +366,7 @@ function setSize(k) {
 }
 
 // ── Painting card (art-card.js, shared with gallery.html; Dec 5 2026) ──
-// Buying happens only in the card: price, local delivery, buy on etsy. Every original is sold framed.
+// Buying happens only in the card: price, local delivery, buy on etsy. Canvases are sold framed; wood panels unframed.
 // GA4 (Dec 6 2026): "buy on etsy" sends etsy_click, local delivery's "contact the artist" sends
 // generate_lead; both are key events in GA. The sale itself happens on Etsy or a Square link.
 function gaOriginal(name, p) {
@@ -382,7 +382,8 @@ function fillOriginalInfo(p, info) {
   const el = ArtCard.el;
   info.appendChild(el('div', 'ac-title', p.title));
   const dims = dimsOf(p);
-  const facts = [[ArtCard.medium(p.medium), p.year].filter(Boolean).join(', '), dims ? dims + ', framed' : ''].filter(Boolean).join(' · ');
+  const panel = /\bpanel\b/i.test(p.medium || '');   // wood panels sell unframed (David, Dec 12 2026)
+  const facts = [[ArtCard.medium(p.medium), p.year].filter(Boolean).join(', '), dims ? dims + (panel ? '' : ', framed') : ''].filter(Boolean).join(' · ');
   if (facts) info.appendChild(el('div', 'ac-facts', facts));
   if (p.desc) info.appendChild(el('div', 'ac-line', p.desc));
 
@@ -390,7 +391,7 @@ function fillOriginalInfo(p, info) {
     info.appendChild(el('div', 'ac-sold', 'sold'));
   } else {
     if (p.price) info.appendChild(el('div', 'ac-price', '$' + p.price.toLocaleString()));
-    info.appendChild(el('div', 'ac-note', 'original painting, signed. frame included.'));
+    info.appendChild(el('div', 'ac-note', panel ? 'original painting on wood panel, signed. unframed.' : 'original painting, signed. frame included.'));
     const ld = el('button', 'ac-btn', 'local delivery');
     ld.type = 'button';
     ld.onclick = () => fillDelivery(p, info);

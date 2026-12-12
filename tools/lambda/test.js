@@ -603,7 +603,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
 
     // scheduled run: oldest queued photo goes first, queue row removed, post logged; a second run is held off
     const r1 = await handler({ task: 'instagram' });
-    check(r1.posted === 'upload' && !ig.has(add.item.id) && [...ig.values()].some(i => i.id.startsWith('post_') && i.permalink && i.caption === 'New piece, in progress\n\n#kcart #kansascityartist #originalart #painting'), `instagram: post from queue ${JSON.stringify(r1)}`);
+    check(r1.posted === 'upload' && !ig.has(add.item.id) && [...ig.values()].some(i => i.id.startsWith('post_') && i.permalink && i.caption === 'New piece, in progress\n\n#kansascityartist #originalart #painting'), `instagram: post from queue ${JSON.stringify(r1)}`);
     const r2 = await handler({ task: 'instagram' });
     check(r2.skipped === 'posted recently', 'instagram: no second post inside 12 hours');
     const rf = await handler({ task: 'instagram', force: true });
@@ -635,7 +635,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const logs = [...ig.values()].filter(i => i.id.startsWith('post_') && i.source === 'catalog');
     check(!logs.some(l => l.squareId === 'SQ3'), 'instagram: catalog fallback skips sold originals');
     check(r3.posted === 'catalog' && r3.squareId === 'SQ2' && logs.some(l => l.squareId === 'SQ1' && l.skip) &&
-      logs.some(l => l.squareId === 'SQ2' && l.caption === 'Off Maple Street\nOil on canvas, 18×24 in.\n\n#kcart #kansascityartist #oilpainting #cityscape'),
+      logs.some(l => l.squareId === 'SQ2' && l.caption === 'Off Maple Street\nOil on canvas, 18×24 in.\n\n#kansascityartist #oilpainting #cityscape'),
       `instagram: catalog fallback ${JSON.stringify(r3)} ${JSON.stringify(logs.map(l => [l.squareId, l.caption, l.error]))}`);
 
     // carousel: three photos post as one carousel (children, then CAROUSEL container), caption only on the parent
@@ -661,7 +661,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     for (const [k, v] of ig) if (k.startsWith('post_')) ig.set(k, { ...v, postedAt: '2026-01-01T00:00:00.000Z' });
     carouselBodies.length = 0;
     const rv = await handler({ task: 'instagram' });
-    check(rv.posted === 'upload' && carouselBodies.some(b => b.get('media_type') === 'REELS' && /\.mov$/.test(b.get('video_url')) && /^Time-lapse\n\n#kcart #kansascityartist #(originalart|contemporaryart|modernart|midwestart) #painting$/.test(b.get('caption'))),
+    check(rv.posted === 'upload' && carouselBodies.some(b => b.get('media_type') === 'REELS' && /\.mov$/.test(b.get('video_url')) && /^Time-lapse\n\n#kansascityartist #(originalart|contemporaryart|modernart|midwestart) #painting$/.test(b.get('caption'))),
       `instagram: video upload posts as a Reel ${JSON.stringify(rv)} ${JSON.stringify(carouselBodies.map(b => Object.fromEntries(b)).slice(-3))}`);
 
     // catalog alternation: the last catalog post was an image, so the next one is the painting's video
@@ -782,8 +782,8 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const r1 = await handler({ task: 'instagram' });
     const thBody = calls.find(c => /TU1\/threads$/.test(c.u))?.body;
     check(r1.posted === 'upload' && r1.fb?.permalink === 'https://www.facebook.com/PG1/posts/99' && r1.th?.permalink?.includes('threads.net'), `cross-post: photo to all three ${JSON.stringify(r1)}`);
-    check(thBody?.get('text') === 'New piece' && thBody?.get('topic_tag') === 'kcart' && thBody?.get('media_type') === 'IMAGE', `threads: text and topic ${thBody && JSON.stringify(Object.fromEntries(thBody))}`);
-    check(calls.find(c => /PG1\/photos$/.test(c.u))?.body.get('message') === 'New piece\n\n#kcart #kansascityartist #originalart #painting', 'facebook: same caption as Instagram');
+    check(thBody?.get('text') === 'New piece' && thBody?.get('topic_tag') === 'kansascityartist' && thBody?.get('media_type') === 'IMAGE', `threads: text and topic ${thBody && JSON.stringify(Object.fromEntries(thBody))}`);
+    check(calls.find(c => /PG1\/photos$/.test(c.u))?.body.get('message') === 'New piece\n\n#kansascityartist #originalart #painting', 'facebook: same caption as Instagram');
     check(calls.find(c => /PG1\/photos$/.test(c.u))?.body.get('access_token') === 'page-token', 'facebook: posts with the Page token');
     check(ig.get('threads').accessToken === 'th-refreshed', 'threads: a token a day old is refreshed on the run');
     const log1 = [...ig.values()].find(i => i.id.startsWith('post_') && i.fb);
@@ -792,7 +792,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const bsPost = bsCalls.find(c => c[0] === 'post')?.[1];
     check(r1.bs?.permalink === 'https://bsky.app/profile/davidnicholsonart.com/post/3kabc' && bsCalls[0]?.[1]?.password === 'app-pw' && bsCalls.some(c => c[0] === 'blob' && c[1] === 'Bearer bj'), `bluesky: photo posted with the app password ${JSON.stringify(r1.bs)}`);
     check(bsPost?.repo === 'did:plc:x' && bsPost.record.text.startsWith('New piece') && bsPost.record.embed?.images?.[0]?.aspectRatio?.width === 40 && bsPost.record.embed.images[0].aspectRatio.height === 50, `bluesky: record with image and aspect ratio ${JSON.stringify(bsPost?.record?.embed)}`);
-    check(bsPost.record.facets.some(f => f.features[0].tag === 'kcart'), 'bluesky: hashtags are tag facets');
+    check(bsPost.record.facets.some(f => f.features[0].tag === 'kansascityartist'), 'bluesky: hashtags are tag facets');
     const lf = bsPost.record.facets.find(f => f.features[0].$type === 'app.bsky.richtext.facet#link');
     const bytes = new TextEncoder().encode(bsPost.record.text);
     check(lf && lf.features[0].uri.includes('utm_source=bluesky') && new TextDecoder().decode(bytes.slice(lf.index.byteStart, lf.index.byteEnd)) === 'davidnicholsonart.com' && bsPost.record.text.endsWith('\n\ndavidnicholsonart.com'), `bluesky: new work links the homepage, tagged ${JSON.stringify(lf)}`);
@@ -806,7 +806,7 @@ const SEAN_ROUTES = [...JILL_ROUTES.map(([m, p]) => [m, p.replace('/admin/jill/'
     const r2 = await handler({ task: 'instagram' });
     check(r2.th?.permalink && calls.filter(c => /TU1\/threads$/.test(c.u) && c.body.get('media_type') === 'CAROUSEL').length === 2, `threads: a refused carousel is tried again after a pause ${JSON.stringify(r2.th)}`);
     const feed = calls.find(c => /PG1\/feed$/.test(c.u))?.body;
-    check(r2.posted === 'upload' && feed?.get('attached_media[1]') && feed.get('message') === 'Two views\n\n#kcart #kansascityartist #contemporaryart #painting', `facebook: multi-photo post ${feed && JSON.stringify(Object.fromEntries(feed))}`);
+    check(r2.posted === 'upload' && feed?.get('attached_media[1]') && feed.get('message') === 'Two views\n\n#kansascityartist #contemporaryart #painting', `facebook: multi-photo post ${feed && JSON.stringify(Object.fromEntries(feed))}`);
     check(calls.some(c => /TU1\/threads$/.test(c.u) && c.body.get('media_type') === 'CAROUSEL' && c.body.get('children').split(',').length === 2), 'threads: carousel');
     {
       carRefuse = 99;

@@ -2761,13 +2761,15 @@ const ETSY_TASKS = {
     }
     return { listingId: created.listing_id, url: created.url, state: created.state, price: o.price + ETSY_ORIG_MARKUP, box, attributes };
   },
-  // Framed size on original listings (David, Dec 12 2026). payload: { offset = 0, limit = 10, dryRun = true }.
-  // Reads each original listing's description and Width/Height/Depth, takes the canvas size from the description's
-  // size bullet, and reports the new bullet and framed attributes. dryRun: false writes them. A listing whose bullet
-  // isn't found, or whose canvas size disagrees with Square, is reported and left alone. Batches of 10 stay inside
-  // API Gateway's 29 s limit.
+  // Size fields on original listings (David, Dec 12 2026). payload: { offset = 0, limit = 10, dryRun = true, text = false }.
+  // Reads each original listing's title, description and attributes, takes the size from the description's size
+  // bullet (checked against Square), and reports the new bullet and size attributes: framed size for canvases, panel
+  // size 1.5" deep unframed for wood panels (which also get surface, framing, and "Framed" taken out of the title).
+  // Also reports where the opening text differs from Square's line; text: true writes that too. dryRun: false writes.
+  // A listing whose bullet isn't found, or whose size disagrees with Square, is reported and left alone. Batches of
+  // 10 stay inside API Gateway's 29 s limit.
   async origsize(p) {
-    const dryRun = p?.dryRun !== false;
+    const dryRun = p?.dryRun !== false, withText = p?.text === true;
     const offset = Math.max(0, Number(p?.offset) || 0), limit = Math.min(12, Math.max(1, Number(p?.limit) || 10));
     const all = (await etsyOrigRows()).sort((a, b) => String(a.listingId).localeCompare(String(b.listingId)));
     const rows = all.slice(offset, offset + limit);
@@ -2783,27 +2785,42 @@ const ETSY_TASKS = {
         const desc = String(l.description || '');
         const m = desc.match(ETSY_SIZE_BULLET);
         if (!m) { item.skipped = 'size bullet not found'; report.push(item); continue; }
-        const w = m[1], h = m[2], canvas = !!m[3];
+        const w = m[1], h = m[2];
         const o = sq[r.id.slice(5)];
         if (o && (Number(o.width) !== Number(w) || Number(o.height) !== Number(h))) {
           item.skipped = `description says ${w} × ${h}, Square says ${o.width} × ${o.height}`; report.push(item); continue;
         }
+        const panel = o ? etsyIsPanel(o.medium) : m[3] === ' wood panel';
+        const kind = panel ? 'panel' : (m[3] === ' canvas' ? 'canvas' : 'other');
         const props = await etsyApi(`/shops/${shopId}/listings/${id}/properties`);
         const cur = Object.fromEntries((props.results || []).map((x) => [x.property_id, (x.values || []).join(', ')]));
-        const want = etsyOrigSizeAttributes(w, h);
-        const bullet = etsySizeBullet(w, h, canvas);
-        item.before = { bullet: m[0], width: cur[47626759898] ?? null, height: cur[47626759834] ?? null, depth: cur[54142602037] ?? null };
-        item.after = { bullet, width: want[0].values[0], height: want[1].values[0], depth: want[2].values[0] };
+        const want = panel && o ? etsyOrigAttributes(o) : etsyOrigSizeAttributes(w, h, panel);
+        const bullet = etsySizeBullet(w, h, kind);
+        let newDesc = desc.replace(m[0], bullet);
+        const cut = desc.indexOf('\n\n• ');
+        const opening = cut > 0 ? desc.slice(0, cut) : '';
+        const sqLine = o ? etsyCleanDesc(o.desc) : null;
+        if (sqLine != null && opening !== sqLine) {
+          item.text = { etsy: opening, square: sqLine };
+          if (withText) newDesc = (sqLine ? sqLine + '\n\n' : '') + newDesc.slice(cut > 0 ? cut + 2 : 0);
+        }
+        const newTitle = panel ? l.title.replace(/, Framed(?=,)/, '') : l.title;
+        item.before = { bullet: m[0], ...Object.fromEntries(want.map((a) => [a.name.toLowerCase(), cur[a.propertyId] ?? null])) };
+        item.after = { bullet, ...Object.fromEntries(want.map((a) => [a.name.toLowerCase(), a.values[0]])) };
+        if (newTitle !== l.title) { item.before.title = l.title; item.after.title = newTitle; }
         if (!dryRun) {
-          if (m[0] !== bullet) {
+          const fields = {};
+          if (newDesc !== desc) fields.description = newDesc;
+          if (newTitle !== l.title) fields.title = newTitle;
+          if (Object.keys(fields).length) {
             await etsyApi(`/shops/${shopId}/listings/${id}`, {
-              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description: desc.replace(m[0], bullet) }),
+              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields),
             });
           }
           for (const a of want) {
             await etsyApi(`/shops/${shopId}/listings/${id}/properties/${a.propertyId}`, {
               method: 'PUT', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ value_ids: a.valueIds, values: a.values, scale_id: a.scaleId }),
+              body: JSON.stringify({ value_ids: a.valueIds, values: a.values, ...(a.scaleId != null ? { scale_id: a.scaleId } : {}) }),
             });
           }
           item.written = true;
@@ -2813,7 +2830,7 @@ const ETSY_TASKS = {
       }
       report.push(item);
     }
-    return { dryRun, total: all.length, offset, next: offset + limit < all.length ? offset + limit : null, report };
+    return { dryRun, text: withText, total: all.length, offset, next: offset + limit < all.length ? offset + limit : null, report };
   },
   // Read-only: what the originals sync would do right now, without doing it.
   async originalsync() { return await syncEtsyOriginals({ dryRun: true }); },
@@ -2903,35 +2920,41 @@ const ETSY_ORIG_BOXES = [
   { l: 34, w: 28, h: 6, lb: 10 },
   { l: 45, w: 35, h: 6, lb: 17 },   // 30 x 40 framed weighs 13.75 lb (David, Dec 5 2026) + box
 ];
-// Etsy attributes for an original: stretched canvas, framed, and the FRAMED size in inches (David, Dec 12 2026: the
-// item sold is the framed painting; the canvas size stays in the description). Frame adds 1" per side and makes it
-// 2.25" deep (dna-catalog-and-sales). Mat included (570246213632) is skipped on purpose.
-const ETSY_FRAME_ADD = 1, ETSY_FRAMED_DEPTH = '2.25';
+// Etsy attributes for an original (David, Dec 12 2026). Canvases are sold framed: the size fields give the FRAMED
+// size (frame adds 1" per side, 2.25" deep; the canvas size stays in the description). Wood panels (1.5" deep) are sold
+// unframed: panel size, 1.5" deep, surface "Wood & hardboard", framing "Unframed". Mat included (570246213632) is
+// skipped on purpose.
+const ETSY_FRAME_ADD = 1, ETSY_FRAMED_DEPTH = '2.25', ETSY_PANEL_DEPTH = '1.5';
 const etsyFramed = (n) => String(Number(n) + ETSY_FRAME_ADD);
+const etsyIsPanel = (medium) => /\bpanel\b/i.test(medium || '');
 function etsyOrigAttributes(o) {
-  const INCHES = 5;
+  const panel = etsyIsPanel(o.medium);
   return [
-    { name: 'Surface', propertyId: 570246213482, valueIds: [4128], values: ['Stretched canvas'] },
-    { name: 'Framing', propertyId: 145330288558, valueIds: [2341], values: ['Framed'] },
-    ...etsyOrigSizeAttributes(o.width, o.height),
+    { name: 'Surface', propertyId: 570246213482, valueIds: [panel ? 4129 : 4128], values: [panel ? 'Wood & hardboard' : 'Stretched canvas'] },
+    { name: 'Framing', propertyId: 145330288558, valueIds: [panel ? 2342 : 2341], values: [panel ? 'Unframed' : 'Framed'] },
+    ...etsyOrigSizeAttributes(o.width, o.height, panel),
   ];
 }
-function etsyOrigSizeAttributes(width, height) {
+function etsyOrigSizeAttributes(width, height, panel) {
   const INCHES = 5;
+  const w = panel ? String(width) : etsyFramed(width), h = panel ? String(height) : etsyFramed(height);
   return [
-    { name: 'Width', propertyId: 47626759898, valueIds: [], values: [etsyFramed(width)], scaleId: INCHES },
-    { name: 'Height', propertyId: 47626759834, valueIds: [], values: [etsyFramed(height)], scaleId: INCHES },
-    { name: 'Depth', propertyId: 54142602037, valueIds: [], values: [ETSY_FRAMED_DEPTH], scaleId: INCHES },
+    { name: 'Width', propertyId: 47626759898, valueIds: [], values: [w], scaleId: INCHES },
+    { name: 'Height', propertyId: 47626759834, valueIds: [], values: [h], scaleId: INCHES },
+    { name: 'Depth', propertyId: 54142602037, valueIds: [], values: [panel ? ETSY_PANEL_DEPTH : ETSY_FRAMED_DEPTH], scaleId: INCHES },
   ];
 }
 // The size bullet originals.py writes, old form or new. Old: '• 30 × 40 in canvas, 1.5" deep, framed' or
-// '• 16 × 20 in, framed'. New: '• 30 × 40 in canvas, framed to 31 × 41 × 2.25 in' / '• 16 × 20 in, framed to 17 × 21 in'.
-const ETSY_SIZE_BULLET = /^• (\d+(?:\.\d+)?) × (\d+(?:\.\d+)?) in( canvas)?, (?:1\.5" deep, framed|framed)(?: to [^\n]*)?$/m;
-function etsySizeBullet(w, h, canvas) {
-  return canvas
-    ? `• ${w} × ${h} in canvas, framed to ${etsyFramed(w)} × ${etsyFramed(h)} × ${ETSY_FRAMED_DEPTH} in`
-    : `• ${w} × ${h} in, framed to ${etsyFramed(w)} × ${etsyFramed(h)} in`;
+// '• 16 × 20 in, framed'. New: '• 30 × 40 in canvas, framed to 31 × 41 × 2.25 in', '• 16 × 20 in wood panel, 1.5" deep,
+// unframed', other surfaces '• 30 × 30 in, framed to 31 × 31 in'.
+const ETSY_SIZE_BULLET = /^• (\d+(?:\.\d+)?) × (\d+(?:\.\d+)?) in( canvas| wood panel)?, (?:1\.5" deep, (?:un)?framed|framed)(?: to [^\n]*)?$/m;
+function etsySizeBullet(w, h, kind) {
+  if (kind === 'panel') return `• ${w} × ${h} in wood panel, 1.5" deep, unframed`;
+  if (kind === 'canvas') return `• ${w} × ${h} in canvas, framed to ${etsyFramed(w)} × ${etsyFramed(h)} × ${ETSY_FRAMED_DEPTH} in`;
+  return `• ${w} × ${h} in, framed to ${etsyFramed(w)} × ${etsyFramed(h)} in`;
 }
+// Square's visible line for an Etsy description: drop any sentence about prints (same as originals.py clean_desc).
+const etsyCleanDesc = (d) => String(d || '').trim().split(/(?<=[.!?])\s+/).filter((x) => x && !/\bprints?\b/i.test(x)).join(' ');
 function etsyOrigBox(width, height) {
   if (!width || !height) return null;
   const long = Math.max(width, height), short = Math.min(width, height);
@@ -3420,7 +3443,7 @@ async function igQueueDelete(id, cors) {
 
 // Hashtags: Instagram allows five per post. Two fixed tags, plus three per painting (IG_TAGS below).
 // Uploads get the fixed tags unless the caption has its own.
-const IG_FIXED_TAGS = ['#kcart', '#kansascityartist'];
+const IG_FIXED_TAGS = ['#kansascityartist'];   // #kcart dropped (David, Dec 12 2026: it reads as "kay cart")
 // Per-painting hashtags by Square item id (David, Dec 1 2026): one broad tag (#popart on the 12 most colorful,
 // otherwise #originalart / #contemporaryart / #modernart / #midwestart in rotation), then the medium, then the subject.
 // A `tags_<squareId>` row in dna-instagram ({ tags: [...] }) overrides an entry.
