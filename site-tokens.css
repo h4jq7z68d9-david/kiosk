@@ -1,6 +1,6 @@
 /* SITE TOKENS — the site's colors and fonts in one place, light only.
-   Study pages read these today. Main-site pages still carry their own copies
-   inline (backlog: move them onto this file). */
+   Every main page and study page reads this file; a page adds only its own extras
+   (e.g. index.html's --accent-lo, --wrap). shop.html is legacy and keeps its own. */
 :root {
   --bg: #ffffff; --surface: #eef1f4; --border: #dfe4e9; --border-mid: #cfd6dd;
   --ink: #2b3640; --ink2: #586470; --ink3: #697480;
