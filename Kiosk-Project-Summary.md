@@ -412,7 +412,7 @@ Voice, captions, hashtags, ads and spending rules: the `dna-voice-and-marketing`
 
 ### Site bugs
 
-- [ ] **Lightbox doesn't switch images (David, Dec 8 2026):** on the public site, the lightbox won't move to the next or previous image. Reproduce on phone, iPad, and desktop, find which pages are affected, fix, and check on an iPhone.
+- [x] **Lightbox doesn't switch images (David, Dec 8 2026):** fixed Dec 11 2026 — it was the print/originals card's full view (`#ac-full` in `art-card.js`), which had no way to step; now ‹ › buttons at every size and arrow keys (swipe unchanged).
 
 ### Priority (David, Dec 6 2026): Google and ads automation
 

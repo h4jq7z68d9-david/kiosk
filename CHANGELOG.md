@@ -4,6 +4,10 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 
 ### Completed This Session (Dec 11 2026, cross-post retry)
 
+- Posting time: `instagram_post` schedule changed by Claude (David's ask) to `cron(0 6 ? * TUE,FRI *)` America/Chicago with a 60-minute flexible window (posts land between 6 and 7 am). `dna-claude` policy widened by David (schedule updates on the three existing schedules, CloudFront invalidations, invoke `dna-kiosk`, point-in-time recovery); PITR turned on for the eight record tables.
+- Card full view (prints and originals): ‹ › buttons at every size and arrow keys step this painting's pictures; clicking elsewhere still closes. `site-card.css?v=4`, `art-card.js?v=8`.
+- `site-tokens.css` comment updated; the main-page token and shared-bar backlog items were already done (closed in the summary).
+
 - Threads carousel fix: `thPrepare` now waits for each carousel photo container to reach FINISHED before making the CAROUSEL container. The Dec 11 upload (2 photos) failed on Threads with "children ... invalid, nonexistent, or expired" because the carousel was made while the photos were still processing; the Threads connection itself was fine.
 - Social tab: a failed Facebook, Threads or Bluesky cross-post shows **Retry** under the post (`POST /admin/instagram/retry/:postId` `{ to: fb|th|bs }`). Resends that one site from the logged caption and media, never Instagram; shares the Post now lock; refuses a site that didn't fail. Post log rows now keep `urls` (and `rawImg` for catalog) so carousels can be resent. The Dec 11 post's two photo urls were added to its log row by hand so it can be retried.
 - Follow-up (same day): the first Retry still failed with every photo FINISHED. A refused Threads carousel is now tried again after 10 s, up to 4 times; if still refused, the error lists each photo's Threads status.
