@@ -5,6 +5,7 @@ Session-by-session history of davidnicholsonart.com and the kiosk/admin system, 
 ### Completed This Session (Dec 12 2026, gallery and originals snapshots)
 
 - Gallery and originals snapshots: `generate-prints.js` now writes the catalog (and `/originals`) into `gallery.html` and `originals.html` at deploy (`<!--snap-->` slot, `window.__SNAP__`), plus a plain list of the paintings for crawlers that run no JavaScript (`<!--snap-list-->`, links to `/prints/<slug>.html` and `/originals.html?view=<id>`). The pages draw from the snapshot at once and redraw only if the live catalog differs; a failed live call no longer shows "could not load" when a snapshot is there. Cause: Google marked `originals.html` a soft 404 again on its Dec 8 crawl (the page waited on `/originals` + `/products`, and its failure text reads like a missing page). Repo copies keep empty slots; the deploy fills them. `buildNav` in the gallery now clears before drawing; the originals size picker keeps the chosen size after a redraw.
+- Node.js 24: David switched `dna-kiosk` to nodejs24.x in the console; Claude confirmed it answers and logs no errors, and set `node-version: '24'` in `deploy.yml` (so the deploy's checks and route tests run on 24 too).
 - Checks closed: Bluesky link on the Dec 11 post's Social row (David confirmed too); Search Console daily run clean Dec 9–12 (sitemap sent, 120 pages, no errors); Ads control (51 `mcard/` copies, in-ads switches saved on `ads_settings`).
 
 ### Completed This Session (Dec 11 2026, cross-post retry)

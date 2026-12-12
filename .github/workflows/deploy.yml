@@ -19,7 +19,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
       - name: Decide whether the site check runs
         # Run tools/site/check.js only when something it validates changed: pages, study content/generator,
         # shared chrome/bar files, the site tools, or this workflow. A deploy that only touches index.mjs,

@@ -190,7 +190,7 @@ Static HTML files generated at build time by `generate-prints.js`. One file per 
 |Item           |Value                                                   |
 |---------------|--------------------------------------------------------|
 |Function name  |`dna-kiosk`                                             |
-|Runtime        |nodejs22.x, us-east-1                                   |
+|Runtime        |nodejs24.x, us-east-1 (switched by David Dec 12 2026)    |
 |Role           |`arn:aws:iam::892204037842:role/dna-kiosk-role`         |
 |API Gateway URL|`https://doqg3wcta7.execute-api.us-east-1.amazonaws.com`|
 
@@ -442,7 +442,6 @@ Can't be done before the date or event named. Scheduled tasks run on their own a
 - [ ] **Jan 3 2027, then quarterly (scheduled):** **Kansas tax rates refresh quarterly (Claude):** KDOR publishes new 5-digit ZIP rate files for Jan 1, Apr 1, Jul 1, Oct 1 (ksrevenue.gov/5digitzip.html). Next: Jan 1 2027. Replace `KS_RATES` and `KS_RATES_EFFECTIVE` in index.mjs.
 - [ ] **Jan 18 2027 (scheduled):** **USPS prices change Jan 17 2027 (Claude):** replace `USPS_GA_RETAIL` in index.mjs with the new Notice 123 Ground Advantage — Retail table, and refresh `USPS_ZONES_662` from the zone chart (updated quarterly).
 - [ ] **After David's framed photos:** **TurningArt uploads (Claude, built-in browser; David approves each before submit):** upload each original to TurningArt as a new piece once it is on Etsy (site price + $100; full-resolution sRGB JPEGs in `For Web/TurningArt/`, framed photos from `etsy-photos/` too; rules in `dna-catalog-and-sales`). Waiting on David's framed photos. Before the first upload (David, Dec 6 2026): read TurningArt's and Saatchi Art's upload forms and make sure the master record (`Painting Catalog.json`) holds every field both ask for, filling gaps from Square, then upload.
-- [ ] **After David's Node 24 switch:** **Claude, after the switch:** set `node-version` in `.github/workflows/deploy.yml` from 20 to 24, update the Runtime row in this doc, and confirm via the AWS connector that no other function in the account uses nodejs22.x.
 - [ ] **After the first Etsy sale:** **Claude: after the first Etsy sale**, compare the recorded fees (`feeLines` on the `sync_etsy_<receiptId>` marker) with Etsy's order page.
 
 ### Photo and weigh batch (David, Dec 6 2026: in a couple of weeks, done together)
@@ -460,7 +459,7 @@ David photographs prints and framed originals and weighs packages in one go; the
 
 ### From December 2 2026 (AWS notice)
 
-- [ ] **David: switch `dna-kiosk` to Node.js 24 before May 30 2027.** AWS Health notice (Dec 2 2026): Lambda ends support for nodejs22.x on May 30 2027 (functions keep running; updating existing functions is blocked from Aug 31 2027, which would stop deploys). Console: Lambda → `dna-kiosk` → Runtime settings → Edit → Node.js 24.x. The handler is already async, so Node 24's removal of callback handlers does not apply. Afterwards load the gallery and admin once; switch back to 22.x if anything breaks.
+- [x] **`dna-kiosk` on Node.js 24 (David, Dec 12 2026).** Claude confirmed it runs (catalog, originals, admin login check; no errors in the log) and set the deploy workflow to Node 24. It is the only Lambda function in the account.
 
 ### From November 29 2026 (Etsy connect)
 
