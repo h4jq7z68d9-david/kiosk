@@ -475,8 +475,8 @@ David photographs prints and framed originals and weighs packages in one go; the
 
 _David's instruction: don't track his tax filings or remind him to log sales — this list is for build/verification work only._
 
-- [ ] (Claude, any time) **Move the main-site pages onto `site-tokens.css`** (David, Oct 26 2026). Today each main page carries its own `:root` colors inline; the study pages already read `site-tokens.css` (light only). Swap each page's inline token block for the shared file and check each page looks unchanged. After that, a site-wide color or font change is one edit. (Dark mode for the main site was dropped Oct 27 2026 — David changed his mind.)
-- [ ] (Claude, any time) **Move the main-site pages onto the shared top bar** (`<nav data-chrome-nav>` + `site-bar.js`), one page at a time. Index and gallery have their own bar variants (index pill + easter egg; gallery cart button opens the cart) — decide how the shared bar handles those first.
+- [x] (Claude, any time) **Move the main-site pages onto `site-tokens.css`** Done (confirmed Dec 11 2026: every live main page loads `site-tokens.css` and `<nav data-chrome-nav>` + `site-bar.js`; index uses `data-ig="pill" data-cart="off"`, gallery's cart opens in place via `openCart()`; `shop.html` is legacy and excluded).
+- [x] (Claude, any time) **Move the main-site pages onto the shared top bar** Done (confirmed Dec 11 2026: every live main page loads `site-tokens.css` and `<nav data-chrome-nav>` + `site-bar.js`; index uses `data-ig="pill" data-cart="off"`, gallery's cart opens in place via `openCart()`; `shop.html` is legacy and excluded).
 
 ## On the Horizon
 
