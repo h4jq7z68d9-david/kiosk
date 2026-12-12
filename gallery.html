@@ -296,6 +296,7 @@ footer { border-top: 1px solid var(--border); padding: 64px 20px 48px; }
 
 <div class="grid-wrap">
   <div id="grid">
+    <!--snap-list--><!--/snap-list-->
     <div class="year-section">
       <div class="year-heading"><div class="year-heading-label" style="opacity:0.2; font-size:22px;">····</div></div>
       <div class="painting-grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
@@ -339,6 +340,9 @@ footer { border-top: 1px solid var(--border); padding: 64px 20px 48px; }
 
 <div id="toast"></div>
 
+<!--snap-->
+<script>window.__SNAP__ = null;</script>
+<!--/snap-->
 <script>
 const LAMBDA = 'https://doqg3wcta7.execute-api.us-east-1.amazonaws.com';
 
@@ -441,8 +445,10 @@ function buildNav() {
     .sort((a, b) => parseInt(b) - parseInt(a));
   if (!years.length) return;
 
-  // Desktop sidebar — anchor links
+  // Desktop sidebar — anchor links (cleared first: the grid can draw twice, snapshot then live)
   const sidebar = document.getElementById('year-sidebar');
+  sidebar.innerHTML = '';
+  document.getElementById('filter-bar-mobile').innerHTML = '';
   sidebar.style.display = 'flex';
   years.forEach(y => {
     const a = document.createElement('a');
@@ -917,41 +923,60 @@ function handleViewParam() {
   if (idx !== -1) openDetail(idx);
 }
 
-async function loadProducts() {
-  try {
-    const r = await fetch(LAMBDA + '/products');
-    if (!r.ok) throw 0;
-    const raw = await r.json();
-    const list = raw.products || raw;
-    products = list.map(p => ({
-      id:         p.id,
-      title:      p.name || p.title,
-      desc:       p.description || p.desc || '',
-      alt:        p.alt || null,
-      img:        p.img || p.image_url || null,
-      url:        p.url || null,
-      year:       p.year || null,
-      originalAvail: p.originalAvail || false,
-      atGallery:  p.atGallery || false,
-      width:      p.width || null,
-      height:     p.height || null,
-      medium:     p.medium || null,
-      variations: (p.variations || []).map(v => ({
-        id:    v.id,
-        name:  v.name,
-        price: v.price_money ? (v.price_money.amount / 100).toFixed(0) : v.price || '',
-      })),
-    })).filter(p => p.year); // the grid shows only paintings with a year; keep the card's arrows on the same list (drops Square "Market Item" quick-charge items)
-    buildNav();
-    renderGrid();
-    refreshCartFromCatalog();
-    updateCartCount();
+// The catalog is drawn from the snapshot written into this page at deploy (generate-prints.js),
+// so the paintings never wait on the Lambda; the live catalog then replaces it if anything changed.
+function mapProducts(raw) {
+  const list = raw.products || raw;
+  return list.map(p => ({
+    id:         p.id,
+    title:      p.name || p.title,
+    desc:       p.description || p.desc || '',
+    alt:        p.alt || null,
+    img:        p.img || p.image_url || null,
+    url:        p.url || null,
+    year:       p.year || null,
+    originalAvail: p.originalAvail || false,
+    atGallery:  p.atGallery || false,
+    width:      p.width || null,
+    height:     p.height || null,
+    medium:     p.medium || null,
+    variations: (p.variations || []).map(v => ({
+      id:    v.id,
+      name:  v.name,
+      price: v.price_money ? (v.price_money.amount / 100).toFixed(0) : v.price || '',
+    })),
+  })).filter(p => p.year); // the grid shows only paintings with a year; keep the card's arrows on the same list (drops Square "Market Item" quick-charge items)
+}
+
+let shownSig = '';
+function showProducts(raw) {
+  const list = mapProducts(raw);
+  const sig = JSON.stringify(list);
+  if (sig === shownSig || !list.length) return;
+  const first = !shownSig;
+  shownSig = sig;
+  products = list;
+  buildNav();
+  renderGrid();
+  refreshCartFromCatalog();
+  updateCartCount();
+  if (first) {
     handleViewParam();
     handleCartParam();
     handleIncomingProduct();
-    setTimeout(initScrollSpy, 100);
+  }
+  setTimeout(initScrollSpy, 100);
+}
+
+async function loadProducts() {
+  const snap = window.__SNAP__ && window.__SNAP__.products;
+  if (snap) { try { showProducts(snap); } catch (e) { console.error(e); } }
+  try {
+    const r = await fetch(LAMBDA + '/products');
+    if (!r.ok) throw 0;
+    showProducts(await r.json());
   } catch {
-    document.getElementById('grid').innerHTML =
+    if (!shownSig) document.getElementById('grid').innerHTML =
       '<p style="color:var(--ink3);padding:40px;grid-column:1/-1">could not load products.</p>';
   }
 }

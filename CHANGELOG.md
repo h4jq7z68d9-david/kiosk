@@ -2,6 +2,11 @@
 
 Session-by-session history of davidnicholsonart.com and the kiosk/admin system, newest first, moved here from `Kiosk-Project-Summary.md` on Nov 6 2026 (blocks unchanged). Current state lives in `Kiosk-Project-Summary.md`; each session adds its "Completed This Session (date)" block at the top of this file.
 
+### Completed This Session (Dec 12 2026, gallery and originals snapshots)
+
+- Gallery and originals snapshots: `generate-prints.js` now writes the catalog (and `/originals`) into `gallery.html` and `originals.html` at deploy (`<!--snap-->` slot, `window.__SNAP__`), plus a plain list of the paintings for crawlers that run no JavaScript (`<!--snap-list-->`, links to `/prints/<slug>.html` and `/originals.html?view=<id>`). The pages draw from the snapshot at once and redraw only if the live catalog differs; a failed live call no longer shows "could not load" when a snapshot is there. Cause: Google marked `originals.html` a soft 404 again on its Dec 8 crawl (the page waited on `/originals` + `/products`, and its failure text reads like a missing page). Repo copies keep empty slots; the deploy fills them. `buildNav` in the gallery now clears before drawing; the originals size picker keeps the chosen size after a redraw.
+- Checks closed: Bluesky link on the Dec 11 post's Social row (David confirmed too); Search Console daily run clean Dec 9–12 (sitemap sent, 120 pages, no errors); Ads control (51 `mcard/` copies, in-ads switches saved on `ads_settings`).
+
 ### Completed This Session (Dec 11 2026, cross-post retry)
 
 - Posting time: `instagram_post` schedule changed by Claude (David's ask) to `cron(0 6 ? * TUE,FRI *)` America/Chicago with a 60-minute flexible window (posts land between 6 and 7 am). `dna-claude` policy widened by David (schedule updates on the three existing schedules, CloudFront invalidations, invoke `dna-kiosk`, point-in-time recovery); PITR turned on for the eight record tables.

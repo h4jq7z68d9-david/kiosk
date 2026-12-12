@@ -111,6 +111,7 @@ async function main() {
   // Track slugs to handle duplicates
   const seen = {};
   let count = 0;
+  const slugById = {};
 
   for (const p of products) {
     if (!p.variations || !p.variations.length) continue;
@@ -120,6 +121,7 @@ async function main() {
       s = `${s}-${p.id.slice(-4).toLowerCase()}`;
     }
     seen[s] = true;
+    slugById[p.id] = s;
 
     const html = buildHtml(p);
     const file = path.join(OUT, `${s}.html`);
@@ -128,6 +130,8 @@ async function main() {
   }
 
   console.log(`Generated ${count} print pages in prints/`);
+
+  writeSnapshots(products, slugById, await get(`${API_BASE}/originals`).catch(e => { console.error('originals snapshot skipped:', e.message); return null; }));
 
   // Hero pool: small static list the homepage picks from (daily rotation),
   // so the hero never waits on a live catalog fetch. Prefer recent years.
@@ -153,6 +157,48 @@ async function main() {
     'utf8'
   );
   console.log(`Wrote hero-pool.js with ${pool.length} entries`);
+}
+
+// Gallery and originals snapshots (Dec 12 2026): the catalog is written into each page, so the
+// paintings draw without waiting on the Lambda (Google marked originals.html a soft 404 when the
+// live call was slow), plus a plain list of the paintings for crawlers that run no JavaScript.
+// The page script still loads the live catalog and redraws if anything changed since this deploy.
+function fillSlot(html, name, content) {
+  const open = `<!--${name}-->`, close = `<!--/${name}-->`;
+  const i = html.indexOf(open), j = html.indexOf(close);
+  if (i === -1 || j < i || html.indexOf(open, i + 1) !== -1) throw new Error(`slot ${name} missing or repeated`);
+  return html.slice(0, i + open.length) + content + html.slice(j);
+}
+
+// JSON inside <script>: escape '<' so no "</script>" or "<!--" in the data can end the block.
+const inlineJson = v => JSON.stringify(v).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16));
+
+function writeSnapshots(products, slugById, originalsData) {
+  const at = new Date().toISOString();
+  const lower = s => String(s || '').toLowerCase();
+  const writePage = (file, snap, items) => {
+    const fp = path.join(process.cwd(), file);
+    let html = fs.readFileSync(fp, 'utf8');
+    html = fillSlot(html, 'snap', `\n<script>window.__SNAP__ = ${inlineJson({ at, ...snap })};</script>\n`);
+    html = fillSlot(html, 'snap-list', items.length ? `<ul class="snap-list">${items.join('')}</ul>` : '');
+    fs.writeFileSync(fp, html, 'utf8');
+    console.log(`${file}: snapshot written (${items.length} paintings listed)`);
+  };
+
+  const dated = products.filter(p => p.year)
+    .sort((a, b) => parseInt(b.year) - parseInt(a.year) || String(a.title).localeCompare(String(b.title)));
+  writePage('gallery.html', { products: { products } }, dated.map(p => {
+    const name = slugById[p.id] ? `<a href="/prints/${slugById[p.id]}.html">${esc(p.title)}</a>` : esc(p.title);
+    return `<li>${name}, ${esc(p.year)}${p.medium ? ', ' + esc(lower(p.medium)) : ''}</li>`;
+  }));
+
+  if (!originalsData || !Array.isArray(originalsData.originals)) return;
+  const avail = originalsData.originals.filter(p => !p.atGallery);
+  writePage('originals.html', { originals: originalsData, products: { products } }, avail.map(p => {
+    const size = p.width && p.height ? `, ${p.width} × ${p.height} in` : '';
+    const price = p.price ? `, $${esc(p.price)}` : '';
+    return `<li><a href="/originals.html?view=${encodeURIComponent(p.id)}">${esc(p.title)}</a>${size}${p.medium ? ', ' + esc(lower(p.medium)) : ''}${price}</li>`;
+  }));
 }
 
 /**

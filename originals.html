@@ -295,6 +295,7 @@ footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 64px 20
     </div>
 
     <div id="list-wrap">
+      <!--snap-list--><!--/snap-list-->
       <!-- skeletons -->
       <div class="year-section">
         <div class="painting-grid" id="skel-list"><div class="skel-card"><div class="skel skel-img"></div><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:40%"></div></div><div class="skel-card"><div class="skel skel-img"></div><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:40%"></div></div><div class="skel-card"><div class="skel skel-img"></div><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:40%"></div></div><div class="skel-card"><div class="skel skel-img"></div><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:40%"></div></div><div class="skel-card"><div class="skel skel-img"></div><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:40%"></div></div><div class="skel-card"><div class="skel skel-img"></div><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:40%"></div></div></div>
@@ -319,6 +320,9 @@ footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 64px 20
   </div>
 </footer>
 
+<!--snap-->
+<script>window.__SNAP__ = null;</script>
+<!--/snap-->
 <script>
 const LAMBDA = 'https://doqg3wcta7.execute-api.us-east-1.amazonaws.com';
 
@@ -352,6 +356,7 @@ function buildSizeFilter() {
     o.value = k; o.textContent = k + ' in (' + counts[k] + ')';
     sel.appendChild(o);
   });
+  sel.value = sizeKey;
   document.getElementById('size-filter').style.display = '';
 }
 
@@ -599,41 +604,64 @@ function renderList() {
 }
 
 // ── Load ──
+// Drawn from the snapshot written into this page at deploy (generate-prints.js), so the list never
+// waits on the Lambda; the live lists then replace it if anything changed (a sale, a new painting).
+function buildOriginals(data, pd) {
+  const list = (data.originals || []).filter(p => !p.atGallery);
+  const ids = new Set();
+  // sold = catalog paintings whose Square "Original Available" toggle is off
+  try {
+    if (pd) {
+      const have = new Set(list.map(p => p.id));
+      (pd.products || []).forEach(p => {
+        if (/market item/i.test(p.title)) return;
+        if ((p.variations || []).length) ids.add(p.id);
+        if (p.originalAvail || p.atGallery || have.has(p.id) || !p.width || !p.height) return;
+        list.push({ id: p.id, title: p.title, img: p.img, year: p.year, width: p.width, height: p.height, medium: p.medium, desc: p.desc, alt: p.alt, sold: true });
+      });
+    }
+  } catch (e) {}
+  return { list, ids };
+}
+
+let shownSig = '';
+function showOriginals(data, pd) {
+  const { list, ids } = buildOriginals(data, pd);
+  const sig = JSON.stringify([list, [...ids]]);
+  if (sig === shownSig) return;
+  const first = !shownSig;
+  shownSig = sig;
+  originals = list;
+  printIds = ids;
+  if (!originals.length) {
+    document.getElementById('list-wrap').innerHTML =
+      '<p style="color:var(--ink3);padding:40px 0;font-size:14px;">No originals currently available.</p>';
+    return;
+  }
+  buildSizeFilter();
+  renderList();
+  if (!first) return;
+  // ?view=<square id> opens that painting's card (links from the print card and share links)
+  const viewId = new URLSearchParams(location.search).get('view');
+  if (viewId) {
+    history.replaceState(null, '', '/originals.html');
+    const i = shown.findIndex(p => p.id === viewId);
+    if (i !== -1) openCard(i);
+  }
+}
+
 async function loadOriginals() {
+  const snap = window.__SNAP__;
+  if (snap && snap.originals) { try { showOriginals(snap.originals, snap.products); } catch (e) { console.error(e); } }
   try {
     const [r, rp] = await Promise.all([fetch(LAMBDA + '/originals'), fetch(LAMBDA + '/products').catch(() => null)]);
     if (!r.ok) throw 0;
     const data = await r.json();
-    originals = (data.originals || []).filter(p => !p.atGallery);
-    // sold = catalog paintings whose Square "Original Available" toggle is off
-    try {
-      if (rp && rp.ok) {
-        const pd = await rp.json();
-        const have = new Set(originals.map(p => p.id));
-        (pd.products || []).forEach(p => {
-          if (/market item/i.test(p.title)) return;
-          if ((p.variations || []).length) printIds.add(p.id);
-          if (p.originalAvail || p.atGallery || have.has(p.id) || !p.width || !p.height) return;
-          originals.push({ id: p.id, title: p.title, img: p.img, year: p.year, width: p.width, height: p.height, medium: p.medium, desc: p.desc, alt: p.alt, sold: true });
-        });
-      }
-    } catch (e) {}
-    if (!originals.length) {
-      document.getElementById('list-wrap').innerHTML =
-        '<p style="color:var(--ink3);padding:40px 0;font-size:14px;">No originals currently available.</p>';
-      return;
-    }
-    buildSizeFilter();
-    renderList();
-    // ?view=<square id> opens that painting's card (links from the print card and share links)
-    const viewId = new URLSearchParams(location.search).get('view');
-    if (viewId) {
-      history.replaceState(null, '', '/originals.html');
-      const i = shown.findIndex(p => p.id === viewId);
-      if (i !== -1) openCard(i);
-    }
+    let pd = null;
+    try { if (rp && rp.ok) pd = await rp.json(); } catch (e) {}
+    showOriginals(data, pd);
   } catch {
-    document.getElementById('list-wrap').innerHTML =
+    if (!shownSig) document.getElementById('list-wrap').innerHTML =
       '<p style="color:var(--ink3);padding:40px 0;font-size:14px;">Could not load paintings — please try again.</p>';
   }
 }
